@@ -114,3 +114,85 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 6500);
   });
 });
+
+/* Optional local-only tools; existing form handlers and routes remain intact. */
+document.addEventListener('DOMContentLoaded', () => {
+  const content = document.querySelector('.main-area .content');
+  if (!content || typeof HTMLDialogElement === 'undefined') return;
+  const make = (tag, text, cls) => {
+    const el = document.createElement(tag);
+    if (text) el.textContent = text;
+    if (cls) el.className = cls;
+    return el;
+  };
+  const tools = make('div', '', 'eco-tools');
+  content.prepend(tools);
+  const dialog = make('dialog', '', 'eco-dialog');
+  dialog.setAttribute('aria-labelledby', 'eco-dialog-title');
+  document.body.append(dialog);
+  const button = (label, action, parent = tools) => {
+    const el = make('button', label, 'eco-tool');
+    el.type = 'button';
+    el.addEventListener('click', action);
+    parent.append(el);
+    return el;
+  };
+  const open = (title) => {
+    if (dialog.open) dialog.close();
+    dialog.replaceChildren();
+    const heading = make('h2', title);
+    heading.id = 'eco-dialog-title';
+    dialog.append(heading);
+    button('Close', () => dialog.close(), dialog);
+  };
+  const navigate = () => {
+    open('Find a page');
+    const input = make('input');
+    input.type = 'search';
+    input.placeholder = 'Search your available pages';
+    input.setAttribute('aria-label', 'Search available pages');
+    const list = make('div', '', 'eco-links');
+    const links = Array.from(document.querySelectorAll('.sidebar nav a[href]')).filter(a => {
+      const url = new URL(a.href, location.href);
+      return url.origin === location.origin && !/logout|signout|delete/i.test(url.pathname);
+    });
+    const render = () => {
+      list.replaceChildren();
+      const term = input.value.trim().toLowerCase();
+      links.filter(a => a.textContent.toLowerCase().includes(term)).forEach(a => {
+        const link = make('a', a.textContent.trim());
+        link.href = a.href;
+        list.append(link);
+      });
+      if (!list.children.length) list.append(make('p', 'No matching pages.'));
+    };
+    input.addEventListener('input', render);
+    dialog.append(input, list);
+    render();
+    dialog.showModal();
+    input.focus();
+  };
+  button('Find a page · Ctrl K', navigate);
+  button('Waste sorting guide', () => {
+    open('Sort waste at the source');
+    const topics = [
+      ['Wet / organic', 'Separate food scraps and garden waste for composting or local organic collection.'],
+      ['Dry recyclables', 'Keep clean paper, cardboard, metal and accepted plastics dry and separate.'],
+      ['Sanitary waste', 'Wrap used sanitary products securely and follow municipal collection instructions.'],
+      ['E-waste and batteries', 'Keep electronics and batteries out of ordinary bins; use authorised collection points.']
+    ];
+    topics.forEach(([title, description]) => {
+      const item = make('details');
+      item.append(make('summary', title), make('p', description));
+      dialog.append(item);
+    });
+    dialog.append(make('p', 'Follow your local collection rules; accepted materials may vary.'));
+    dialog.showModal();
+  });
+  document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.repeat) {
+      event.preventDefault();
+      navigate();
+    }
+  });
+});
