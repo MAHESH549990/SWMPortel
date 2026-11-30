@@ -19,6 +19,36 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  const password = document.getElementById('password');
+  const confirmation = document.getElementById('password_confirmation');
+  const strengthLabel = document.getElementById('password-strength-label');
+  const strengthBars = Array.from(document.querySelectorAll('.strength-bars i'));
+  const matchLabel = document.getElementById('password-match');
+  const updatePasswordFeedback = () => {
+    if (password && strengthLabel && strengthBars.length) {
+      const value = password.value;
+      const score = value.length === 0 ? 0 : Math.min(4, (value.length >= 12 ? 1 : 0) + (/[A-Z]/.test(value) ? 1 : 0) + (/\d/.test(value) ? 1 : 0) + (/[^A-Za-z0-9]/.test(value) ? 1 : 0));
+      const labels = ['Use at least 12 characters', 'Needs more variety', 'Fair password', 'Good password', 'Strong password'];
+      strengthLabel.textContent = labels[score];
+      strengthBars.forEach((bar, index) => bar.classList.toggle('filled', index < score));
+    }
+    if (password && confirmation && matchLabel) {
+      const hasConfirmation = confirmation.value.length > 0;
+      const matches = hasConfirmation && password.value === confirmation.value;
+      matchLabel.textContent = !hasConfirmation ? '' : (matches ? 'Passwords match' : 'Passwords do not match');
+      matchLabel.classList.toggle('match-ok', matches);
+      matchLabel.classList.toggle('match-error', hasConfirmation && !matches);
+    }
+  };
+  password?.addEventListener('input', updatePasswordFeedback);
+  confirmation?.addEventListener('input', updatePasswordFeedback);
+
+  document.querySelectorAll('form[data-confirm]').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+    });
+  });
+
   const search = document.querySelector('[data-live-search]');
   const tableBody = document.getElementById('client-table-body');
   if (search && tableBody) {
