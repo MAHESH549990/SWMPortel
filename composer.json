@@ -1,0 +1,13 @@
+{
+  "name": "organization/swm-compliance-portal",
+  "description": "Secure solid waste management compliance portal",
+  "type": "project",
+  "require": {
+    "php": ">=8.2",
+    "ext-pdo": "*",
+    "ext-pdo_mysql": "*"
+  },
+  "autoload": {
+    "psr-4": {"App\\": "app/"}
+  }
+}
