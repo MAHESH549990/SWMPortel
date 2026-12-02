@@ -29,3 +29,6 @@ Public sign-up creates a pending client account request. An active administrator
 ```sql
 ALTER TABLE users MODIFY status ENUM('pending','active','disabled') NOT NULL DEFAULT 'pending';
 ```
+
+## Author
+-- Mahesh Bhatt
