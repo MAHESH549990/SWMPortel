@@ -31,4 +31,4 @@ ALTER TABLE users MODIFY status ENUM('pending','active','disabled') NOT NULL DEF
 ```
 
 ## Author
--- Mahesh Bhatt
+*Mahesh Bhatt*
