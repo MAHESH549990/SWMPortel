@@ -11,6 +11,7 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | POST | `/api/v1/auth/login` | Public + CSRF + rate limits | Authenticate active account and rotate session |
 | POST | `/api/v1/auth/logout` | Signed in + CSRF | Revoke current session |
 | GET | `/api/v1/auth/me` | Signed in | Return current active user |
+| GET | `/api/v1/admin/overview` | Admin | Read live client totals, account-approval queue, Form 1 reviews, and recent registrations |
 | GET | `/api/v1/admin/users` | Admin | Search/filter client accounts and status counts |
 | GET | `/api/v1/admin/users/:id` | Admin | Read a client account detail |
 | PATCH | `/api/v1/admin/users/:id/status` | Admin + CSRF | Approve, disable, or restore a client; append audit event |

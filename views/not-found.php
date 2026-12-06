@@ -1,1 +1,0 @@
-<div class="empty-state"><div class="empty-icon">⌕</div><div class="eyebrow">PAGE NOT FOUND</div><h1>We couldn't find that page</h1><p>The address may be incorrect or the page may have moved.</p><a class="primary-button link-button" href="/dashboard">Return to overview →</a></div>

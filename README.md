@@ -1,6 +1,6 @@
 # SWM Compliance & EBWGR Portal
 
-This branch starts the staged migration from the existing PHP portal to Node.js + Express with a React/Vite frontend. The existing PHP application is retained during development. The Node service reuses the existing `users` and `login_attempts` tables; it does not create a parallel authentication table.
+This repository now runs on Node.js + Express with a React/Vite frontend. The retired PHP source has been removed from this branch. The Node service reuses the existing `users` and `login_attempts` tables; it does not create a parallel authentication table.
 
 ## Runtime
 
@@ -43,19 +43,17 @@ npm start
 
 Set `PORT` to the port provided by the host. Set `NODE_ENV=production`, `APP_URL` to the HTTPS service URL, `TRUST_PROXY=1` behind a single trusted reverse proxy, and provide a new strong `SESSION_SECRET` plus production database credentials as host environment variables. Do not use the local test database or local file storage for organization records.
 
-## Existing PHP application
-
-The PHP files and local PHP instructions remain available while the Node migration is developed. PHP still requires PHP 8.2+, PDO MySQL, a configured `.env`, the existing schema, and its own one-time admin bootstrap command:
+## Create the first administrator
 
 ```sh
-php bin/create-admin.php "Organization Admin" admin@example.org
+npm run create-admin -- "Organization Admin" admin@example.org
 ```
 
-The PHP app remains the existing/live baseline until the Node migration is accepted. Do not change the current Render deployment or switch the organization URL during development.
+This command refuses to create another bootstrap admin if an active admin already exists. It prompts for the password without echoing it. Keep any existing production deployment unchanged until the Node service passes staging acceptance and the owner approves a cutover.
 
 ## Current scope
 
-The Node slices include login, pending client signup, admin approval/status actions, client directory/detail, CSRF, database-backed sessions, session status rechecks, audit records, Form 1 client onboarding with reviewed profile changes, and a React workspace. Form 2 onward, pickup, driver, document, evidence, MRF, reporting, and integrations are tracked in [the migration baseline and plan](docs/migration/baseline-and-plan.md). Those modules are not represented as complete until implemented and tested.
+The Node application includes login, pending client signup, admin access decisions, a live admin overview (total/active/pending/disabled clients, review queues and recent registrations), searchable client details, Form 1 onboarding with reviewed edits, and a client dashboard with its own profile completion and review state. Form 2 onward, pickup, driver, document, evidence, MRF, reporting, and integrations are tracked in [the migration baseline and plan](docs/migration/baseline-and-plan.md). Those modules are not represented as complete until implemented and tested.
 
 ## Checks
 
@@ -68,7 +66,7 @@ The current tests cover liveness, CSRF and role middleware, production TLS/proxy
 
 ## Production cautions
 
-- Keep the current PHP service running until a separate staging service passes acceptance.
+- Keep the current organization service running until a separate Node staging service passes acceptance.
 - Back up and restore-test the database before an approved migration or cutover.
 - Run versioned migrations once as a controlled release step, never per request.
 - Use a least-privilege app database account, a separate migration account, verified TLS, a durable private session store, and private object storage for uploads.

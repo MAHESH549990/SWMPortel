@@ -10,6 +10,39 @@ const statusSchema = z.object({ status: z.enum(['active', 'disabled']) });
 const profileReviewSchema = z.object({ decision: z.enum(['approved', 'rejected']), remarks: z.string().trim().max(1000).default('') });
 router.use(requireUser, requireRole('admin'));
 
+router.get('/overview', async (_req, res, next) => {
+  try {
+    const [[counts]] = await pool.execute(
+      `SELECT COUNT(*) AS total,
+        COALESCE(SUM(status='active'),0) AS active,
+        COALESCE(SUM(status='pending'),0) AS pending,
+        COALESCE(SUM(status='disabled'),0) AS disabled
+       FROM users WHERE role='client'`,
+    );
+    const [[profileReviewCount]] = await pool.execute("SELECT COUNT(*) AS pending FROM client_profile_requests WHERE status='pending'");
+    const [pendingAccounts] = await pool.execute(
+      "SELECT id, name, email, created_at FROM users WHERE role='client' AND status='pending' ORDER BY created_at ASC, id ASC LIMIT 6",
+    );
+    const [pendingProfiles] = await pool.execute(
+      `SELECT r.id AS request_id, r.request_type, r.reason, r.created_at,
+        u.id AS client_user_id, u.name, u.email, p.company_name
+       FROM client_profile_requests r JOIN client_profiles p ON p.id=r.profile_id
+       JOIN users u ON u.id=p.client_user_id
+       WHERE r.status='pending' ORDER BY r.created_at ASC, r.id ASC LIMIT 6`,
+    );
+    const [recentClients] = await pool.execute(
+      "SELECT id, name, email, status, created_at FROM users WHERE role='client' ORDER BY created_at DESC, id DESC LIMIT 6",
+    );
+    res.json({ data: {
+      counts: Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, Number(value || 0)])),
+      profileReviewsPending: Number(profileReviewCount.pending || 0),
+      pendingAccounts: pendingAccounts.map((row) => ({ ...row, id: Number(row.id) })),
+      pendingProfiles: pendingProfiles.map((row) => ({ ...row, requestId: Number(row.request_id), clientUserId: Number(row.client_user_id) })),
+      recentClients: recentClients.map((row) => ({ ...row, id: Number(row.id) })),
+    } });
+  } catch (error) { next(error); }
+});
+
 router.get('/profile-requests', async (_req, res, next) => {
   try {
     const [requests] = await pool.execute(
@@ -82,7 +115,7 @@ router.get('/users', async (req, res, next) => {
       params,
     );
     const [[counts]] = await pool.execute(
-      "SELECT SUM(status = 'pending') AS pending, SUM(status = 'active') AS active, SUM(status = 'disabled') AS disabled FROM users WHERE role = 'client'",
+      "SELECT COUNT(*) AS total, COALESCE(SUM(status = 'pending'),0) AS pending, COALESCE(SUM(status = 'active'),0) AS active, COALESCE(SUM(status = 'disabled'),0) AS disabled FROM users WHERE role = 'client'",
     );
     res.json({ data: {
       users: users.map((user) => ({ ...user, id: Number(user.id) })),

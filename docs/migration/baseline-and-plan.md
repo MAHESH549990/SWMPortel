@@ -6,7 +6,7 @@ Updated: 06 December 2026. Work branch: `codex/node-migration`.
 
 - The initial local checkout was on `main` at `ae1cc53`, but its `origin/main` tracking ref was stale. After read-only remote inspection, `git fetch origin --prune` found GitHub `main` at `eb91617` and `origin/frontend-redesign` at `59a8123`. The Node migration commit is now based on the fetched `main` at `eb91617`.
 - GitHub PR #1 (two commits: `52d69ad`, `caa4c0c`) and PR #2 (`59a8123`) were already merged into `main`. PR #1 adds forest/ivory responsive presentation, accessible Ctrl+K page search, and the sorting guide. PR #2 fixes PHP client-detail timestamps to display IST. Their remote diff is empty because the changes are already in `main`.
-- The working tree contained an untracked `frontend.zip`. It was left untouched; its archive listing contains the same PHP views and public assets, not an independently available Node frontend.
+- At baseline, the working tree contained an untracked archive of the legacy PHP views/assets. The archive and active PHP files were removed when the user requested removal of unused PHP code; no Node source was stored in it.
 - The project is PHP 8.2 + PDO/MySQL. `database/schema.sql` contains `users` and `login_attempts`. `users` has `id`, `name`, `email`, `password_hash`, `role`, `status`, `created_at`, and `updated_at`.
 - Existing routes cover login, pending client signup, admin approval, client search/detail, active/disabled status, logout, and `/health`. Passwords are PHP `password_hash()` bcrypt records; there is no users_auth table to migrate to.
 - No PHP migrations framework, Node package, test suite, React app, or Node deployment config was present at baseline.
@@ -15,7 +15,7 @@ Updated: 06 December 2026. Work branch: `codex/node-migration`.
 
 ## Preserve and cut over safely
 
-1. Keep the PHP service and its existing database/authentication live during development. This branch adds a Node service alongside it; it does not modify production settings or run a production migration.
+1. Keep the current organization service and existing database/authentication live during development. This Node branch does not modify the production service or run a production migration. The retired PHP source was removed from this branch as requested; historical commits remain in Git history.
 2. Confirm a staging TiDB database is a backup/restore-tested clone, then inspect the actual tables, indexes, enum values, collation, timestamp behavior, and PHP bcrypt hash fixtures using synthetic accounts.
 3. Apply only additive, versioned migrations to staging. `001_node_sessions_and_audit.sql` adds the Node session and audit tables. Do not apply it to production until the owner authorizes cutover.
 4. Configure the Node app to use the existing `users` and `login_attempts` tables. It must not create or use a duplicate `users_auth` table. The first successful login of a PHP `$2y$` bcrypt hash upgrades that same row's hash after a valid password check.
@@ -30,6 +30,8 @@ Updated: 06 December 2026. Work branch: `codex/node-migration`.
 - Database-backed session store, secure cookies, CSRF token validation, role/status checks against the database for every protected request, and bounded session lifetime.
 - API login/signup/logout/me; public registration always creates a pending client. Existing users and login-attempts tables are reused. PHP bcrypt hashes are checked and rehashed after successful login.
 - Admin client list/detail/status endpoints and a transactional audit entry for approval/status changes.
+- Database-backed admin overview for total/active/pending/disabled clients, pending access requests, Form 1 review requests, and recent registrations. Client overview shows the signed-in client’s own profile completion and review status.
+- PHP application files, Composer configuration, and PHP Apache container were removed from the active project. A Node-based administrator bootstrap CLI replaces the PHP CLI.
 - React/Vite auth and role-aware workspaces, searchable admin directory, access decision detail view, accessible Ctrl+K navigation, and a source-sorting reference guide.
 - Nine passing checks: loopback liveness, role middleware, CSRF validation, three Form 1 validation cases, production TLS/proxy configuration, and two synthetic bcrypt compatibility cases. `npm run build` succeeds; the prior dependency audit found no known vulnerabilities (no dependency changes in the current slice).
 - Additive SQL migrations for sessions/audit and Form 1 company profiles, contact records, and profile review requests; no runtime auto-migrations.

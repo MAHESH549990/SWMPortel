@@ -9,6 +9,7 @@
     "start": "node backend/src/server.js",
     "test": "node --test",
     "dev:web": "vite --config frontend/vite.config.js",
+    "create-admin": "node bin/create-admin.js",
     "build": "vite build --config frontend/vite.config.js"
   },
   "dependencies": {

@@ -87,12 +87,12 @@ function LoginPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(location.state?.flash || null);
   const [busy, setBusy] = useState(false);
-  if (user) return <Navigate to={user.role === 'admin' ? '/admin/clients' : '/dashboard'} replace/>;
+  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace/>;
   async function submit(event) {
     event.preventDefault(); setError(''); setBusy(true);
     try {
       const signedIn = await login(email, password);
-      navigate(signedIn.role === 'admin' ? '/admin/clients' : '/dashboard', { replace: true, state: { flash: { type: 'success', text: `Welcome back, ${signedIn.name}.` } } });
+      navigate(signedIn.role === 'admin' ? '/admin' : '/dashboard', { replace: true, state: { flash: { type: 'success', text: `Welcome back, ${signedIn.name}.` } } });
     } catch (caught) { setError(caught.message || 'Sign in could not be completed.'); }
     finally { setBusy(false); }
   }
@@ -117,7 +117,7 @@ function SignupPage() {
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  if (user) return <Navigate to="/dashboard" replace/>;
+  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace/>;
   async function submit(event) {
     event.preventDefault(); setError('');
     if (password !== confirmation) return setError('The passwords do not match.');
@@ -168,7 +168,7 @@ function PortalLayout({ children }) {
   }, [location.state, location.pathname, location.search, navigate]);
   const admin = user?.role === 'admin';
   const quickLinks = admin
-    ? [{ to: '/admin/clients', label: 'Client accounts', detail: 'Review requests and account access' }]
+    ? [{ to: '/admin', label: 'Administration overview', detail: 'Client counts and pending work' }, { to: '/admin/clients', label: 'Client accounts', detail: 'Search and manage client access' }]
     : [{ to: '/dashboard', label: 'Workspace overview', detail: 'View your account workspace' }, { to: '/client/profile', label: 'Company profile', detail: 'Complete industrial onboarding' }];
   useEffect(() => {
     const onShortcut = (event) => {
@@ -193,14 +193,14 @@ function PortalLayout({ children }) {
     catch { setFlash({ type: 'error', text: 'Sign out could not be completed. Please retry.' }); }
   }
   const navItems = admin
-    ? [{ to: '/admin/clients', label: 'Client accounts', icon: 'people' }]
+    ? [{ to: '/admin', label: 'Overview', icon: 'grid' }, { to: '/admin/clients', label: 'Client accounts', icon: 'people' }]
     : [{ to: '/dashboard', label: 'Overview', icon: 'grid' }, { to: '/client/profile', label: 'Company profile', icon: 'file' }];
   return <div className="portal-shell">
     <aside className="sidebar">
       <div className="sidebar-brand"><Brand inverse/></div>
       <div className="sidebar-caption">WORKSPACE</div>
       <nav className="side-nav" aria-label="Main navigation">
-        {navItems.map((item) => <Link key={item.to} to={item.to} className={`nav-link ${location.pathname.startsWith(item.to) ? 'nav-active' : ''}`}><Icon name={item.icon}/><span>{item.label}</span><span className="nav-chevron">›</span></Link>)}
+        {navItems.map((item) => { const active = item.to === '/admin' ? location.pathname === '/admin' : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`); return <Link key={item.to} to={item.to} className={`nav-link ${active ? 'nav-active' : ''}`}><Icon name={item.icon}/><span>{item.label}</span><span className="nav-chevron">›</span></Link>; })}
       </nav>
       <div className="sidebar-bottom">
         <div className="sidebar-rule"/>
@@ -244,17 +244,84 @@ function Protected({ children, admin = false, client = false }) {
   return <PortalLayout>{children}</PortalLayout>;
 }
 
+function AdminDashboard() {
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState(null);
+  const [flash, setFlash] = useState(null);
+  async function load() {
+    setError('');
+    try { const response = await apiGet('/api/v1/admin/overview'); setSummary(response.data); }
+    catch (caught) { setError(caught.message); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, []);
+  async function approve(id) {
+    setBusyId(id); setFlash(null);
+    try { const response = await apiMutate(`/api/v1/admin/users/${id}/status`, 'PATCH', { status: 'active' }); setFlash({ type: 'success', text: response.message }); await load(); }
+    catch (caught) { setFlash({ type: 'error', text: caught.message }); }
+    finally { setBusyId(null); }
+  }
+  const counts = summary?.counts || { total: 0, active: 0, pending: 0, disabled: 0 };
+  const total = counts.total || 0;
+  return <section className="admin-overview">
+    <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / OVERVIEW</div><h1>Organization overview<span className="title-period">.</span></h1><p>Live client access, onboarding reviews and recent registrations.</p></div><span className="record-label">DATABASE SUMMARY · INDIA / IST</span></div>
+    {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>}
+    {error && <div className="overview-error"><span>{error}</span><button className="text-button" onClick={load}>Retry</button></div>}
+    <div className="overview-metrics">
+      {[
+        { label: 'TOTAL CLIENTS', value: counts.total, hint: 'Registered client accounts', to: '/admin/clients?status=all', tone: 'forest' },
+        { label: 'ACTIVE', value: counts.active, hint: 'Can sign in', to: '/admin/clients?status=active', tone: 'green' },
+        { label: 'PENDING ACCESS', value: counts.pending, hint: 'Awaiting account approval', to: '/admin/clients?status=pending', tone: 'amber' },
+        { label: 'PROFILE REVIEWS', value: summary?.profileReviewsPending || 0, hint: 'Form 1 requests to review', to: '#profile-reviews', tone: 'blue' },
+        { label: 'DISABLED', value: counts.disabled, hint: 'Access paused', to: '/admin/clients?status=disabled', tone: 'gray' },
+      ].map((item) => <Link key={item.label} className={`overview-metric tone-${item.tone}`} to={item.to}><span>{item.label}</span><strong>{loading || !summary ? '—' : item.value}</strong><small>{item.hint}</small><i aria-hidden="true">↗</i></Link>)}
+    </div>
+    <div className="overview-columns">
+      <section className="overview-panel"><div className="overview-panel-head"><div><span className="eyebrow">ACTION REQUIRED</span><h2>Access requests</h2><p>Approve client accounts before they can sign in.</p></div><Link className="text-link" to="/admin/clients?status=pending">Open queue <Icon name="arrow" size={14}/></Link></div>
+        {loading && !summary ? <div className="overview-empty">Loading access requests…</div> : summary?.pendingAccounts?.length ? <div className="overview-list">{summary.pendingAccounts.map((item) => <div className="overview-row" key={item.id}><Avatar name={item.name}/><Link className="overview-person" to={`/admin/clients/${item.id}`}><b>{item.name}</b><small>{item.email} · {new Intl.DateTimeFormat('en-IN',{day:'2-digit',month:'short',timeZone:'Asia/Kolkata'}).format(new Date(item.created_at))}</small></Link><button className="approve-mini" disabled={busyId === item.id} onClick={() => approve(item.id)}>{busyId === item.id ? 'Saving…' : 'Approve'} <Icon name="check" size={13}/></button></div>)}</div> : <div className="overview-empty"><b>Queue is clear</b><span>No client account approvals are waiting.</span></div>}
+      </section>
+      <section className="overview-panel account-mix-panel"><div className="overview-panel-head"><div><span className="eyebrow">ACCOUNT MIX</span><h2>Access by status</h2></div><Link className="panel-more" to="/admin/clients" aria-label="View client directory">↗</Link></div>
+        <div className="mix-total"><strong>{loading || !summary ? '—' : total}</strong><span>client accounts</span></div>
+        <div className="mix-bar" role="img" aria-label={`Of ${total} clients: ${counts.active} active, ${counts.pending} pending, ${counts.disabled} disabled`}>{total > 0 && <><i className="mix-active" style={{ width: `${counts.active / total * 100}%` }}/><i className="mix-pending" style={{ width: `${counts.pending / total * 100}%` }}/><i className="mix-disabled" style={{ width: `${counts.disabled / total * 100}%` }}/></>}</div>
+        <div className="mix-legend-list"><div><i className="mix-active"/>Active<strong>{summary ? counts.active : '—'}</strong></div><div><i className="mix-pending"/>Pending<strong>{summary ? counts.pending : '—'}</strong></div><div><i className="mix-disabled"/>Disabled<strong>{summary ? counts.disabled : '—'}</strong></div></div>
+      </section>
+    </div>
+    <div className="overview-columns overview-columns-bottom">
+      <section className="overview-panel" id="profile-reviews"><div className="overview-panel-head"><div><span className="eyebrow">FORM 1 / CLIENT MASTER</span><h2>Profile reviews</h2><p>Submitted company profile and change requests.</p></div></div>
+        {loading && !summary ? <div className="overview-empty">Loading profile requests…</div> : summary?.pendingProfiles?.length ? <div className="overview-list">{summary.pendingProfiles.map((item) => <div className="overview-row profile-review-row" key={item.requestId}><span className="review-index">F1</span><Link className="overview-person" to={`/admin/clients/${item.clientUserId}`}><b>{item.company_name || item.name}</b><small>{item.request_type === 'initial' ? 'Initial profile' : 'Profile changes'} · {item.email}</small></Link><Link className="row-link" to={`/admin/clients/${item.clientUserId}`}>Review <Icon name="arrow" size={14}/></Link></div>)}</div> : <div className="overview-empty"><b>No profile reviews pending</b><span>New Form 1 submissions appear here.</span></div>}
+      </section>
+      <section className="overview-panel recent-overview"><div className="overview-panel-head"><div><span className="eyebrow">LATEST REGISTRATIONS</span><h2>Recent clients</h2></div><Link className="text-link" to="/admin/clients">Directory <Icon name="arrow" size={14}/></Link></div>
+        {loading && !summary ? <div className="overview-empty">Loading recent clients…</div> : summary?.recentClients?.length ? <div className="overview-list">{summary.recentClients.map((item) => <div className="overview-row" key={item.id}><Avatar name={item.name}/><Link className="overview-person" to={`/admin/clients/${item.id}`}><b>{item.name}</b><small>{item.email}</small></Link><span className={`status-pill status-${statusClass[item.status]}`}><i/>{statusLabel[item.status]}</span></div>)}</div> : <div className="overview-empty"><b>No client accounts yet</b><span>Registrations will show here.</span></div>}
+      </section>
+    </div>
+  </section>;
+}
+
 function DashboardPage() {
   const { user } = useAuth();
-  const isClient = user?.role === 'client';
+  const [overview, setOverview] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    apiGet('/api/v1/clients/me/profile').then((response) => setOverview(response.data)).catch((caught) => setError(caught.message)).finally(() => setLoading(false));
+  }, []);
+  const profile = overview?.profile;
+  const completed = profile ? [profile.companyName, profile.address, profile.productsManufactured, profile.productionCapacity !== null, profile.productionCapacityUnit, profile.cpcbPortalId, profile.manpower !== null, profile.contacts?.[0]?.name, profile.contacts?.[0]?.mobile].filter(Boolean).length : 0;
+  const completion = Math.round(completed / 9 * 100);
+  const profileStatus = profile?.onboardingStatus || 'not_started';
+  const statusText = { not_started: 'Not started', draft: 'Draft saved', pending_review: 'In review', approved: 'Approved', changes_requested: 'Changes requested' }[profileStatus];
   return <section className="dashboard-page">
-    <div className="page-intro"><div><div className="eyebrow">YOUR OPERATIONS DESK</div><h1>Good to see you,<br/><em>{user?.name?.split(' ')[0]}.</em></h1><p className="intro-copy">Your organization workspace is connected and ready for its next step.</p></div><div className="today-card"><span>ACCESS</span><b><i/> ACTIVE</b><small>Account approved</small></div></div>
-    <div className="section-heading"><div><span className="eyebrow">WORKSPACE STATUS</span><h2>{isClient ? 'A clear start.' : 'Your role workspace.'}</h2></div></div>
-    <article className="empty-workspace">
-      <div className="empty-graphic" aria-hidden="true"><div className="empty-ring ring-a"/><div className="empty-ring ring-b"/><div className="empty-center"><Icon name="leaf" size={27}/></div><span className="empty-node node-a"/><span className="empty-node node-b"/><span className="empty-node node-c"/></div>
-      <div className="empty-copy"><span className="status-pill"><i/> NO RECORDS YET</span><h3>{isClient ? 'Your compliance record starts here.' : 'Your operational modules are being prepared.'}</h3><p>{isClient ? 'There are no waste disclosures, pickup requests or evidence records linked to your account yet. Once organization onboarding is available, your records and their full history will appear here.' : 'This account is active. Its role-specific workspace and record scope will be enabled as the corresponding operations modules are completed.'}</p><div className="empty-foot"><span><Icon name="lock" size={14}/> PRIVATE TO YOUR ACCOUNT</span><span>ACCOUNT VIEW · NO SUBMISSIONS</span></div></div>
-    </article>
-    <div className="dashboard-note"><span className="note-number">NOTE</span><p>Regulatory status is based on submitted records and human review. This workspace does not provide official certification or automatic government filing.</p></div>
+    <div className="page-title-row client-home-title"><div><div className="eyebrow">CLIENT WORKSPACE / OVERVIEW</div><h1>Welcome back, {user?.name?.split(' ')[0]}<span className="title-period">.</span></h1><p>Your account and company onboarding status at a glance.</p></div><span className="status-pill status-active"><i/>ACCOUNT ACTIVE</span></div>
+    {error && <div className="overview-error"><span>{error}</span><button className="text-button" onClick={() => { setLoading(true); apiGet('/api/v1/clients/me/profile').then((r)=>setOverview(r.data)).catch((e)=>setError(e.message)).finally(()=>setLoading(false)); }}>Retry</button></div>}
+    <div className="client-summary-grid">
+      <article className="client-summary-card client-profile-progress"><div><span className="eyebrow">COMPANY PROFILE</span><span className={`status-pill status-${profileStatus === 'approved' ? 'active' : profileStatus === 'pending_review' ? 'pending' : 'disabled'}`}><i/>{statusText}</span></div><strong>{loading || error ? '—' : `${completion}%`}</strong><p>{profile ? `${completed} of 9 required profile details completed` : error ? 'Profile progress is unavailable.' : 'Start your industrial onboarding details.'}</p><div className="progress-track"><i style={{ width: `${loading || error ? 0 : completion}%` }}/></div><Link to="/client/profile" className="row-link">{profile ? 'Open company profile' : 'Complete company profile'} <Icon name="arrow" size={15}/></Link></article>
+      <article className="client-summary-card"><span className="eyebrow">ADMINISTRATOR REVIEW</span><strong className="summary-status-text">{loading || !overview ? '—' : overview.pendingRequest ? 'In review' : overview.lastReview?.status === 'rejected' ? 'Action needed' : overview.lastReview?.status === 'approved' ? 'Approved' : 'No request'}</strong><p>{overview?.pendingRequest ? 'Your profile request is awaiting a decision.' : overview?.lastReview?.status === 'rejected' ? (overview.lastReview.review_remarks || 'Please review the requested changes.') : 'Your most recent company profile review status.'}</p><Link to="/client/profile" className="row-link">View review status <Icon name="arrow" size={15}/></Link></article>
+      <article className="client-summary-card"><span className="eyebrow">ACCOUNT PROFILE</span><strong className="summary-status-text">{user?.name}</strong><p>{user?.email}</p><div className="summary-secondary">Client organization · Authorized workspace access</div></article>
+    </div>
+    <section className="client-next-step"><div className="next-step-label"><span className="eyebrow">YOUR NEXT STEP</span><span className="next-step-number">01</span></div><div><h2>{profileStatus === 'approved' ? 'Keep your company details current.' : 'Complete your company profile.'}</h2><p>{profileStatus === 'pending_review' ? 'Your submission is with an administrator. You’ll see the decision and any review remarks here.' : 'Add facility details and contacts so your organization administrator can review the client master record.'}</p></div><Link to="/client/profile" className="button button-dark">{profileStatus === 'pending_review' ? 'View submission' : 'Open Form 1'} <Icon name="arrow" size={16}/></Link></section>
+    <div className="dashboard-note"><span className="note-number">NOTE</span><p>Operational and regulatory summaries will reflect submitted records once those modules are available. This workspace does not provide official certification or automatic government filing.</p></div>
   </section>;
 }
 
@@ -353,12 +420,12 @@ function ClientDirectory() {
     const params = new URLSearchParams(); if (nextSearch.trim()) params.set('search', nextSearch.trim()); if (nextStatus !== 'all') params.set('status', nextStatus);
     setSearchParams(params, { replace: true });
   }
-  const counts = payload?.data?.counts || { pending: 0, active: 0, disabled: 0 };
+  const counts = payload?.data?.counts || { total: 0, pending: 0, active: 0, disabled: 0 };
   const clients = payload?.data?.users || [];
   return <section className="directory-page">
     <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / ACCOUNTS</div><h1>Client accounts<span className="title-period">.</span></h1><p>Review access requests and manage organization accounts.</p></div><span className="record-label">DIRECTORY <b>·</b> LIVE RECORDS</span></div>
     <div className="metric-strip">
-      {[['PENDING REVIEW', counts.pending, 'Needs a decision'], ['ACTIVE CLIENTS', counts.active, 'Can sign in'], ['ACCESS PAUSED', counts.disabled, 'Currently disabled']].map(([label, value, note], index) => <article className={`metric-card metric-${index}`} key={label}><span>{label}</span><strong>{loading && !payload ? '—' : value}</strong><small>{note}</small></article>)}
+      {[['TOTAL CLIENTS', counts.total, 'All registered clients'], ['PENDING REVIEW', counts.pending, 'Needs a decision'], ['ACTIVE CLIENTS', counts.active, 'Can sign in'], ['ACCESS PAUSED', counts.disabled, 'Currently disabled']].map(([label, value, note], index) => <article className={`metric-card metric-${index}`} key={label}><span>{label}</span><strong>{loading && !payload ? '—' : value}</strong><small>{note}</small></article>)}
     </div>
     <div className="directory-toolbar"><div><h2>All clients</h2><span>{clients.length} {clients.length === 1 ? 'record' : 'records'} shown</span></div><div className="filter-controls"><label className="search-box"><Icon name="search" size={17}/><input value={search} onChange={(event) => changeFilters(event.target.value, status)} placeholder="Search name or email" aria-label="Search clients"/><kbd>⌕</kbd></label><label className="select-box"><span className="sr-only">Filter by status</span><select value={status} onChange={(event) => changeFilters(search, event.target.value)}><option value="all">All statuses</option><option value="pending">Pending</option><option value="active">Active</option><option value="disabled">Disabled</option></select></label></div></div>
     <div className="directory-table-wrap">
@@ -444,9 +511,10 @@ export default function App() {
   return <AuthContext.Provider value={value}><Routes>
     <Route path="/login" element={<LoginPage/>}/>
     <Route path="/signup" element={<SignupPage/>}/>
-    <Route path="/dashboard" element={<Protected><DashboardPage/></Protected>}/>
+    <Route path="/dashboard" element={<Protected client><DashboardPage/></Protected>}/>
     <Route path="/client/profile" element={<Protected client><ClientProfilePage/></Protected>}/>
-    <Route path="/" element={loading ? <div className="page-loading"><span className="spinner spinner-dark"/> Opening your workspace…</div> : user ? <Navigate to={user.role === 'admin' ? '/admin/clients' : '/dashboard'} replace/> : <Navigate to="/login" replace/>}/>
+    <Route path="/" element={loading ? <div className="page-loading"><span className="spinner spinner-dark"/> Opening your workspace…</div> : user ? <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace/> : <Navigate to="/login" replace/>}/>
+    <Route path="/admin" element={<Protected admin><AdminDashboard/></Protected>}/>
     <Route path="/admin/clients" element={<Protected admin><ClientDirectory/></Protected>}/>
     <Route path="/admin/clients/:id" element={<Protected admin><ClientDetail/></Protected>}/>
     <Route path="*" element={<Protected><NotFound/></Protected>}/>
