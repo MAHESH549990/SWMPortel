@@ -52,7 +52,6 @@ function AuthFrame({ children, mode }) {
         </div>
       </div>
       <div className="story-foot"><span>INDIA · FIELD OPERATIONS</span><span>EST. 2026</span></div>
-      <div className="story-art" aria-hidden="true"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit orbit-three"/><div className="art-seed">↗</div><span className="art-caption">TRACE<br/>IT FORWARD</span></div>
     </section>
     <section className="auth-panel">
       <header className="auth-mobile-brand"><Brand/></header>
@@ -168,8 +167,8 @@ function PortalLayout({ children }) {
   }, [location.state, location.pathname, location.search, navigate]);
   const admin = user?.role === 'admin';
   const quickLinks = admin
-    ? [{ to: '/admin', label: 'Administration overview', detail: 'Client counts and pending work' }, { to: '/admin/clients', label: 'Client accounts', detail: 'Search and manage client access' }]
-    : [{ to: '/dashboard', label: 'Workspace overview', detail: 'View your account workspace' }, { to: '/client/profile', label: 'Company profile', detail: 'Complete industrial onboarding' }];
+    ? [{ to: '/admin', label: 'Administration overview', detail: 'Client counts and pending work' }, { to: '/admin/clients', label: 'Client accounts', detail: 'Search and manage client access' }, { to: '/admin/waste/reviews', label: 'Waste reviews', detail: 'Review Form 2 disclosures' }, { to: '/admin/waste/settings', label: 'Waste setup', detail: 'Manage categories and custom fields' }]
+    : [{ to: '/dashboard', label: 'Workspace overview', detail: 'View your account workspace' }, { to: '/client/profile', label: 'Company profile', detail: 'Complete industrial onboarding' }, { to: '/client/waste-disclosures', label: 'Waste disclosures', detail: 'Submit Form 2 waste streams' }];
   useEffect(() => {
     const onShortcut = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.repeat) {
@@ -193,8 +192,8 @@ function PortalLayout({ children }) {
     catch { setFlash({ type: 'error', text: 'Sign out could not be completed. Please retry.' }); }
   }
   const navItems = admin
-    ? [{ to: '/admin', label: 'Overview', icon: 'grid' }, { to: '/admin/clients', label: 'Client accounts', icon: 'people' }]
-    : [{ to: '/dashboard', label: 'Overview', icon: 'grid' }, { to: '/client/profile', label: 'Company profile', icon: 'file' }];
+    ? [{ to: '/admin', label: 'Overview', icon: 'grid' }, { to: '/admin/clients', label: 'Client accounts', icon: 'people' }, { to: '/admin/waste/reviews', label: 'Waste reviews', icon: 'file' }, { to: '/admin/waste/settings', label: 'Waste setup', icon: 'settings' }]
+    : [{ to: '/dashboard', label: 'Overview', icon: 'grid' }, { to: '/client/profile', label: 'Company profile', icon: 'file' }, { to: '/client/waste-disclosures', label: 'Waste disclosures', icon: 'file' }];
   return <div className="portal-shell">
     <aside className="sidebar">
       <div className="sidebar-brand"><Brand inverse/></div>
@@ -275,6 +274,7 @@ function AdminDashboard() {
         { label: 'ACTIVE', value: counts.active, hint: 'Can sign in', to: '/admin/clients?status=active', tone: 'green' },
         { label: 'PENDING ACCESS', value: counts.pending, hint: 'Awaiting account approval', to: '/admin/clients?status=pending', tone: 'amber' },
         { label: 'PROFILE REVIEWS', value: summary?.profileReviewsPending || 0, hint: 'Form 1 requests to review', to: '#profile-reviews', tone: 'blue' },
+        { label: 'WASTE REVIEWS', value: summary?.wasteReviewsPending || 0, hint: 'Form 2 requests to review', to: '/admin/waste/reviews', tone: 'amber' },
         { label: 'DISABLED', value: counts.disabled, hint: 'Access paused', to: '/admin/clients?status=disabled', tone: 'gray' },
       ].map((item) => <Link key={item.label} className={`overview-metric tone-${item.tone}`} to={item.to}><span>{item.label}</span><strong>{loading || !summary ? '—' : item.value}</strong><small>{item.hint}</small><i aria-hidden="true">↗</i></Link>)}
     </div>
@@ -292,6 +292,9 @@ function AdminDashboard() {
       <section className="overview-panel" id="profile-reviews"><div className="overview-panel-head"><div><span className="eyebrow">FORM 1 / CLIENT MASTER</span><h2>Profile reviews</h2><p>Submitted company profile and change requests.</p></div></div>
         {loading && !summary ? <div className="overview-empty">Loading profile requests…</div> : summary?.pendingProfiles?.length ? <div className="overview-list">{summary.pendingProfiles.map((item) => <div className="overview-row profile-review-row" key={item.requestId}><span className="review-index">F1</span><Link className="overview-person" to={`/admin/clients/${item.clientUserId}`}><b>{item.company_name || item.name}</b><small>{item.request_type === 'initial' ? 'Initial profile' : 'Profile changes'} · {item.email}</small></Link><Link className="row-link" to={`/admin/clients/${item.clientUserId}`}>Review <Icon name="arrow" size={14}/></Link></div>)}</div> : <div className="overview-empty"><b>No profile reviews pending</b><span>New Form 1 submissions appear here.</span></div>}
       </section>
+      <section className="overview-panel" id="waste-reviews"><div className="overview-panel-head"><div><span className="eyebrow">FORM 2 / WASTE REGISTER</span><h2>Waste disclosure reviews</h2><p>Review category, generation estimates and disposal plans.</p></div><Link className="text-link" to="/admin/waste/reviews">Open queue <Icon name="arrow" size={14}/></Link></div>
+        {loading && !summary ? <div className="overview-empty">Loading waste requests…</div> : summary?.pendingWaste?.length ? <div className="overview-list">{summary.pendingWaste.map((item) => <div className="overview-row profile-review-row" key={item.requestId}><span className="review-index">F2</span><Link className="overview-person" to="/admin/waste/reviews"><b>{item.category_name}</b><small>{item.client_name} · {item.request_type === 'initial' ? 'Initial disclosure' : 'Proposed change'}</small></Link><Link className="row-link" to="/admin/waste/reviews">Review <Icon name="arrow" size={14}/></Link></div>)}</div> : <div className="overview-empty"><b>No waste disclosure reviews pending</b><span>New Form 2 submissions will appear here.</span></div>}
+      </section>
       <section className="overview-panel recent-overview"><div className="overview-panel-head"><div><span className="eyebrow">LATEST REGISTRATIONS</span><h2>Recent clients</h2></div><Link className="text-link" to="/admin/clients">Directory <Icon name="arrow" size={14}/></Link></div>
         {loading && !summary ? <div className="overview-empty">Loading recent clients…</div> : summary?.recentClients?.length ? <div className="overview-list">{summary.recentClients.map((item) => <div className="overview-row" key={item.id}><Avatar name={item.name}/><Link className="overview-person" to={`/admin/clients/${item.id}`}><b>{item.name}</b><small>{item.email}</small></Link><span className={`status-pill status-${statusClass[item.status]}`}><i/>{statusLabel[item.status]}</span></div>)}</div> : <div className="overview-empty"><b>No client accounts yet</b><span>Registrations will show here.</span></div>}
       </section>
@@ -302,10 +305,13 @@ function AdminDashboard() {
 function DashboardPage() {
   const { user } = useAuth();
   const [overview, setOverview] = useState(null);
+  const [wasteOverview, setWasteOverview] = useState(null);
+  const [wasteError, setWasteError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     apiGet('/api/v1/clients/me/profile').then((response) => setOverview(response.data)).catch((caught) => setError(caught.message)).finally(() => setLoading(false));
+    apiGet('/api/v1/clients/me/waste-disclosures').then((response) => setWasteOverview(response.data)).catch((caught) => setWasteError(caught.message));
   }, []);
   const profile = overview?.profile;
   const completed = profile ? [profile.companyName, profile.address, profile.productsManufactured, profile.productionCapacity !== null, profile.productionCapacityUnit, profile.cpcbPortalId, profile.manpower !== null, profile.contacts?.[0]?.name, profile.contacts?.[0]?.mobile].filter(Boolean).length : 0;
@@ -318,9 +324,10 @@ function DashboardPage() {
     <div className="client-summary-grid">
       <article className="client-summary-card client-profile-progress"><div><span className="eyebrow">COMPANY PROFILE</span><span className={`status-pill status-${profileStatus === 'approved' ? 'active' : profileStatus === 'pending_review' ? 'pending' : 'disabled'}`}><i/>{statusText}</span></div><strong>{loading || error ? '—' : `${completion}%`}</strong><p>{profile ? `${completed} of 9 required profile details completed` : error ? 'Profile progress is unavailable.' : 'Start your industrial onboarding details.'}</p><div className="progress-track"><i style={{ width: `${loading || error ? 0 : completion}%` }}/></div><Link to="/client/profile" className="row-link">{profile ? 'Open company profile' : 'Complete company profile'} <Icon name="arrow" size={15}/></Link></article>
       <article className="client-summary-card"><span className="eyebrow">ADMINISTRATOR REVIEW</span><strong className="summary-status-text">{loading || !overview ? '—' : overview.pendingRequest ? 'In review' : overview.lastReview?.status === 'rejected' ? 'Action needed' : overview.lastReview?.status === 'approved' ? 'Approved' : 'No request'}</strong><p>{overview?.pendingRequest ? 'Your profile request is awaiting a decision.' : overview?.lastReview?.status === 'rejected' ? (overview.lastReview.review_remarks || 'Please review the requested changes.') : 'Your most recent company profile review status.'}</p><Link to="/client/profile" className="row-link">View review status <Icon name="arrow" size={15}/></Link></article>
+      <article className="client-summary-card"><div><span className="eyebrow">FORM 2 / WASTE STREAMS</span><small className="record-label">{wasteOverview?.disclosures?.length || 0} recorded</small></div><strong>{wasteError ? '—' : wasteOverview ? wasteOverview.disclosures.filter((item) => item.status === 'approved').length : '—'}</strong><p>{wasteError ? 'Waste register is unavailable.' : `${wasteOverview?.disclosures?.filter((item) => item.status === 'approved').length || 0} approved · ${wasteOverview?.disclosures?.filter((item) => item.status === 'pending_review' || item.latestRequest?.requestStatus === 'pending').length || 0} in review`}</p><Link to="/client/waste-disclosures" className="row-link">Open waste register <Icon name="arrow" size={15}/></Link></article>
       <article className="client-summary-card"><span className="eyebrow">ACCOUNT PROFILE</span><strong className="summary-status-text">{user?.name}</strong><p>{user?.email}</p><div className="summary-secondary">Client organization · Authorized workspace access</div></article>
     </div>
-    <section className="client-next-step"><div className="next-step-label"><span className="eyebrow">YOUR NEXT STEP</span><span className="next-step-number">01</span></div><div><h2>{profileStatus === 'approved' ? 'Keep your company details current.' : 'Complete your company profile.'}</h2><p>{profileStatus === 'pending_review' ? 'Your submission is with an administrator. You’ll see the decision and any review remarks here.' : 'Add facility details and contacts so your organization administrator can review the client master record.'}</p></div><Link to="/client/profile" className="button button-dark">{profileStatus === 'pending_review' ? 'View submission' : 'Open Form 1'} <Icon name="arrow" size={16}/></Link></section>
+    <section className="client-next-step"><div className="next-step-label"><span className="eyebrow">YOUR NEXT STEP</span><span className="next-step-number">01</span></div><div><h2>{profileStatus === 'approved' ? (wasteOverview?.disclosures?.length ? 'Review your waste register.' : 'Record your facility waste streams.') : 'Complete your company profile.'}</h2><p>{profileStatus === 'pending_review' ? 'Your submission is with an administrator. You’ll see the decision and any review remarks here.' : profileStatus === 'approved' ? 'Keep one disclosure for each waste category, with its estimate, disposal route and collection trigger.' : 'Add facility details and contacts so your organization administrator can review the client master record.'}</p></div><Link to={profileStatus === 'approved' ? '/client/waste-disclosures' : '/client/profile'} className="button button-dark">{profileStatus === 'pending_review' ? 'View submission' : profileStatus === 'approved' ? (wasteOverview?.disclosures?.length ? 'Open Form 2' : 'Start Form 2') : 'Open Form 1'} <Icon name="arrow" size={16}/></Link></section>
     <div className="dashboard-note"><span className="note-number">NOTE</span><p>Operational and regulatory summaries will reflect submitted records once those modules are available. This workspace does not provide official certification or automatic government filing.</p></div>
   </section>;
 }
@@ -391,6 +398,154 @@ function ClientProfilePage() {
       {status !== 'not_started' && status !== 'draft' && !pending && <label className="profile-field profile-reason"><span>Reason for profile changes <b>*</b></span><textarea value={profile.reason} onChange={(e)=>setField('reason',e.target.value)} rows="2" maxLength={1000} required disabled={Boolean(pending)}/></label>}
       {!pending && <div className="profile-actions"><span><Icon name="lock" size={15}/> All profile edits after initial submission require administrator review.</span><div>{(status === 'not_started' || status === 'draft') && <button type="button" className="button button-outline" disabled={busy} onClick={()=>save('draft')}>Save draft</button>}<button className="button button-green" disabled={busy}>{busy ? 'Saving…' : status === 'not_started' || status === 'draft' ? 'Submit for review' : 'Request profile changes'} <Icon name="arrow" size={16}/></button></div></div>}
     </form>
+  </section>;
+}
+
+const blankWasteDisclosure = (categoryId = null) => ({
+  categoryId, estimatedGenerationKgDay: null, disposalMode: '', agencyName: '', ukpcbAuthorizationNumber: '', cpcbAuthorizationNumber: '',
+  authorizationDocumentReference: '', disposalFrequency: null, customIntervalDays: null, weightThresholdKg: null,
+  agencySelection: null, biddingFrequency: '', customFields: {}, reason: '', version: null,
+});
+
+const disclosureStatusLabel = { draft: 'Draft', pending_review: 'In review', approved: 'Approved', changes_requested: 'Changes requested', disabled: 'Archived' };
+
+function ClientWasteDisclosuresPage() {
+  const [payload, setPayload] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [form, setForm] = useState(blankWasteDisclosure());
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [flash, setFlash] = useState(null);
+  async function load() {
+    setError('');
+    try { const response = await apiGet('/api/v1/clients/me/waste-disclosures'); setPayload(response.data); }
+    catch (caught) { setError(caught.message); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, []);
+  const categories = payload?.categories || [];
+  const fields = payload?.fields || [];
+  const disclosures = payload?.disclosures || [];
+  function openNew(categoryId = null) { setSelected('new'); setForm(blankWasteDisclosure(categoryId)); setError(''); setFlash(null); }
+  function openDisclosure(item) {
+    const rejected = item.latestRequest?.requestStatus === 'rejected' ? item.latestRequest.proposedSnapshot : null;
+    setSelected(item.id);
+    setForm({ ...blankWasteDisclosure(item.categoryId), ...(rejected || item), categoryId: item.categoryId, reason: '', version: item.version });
+    setError(''); setFlash(null);
+  }
+  function closeEditor() { setSelected(null); setError(''); setFlash(null); }
+  function setValue(key, value) { setForm((current) => ({ ...current, [key]: value })); }
+  function setCustom(key, value) { setForm((current) => ({ ...current, customFields: { ...current.customFields, [key]: value } })); }
+  async function save(intent) {
+    setBusy(true); setError(''); setFlash(null);
+    try {
+      const path = selected === 'new' ? '/api/v1/clients/me/waste-disclosures' : `/api/v1/clients/me/waste-disclosures/${selected}`;
+      const response = await apiMutate(path, selected === 'new' ? 'POST' : 'PUT', { ...form, intent });
+      setFlash({ type: 'success', text: response.message });
+      setSelected(null); await load();
+    } catch (caught) { setError(caught.message); }
+    finally { setBusy(false); }
+  }
+  const activeDisclosure = disclosures.find((item) => item.id === selected);
+  const locked = Boolean(activeDisclosure?.latestRequest?.requestStatus === 'pending');
+  const changeReview = Boolean(activeDisclosure && !['draft','pending_review','disabled'].includes(activeDisclosure.status));
+  return <section className="waste-page">
+    <div className="page-title-row"><div><div className="eyebrow">CLIENT OPERATIONS / FORM 2</div><h1>Waste disclosures<span className="title-period">.</span></h1><p>Record each waste stream separately. Estimated generation is not a measured pickup weight.</p></div><span className="record-label">{disclosures.length} {disclosures.length === 1 ? 'STREAM' : 'STREAMS'} RECORDED</span></div>
+    {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>}{error && !selected && <Flash flash={{ type: 'error', text: error }}/>}
+    {selected === null && <>
+      <div className="waste-toolbar"><div><span className="eyebrow">FORM 2 / WASTE STREAM REGISTER</span><h2>Declared waste streams</h2><p>Submit new categories or request reviewed changes to an approved disclosure.</p></div><button className="button button-dark" onClick={() => openNew(categories[0]?.id ?? null)} disabled={!categories.length}>Add waste stream <Icon name="arrow" size={16}/></button></div>
+      {loading ? <div className="waste-empty">Loading waste disclosures…</div> : disclosures.length ? <div className="waste-table-wrap"><table className="client-table waste-table"><thead><tr><th>WASTE CATEGORY</th><th>ESTIMATED GENERATION</th><th>DISPOSAL ROUTE</th><th>STATUS</th><th></th></tr></thead><tbody>{disclosures.map((item) => <tr key={item.id}><td><b>{item.categoryName}</b><small className="table-subline">Updated {new Intl.DateTimeFormat('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).format(new Date(item.updatedAt))}</small></td><td>{item.estimatedGenerationKgDay == null ? '—' : `${item.estimatedGenerationKgDay.toLocaleString('en-IN')} kg/day`}</td><td>{item.disposalMode || 'Not completed'}</td><td><span className={`status-pill status-${item.status === 'approved' ? 'active' : item.status === 'pending_review' ? 'pending' : 'disabled'}`}><i/>{disclosureStatusLabel[item.status] || item.status}</span></td><td><button className="text-button" onClick={() => openDisclosure(item)}>{item.status === 'draft' || item.status === 'changes_requested' ? 'Continue' : 'View details'} <Icon name="arrow" size={14}/></button></td></tr>)}</tbody></table></div> : <div className="waste-empty waste-empty-full"><b>No waste streams recorded</b><span>Add a stream to begin Form 2 disclosure. Each category has its own quantity, disposal frequency, and threshold.</span><button className="button button-outline" onClick={() => openNew(categories[0]?.id ?? null)} disabled={!categories.length}>Add first waste stream</button></div>}
+      {payload?.disclosures?.some((item) => item.status === 'approved') && <div className="waste-note"><Icon name="lock" size={15}/><span>Edits to approved disclosures are submitted to an administrator. Thresholds are stored per category and will be evaluated when daily generation and collection records are available.</span></div>}
+    </>}
+    {selected !== null && <form className="waste-editor" onSubmit={(event) => { event.preventDefault(); save(changeReview ? 'submit' : 'submit'); }}>
+      <div className="waste-editor-head"><div><button type="button" className="back-link" onClick={closeEditor}><Icon name="back" size={15}/> Back to waste streams</button><div className="eyebrow">FORM 2 / {selected === 'new' ? 'NEW DISCLOSURE' : `STREAM #${String(selected).padStart(5,'0')}`}</div><h2>{selected === 'new' ? 'Add a waste stream' : 'Waste stream details'}</h2><p>One disclosure per category keeps agency, frequency and threshold records distinct.</p></div>{activeDisclosure && <span className={`status-pill status-${activeDisclosure.status === 'approved' ? 'active' : activeDisclosure.status === 'pending_review' ? 'pending' : 'disabled'}`}><i/>{disclosureStatusLabel[activeDisclosure.status]}</span>}</div>
+      {error && <Flash flash={{ type: 'error', text: error }}/>}
+      {activeDisclosure?.latestRequest?.requestStatus === 'pending' && <div className="profile-notice"><b>In review</b><span>This disclosure request is waiting for an administrator decision. It is locked until review is complete.</span></div>}
+      {activeDisclosure?.latestRequest?.requestStatus === 'rejected' && <div className="profile-notice profile-returned"><b>Reviewer remarks</b><span>{activeDisclosure.latestRequest.reviewRemarks || 'Please review the requested changes and submit again.'}</span></div>}
+      <section className="waste-form-section"><div className="waste-section-title"><span>01</span><div><h3>Waste stream and generation</h3><p>Report an estimate in kilograms per day.</p></div></div><div className="waste-fields">
+        <label className="profile-field"><span>Waste category <b>*</b></span><select value={form.categoryId ?? ''} required onChange={(e)=>setValue('categoryId',Number(e.target.value))} disabled={selected !== 'new'}><option value="" disabled>Select a category</option>{categories.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="profile-field"><span>Estimated generation <b>*</b></span><div className="unit-input"><input type="number" min="0" max="1000000000" step="0.001" value={form.estimatedGenerationKgDay ?? ''} onChange={(e)=>setValue('estimatedGenerationKgDay',e.target.value===''?null:Number(e.target.value))} disabled={locked}/><span>kg / day</span></div></label>
+        <label className="profile-field"><span>Present disposal mode <b>*</b></span><select value={form.disposalMode} onChange={(e)=>setValue('disposalMode',e.target.value)} disabled={locked}><option value="">Select disposal mode</option>{['Recycle','Reuse','Co-processing','Composting','Authorized treatment','Landfill','Other'].map((value)=><option key={value} value={value}>{value}</option>)}</select></label>
+      </div></section>
+      <section className="waste-form-section"><div className="waste-section-title"><span>02</span><div><h3>Agency and authorization</h3><p>Record the agency and authorization references supplied by your organization.</p></div></div><div className="waste-fields">
+        <label className="profile-field"><span>Agency selection method <b>*</b></span><select value={form.agencySelection || ''} onChange={(e)=>setValue('agencySelection',e.target.value||null)} disabled={locked}><option value="">Select method</option><option value="bid">Bid</option><option value="direct">Direct</option><option value="other">Other / not applicable</option></select></label>
+        <label className="profile-field"><span>Agency name</span><input value={form.agencyName} onChange={(e)=>setValue('agencyName',e.target.value)} maxLength={190} disabled={locked}/></label>
+        <label className="profile-field"><span>UKPCB authorization number</span><input value={form.ukpcbAuthorizationNumber} onChange={(e)=>setValue('ukpcbAuthorizationNumber',e.target.value)} maxLength={190} disabled={locked}/></label>
+        <label className="profile-field"><span>CPCB authorization number</span><input value={form.cpcbAuthorizationNumber} onChange={(e)=>setValue('cpcbAuthorizationNumber',e.target.value)} maxLength={190} disabled={locked}/></label>
+        <label className="profile-field"><span>Authorization document reference</span><input value={form.authorizationDocumentReference} onChange={(e)=>setValue('authorizationDocumentReference',e.target.value)} maxLength={255} disabled={locked}/></label>
+        <label className="profile-field"><span>Bidding frequency</span><input value={form.biddingFrequency} onChange={(e)=>setValue('biddingFrequency',e.target.value)} maxLength={120} placeholder="If applicable" disabled={locked}/></label>
+      </div><p className="waste-field-note">Enter the identifiers exactly as recorded in your source documents. Upload and private document storage are handled in the statutory documents phase.</p></section>
+      <section className="waste-form-section"><div className="waste-section-title"><span>03</span><div><h3>Collection planning</h3><p>Set a category-specific frequency and collection trigger.</p></div></div><div className="waste-fields">
+        <label className="profile-field"><span>Disposal frequency <b>*</b></span><select value={form.disposalFrequency || ''} onChange={(e)=>setValue('disposalFrequency',e.target.value||null)} disabled={locked}><option value="">Select frequency</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="half_yearly">Half-yearly</option><option value="yearly">Yearly</option><option value="custom_days">Custom interval</option></select></label>
+        {form.disposalFrequency === 'custom_days' && <label className="profile-field"><span>Custom interval <b>*</b></span><div className="unit-input"><input type="number" min="1" max="365" step="1" value={form.customIntervalDays ?? ''} onChange={(e)=>setValue('customIntervalDays',e.target.value===''?null:Number(e.target.value))} disabled={locked}/><span>days</span></div></label>}
+        <label className="profile-field"><span>Weight threshold</span><div className="unit-input"><input type="number" min="0" max="1000000000" step="0.001" value={form.weightThresholdKg ?? ''} onChange={(e)=>setValue('weightThresholdKg',e.target.value===''?null:Number(e.target.value))} disabled={locked}/><span>kg</span></div></label>
+      </div><p className="waste-field-note">Thresholds apply independently to this category; reminder evaluation starts when measured generation and pickup records are available.</p></section>
+      {fields.length > 0 && <section className="waste-form-section"><div className="waste-section-title"><span>04</span><div><h3>Additional organization fields</h3><p>Configured by your administrator for this form.</p></div></div><div className="waste-fields">{fields.map((field)=><label className="profile-field" key={field.key}><span>{field.label}{field.required&&<b> *</b>}</span>{field.type==='textarea'?<textarea rows="3" value={form.customFields[field.key]??''} onChange={(e)=>setCustom(field.key,e.target.value)} disabled={locked}/>:field.type==='select'?<select value={form.customFields[field.key]??''} onChange={(e)=>setCustom(field.key,e.target.value)} disabled={locked}><option value="">Choose an option</option>{field.options.map((opt)=><option key={opt} value={opt}>{opt}</option>)}</select>:<input type={field.type==='date'?'date':field.type==='number'?'number':'text'} value={form.customFields[field.key]??''} onChange={(e)=>setCustom(field.key,field.type==='number'?(e.target.value===''?'':Number(e.target.value)):e.target.value)} disabled={locked}/>}</label>)}</div></section>}
+      {changeReview && !locked && <label className="profile-field waste-reason"><span>Reason for disclosure changes <b>*</b></span><textarea value={form.reason} onChange={(e)=>setValue('reason',e.target.value)} rows="2" maxLength={1000} required/></label>}
+      {!locked && <div className="waste-form-actions"><span>Submission creates a review record; existing approved values remain active until an admin approves changes.</span><div>{(selected==='new'||activeDisclosure?.status==='draft')&&<button type="button" className="button button-outline" disabled={busy} onClick={()=>save('draft')}>Save draft</button>}<button className="button button-green" disabled={busy}>{busy?'Saving…':changeReview?'Request reviewed changes':'Submit for review'} <Icon name="arrow" size={16}/></button></div></div>}
+    </form>}
+  </section>;
+}
+
+function AdminWasteReviewsPage() {
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
+  const [error, setError] = useState('');
+  const [flash, setFlash] = useState(null);
+  const [remarks, setRemarks] = useState({});
+  async function load() {
+    setError('');
+    try { const response = await apiGet('/api/v1/admin/waste/disclosure-requests'); setRequests(response.data.requests || []); }
+    catch (caught) { setError(caught.message); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, []);
+  async function review(id, decision) {
+    setBusyId(id); setFlash(null); setError('');
+    try {
+      const response = await apiMutate(`/api/v1/admin/waste/disclosure-requests/${id}/review`, 'PATCH', { decision, remarks: remarks[id] || '' });
+      setFlash({ type: 'success', text: response.message });
+      setRequests((items) => items.filter((item) => item.requestId !== id));
+    } catch (caught) { setError(caught.message); }
+    finally { setBusyId(null); }
+  }
+  return <section className="waste-page admin-waste-page">
+    <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / FORM 2</div><h1>Waste reviews<span className="title-period">.</span></h1><p>Compare each proposed waste record with its client and category before deciding.</p></div><span className="record-label">{requests.length} REQUESTS IN QUEUE</span></div>
+    {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>}{error && <Flash flash={{ type: 'error', text: error }}/>}
+    {loading ? <div className="waste-empty">Loading review queue…</div> : requests.length ? <div className="admin-waste-list">{requests.map((item) => <article className="admin-waste-card" key={item.requestId}>
+      <header><div><span className="eyebrow">{item.request_type === 'initial' ? 'INITIAL SUBMISSION' : 'CHANGE REQUEST'} · #{String(item.requestId).padStart(5,'0')}</span><h2>{item.category_name}</h2><p>{item.client_name} · {item.email}</p></div><span className="status-pill status-pending"><i/>Awaiting review</span></header>
+      <dl className="waste-review-grid"><div><dt>Estimated generation</dt><dd>{item.proposed.estimatedGenerationKgDay ?? '—'} kg/day</dd></div><div><dt>Disposal mode</dt><dd>{item.proposed.disposalMode || '—'}</dd></div><div><dt>Agency</dt><dd>{item.proposed.agencyName || '—'}</dd></div><div><dt>Collection frequency</dt><dd>{item.proposed.disposalFrequency?.replaceAll('_',' ') || '—'}{item.proposed.customIntervalDays ? ` · ${item.proposed.customIntervalDays} days` : ''}</dd></div><div><dt>Weight trigger</dt><dd>{item.proposed.weightThresholdKg ?? 'Not set'}{item.proposed.weightThresholdKg != null ? ' kg' : ''}</dd></div><div><dt>Agency selection</dt><dd>{item.proposed.agencySelection || '—'}</dd></div><div><dt>UKPCB authorization</dt><dd>{item.proposed.ukpcbAuthorizationNumber || '—'}</dd></div><div><dt>CPCB authorization</dt><dd>{item.proposed.cpcbAuthorizationNumber || '—'}</dd></div></dl>
+      <div className="waste-request-reason"><b>Client reason</b><p>{item.reason || 'Initial waste stream submission.'}</p></div>
+      <label className="profile-field"><span>Review remarks <small>Required when returning the request.</small></span><textarea rows="2" maxLength="1000" value={remarks[item.requestId] || ''} onChange={(event) => setRemarks((current) => ({ ...current, [item.requestId]: event.target.value }))}/></label>
+      <footer><span>Submitted {new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(item.created_at))} IST</span><div><button className="button button-outline" disabled={busyId === item.requestId || !(remarks[item.requestId] || '').trim()} onClick={() => review(item.requestId,'rejected')}>Return with remarks</button><button className="button button-green" disabled={busyId === item.requestId} onClick={() => review(item.requestId,'approved')}>{busyId === item.requestId ? 'Saving…' : 'Approve disclosure'} <Icon name="check" size={15}/></button></div></footer>
+    </article>)}</div> : <div className="waste-empty waste-empty-full"><b>Review queue is clear</b><span>No Form 2 disclosure requests are waiting for a decision.</span></div>}
+  </section>;
+}
+
+function AdminWasteSettingsPage() {
+  const [data, setData] = useState({ categories: [], fields: [] });
+  const [category, setCategory] = useState({ code: '', name: '', description: '' });
+  const [field, setField] = useState({ fieldKey: '', label: '', fieldType: 'text', required: false, optionsText: '' });
+  const [error, setError] = useState('');
+  const [flash, setFlash] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function load() { try { const response = await apiGet('/api/v1/admin/waste/settings'); setData(response.data); } catch (caught) { setError(caught.message); } }
+  useEffect(() => { load(); }, []);
+  async function mutate(path, method, body, message) { setBusy(true); setError(''); setFlash(null); try { const response = await apiMutate(path,method,body); setFlash({type:'success',text:response.message || message}); await load(); } catch (caught) { setError(caught.message); } finally { setBusy(false); } }
+  const options = field.optionsText.split('\n').map((item) => item.trim()).filter(Boolean);
+  return <section className="waste-page admin-waste-page">
+    <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / CONFIGURATION</div><h1>Waste setup<span className="title-period">.</span></h1><p>Maintain the Form 2 category list and organization-specific fields.</p></div></div>
+    {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>}{error && <Flash flash={{type:'error',text:error}}/>}
+    <section className="waste-settings-section"><div className="waste-toolbar"><div><span className="eyebrow">WASTE TAXONOMY</span><h2>Categories</h2><p>Existing disclosures retain their category history when a category is archived.</p></div></div>
+      <div className="waste-table-wrap"><table className="client-table"><thead><tr><th>CODE</th><th>CATEGORY</th><th>DESCRIPTION</th><th>STATUS</th><th></th></tr></thead><tbody>{data.categories.map((item)=><tr key={item.id}><td>{item.category_code}</td><td><b>{item.name}</b></td><td>{item.description || '—'}</td><td>{item.enabled ? 'Enabled' : 'Archived'}</td><td><button className="text-button" disabled={busy} onClick={()=>mutate(`/api/v1/admin/waste/categories/${item.id}`,'PATCH',{enabled:!item.enabled})}>{item.enabled?'Archive':'Enable'}</button></td></tr>)}</tbody></table></div>
+      <form className="waste-settings-form" onSubmit={(event)=>{event.preventDefault(); mutate('/api/v1/admin/waste/categories','POST',category); setCategory({code:'',name:'',description:''});}}><h3>Add a category</h3><div className="waste-fields"><label className="profile-field"><span>Code</span><input required value={category.code} onChange={(e)=>setCategory({...category,code:e.target.value})} placeholder="e_waste"/></label><label className="profile-field"><span>Name</span><input required value={category.name} onChange={(e)=>setCategory({...category,name:e.target.value})}/></label><label className="profile-field waste-span"><span>Description</span><input value={category.description} onChange={(e)=>setCategory({...category,description:e.target.value})}/></label></div><button className="button button-green" disabled={busy}>Add category</button></form>
+    </section>
+    <section className="waste-settings-section"><div className="waste-toolbar"><div><span className="eyebrow">FORM 2 / CUSTOM FIELDS</span><h2>Organization fields</h2><p>Field changes are versioned. Archived values remain on previously submitted records.</p></div></div>
+      <div className="waste-table-wrap"><table className="client-table"><thead><tr><th>FIELD</th><th>KEY / VERSION</th><th>TYPE</th><th>REQUIRED</th><th>STATUS</th><th></th></tr></thead><tbody>{data.fields.map((item)=><tr key={item.id}><td><b>{item.label}</b></td><td>{item.field_key} / v{item.schemaVersion}</td><td>{item.field_type}</td><td>{item.isRequired?'Yes':'No'}</td><td>{item.active?'Active':'Archived'}</td><td>{item.active&&<button className="text-button" disabled={busy} onClick={()=>mutate(`/api/v1/admin/waste/fields/${item.id}`,'PATCH',{active:false})}>Archive</button>}</td></tr>)}</tbody></table></div>
+      <form className="waste-settings-form" onSubmit={(event)=>{event.preventDefault(); const body={fieldKey:field.fieldKey,label:field.label,fieldType:field.fieldType,required:field.required,options:field.fieldType==='select'?options:[]}; mutate('/api/v1/admin/waste/fields','POST',body); setField({fieldKey:'',label:'',fieldType:'text',required:false,optionsText:''});}}><h3>Add a Form 2 field</h3><div className="waste-fields"><label className="profile-field"><span>Key</span><input required value={field.fieldKey} onChange={(e)=>setField({...field,fieldKey:e.target.value})} placeholder="storage_location"/></label><label className="profile-field"><span>Label</span><input required value={field.label} onChange={(e)=>setField({...field,label:e.target.value})}/></label><label className="profile-field"><span>Type</span><select value={field.fieldType} onChange={(e)=>setField({...field,fieldType:e.target.value})}>{['text','number','date','select','textarea'].map((type)=><option key={type}>{type}</option>)}</select></label><label className="profile-field waste-checkbox"><span>Required</span><input type="checkbox" checked={field.required} onChange={(e)=>setField({...field,required:e.target.checked})}/></label>{field.fieldType==='select'&&<label className="profile-field waste-span"><span>Select options <small>One option per line; select fields need at least two.</small></span><textarea rows="3" value={field.optionsText} onChange={(e)=>setField({...field,optionsText:e.target.value})}/></label>}</div><button className="button button-green" disabled={busy}>Add custom field</button></form>
+    </section>
   </section>;
 }
 
@@ -513,10 +668,13 @@ export default function App() {
     <Route path="/signup" element={<SignupPage/>}/>
     <Route path="/dashboard" element={<Protected client><DashboardPage/></Protected>}/>
     <Route path="/client/profile" element={<Protected client><ClientProfilePage/></Protected>}/>
+    <Route path="/client/waste-disclosures" element={<Protected client><ClientWasteDisclosuresPage/></Protected>}/>
     <Route path="/" element={loading ? <div className="page-loading"><span className="spinner spinner-dark"/> Opening your workspace…</div> : user ? <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace/> : <Navigate to="/login" replace/>}/>
     <Route path="/admin" element={<Protected admin><AdminDashboard/></Protected>}/>
     <Route path="/admin/clients" element={<Protected admin><ClientDirectory/></Protected>}/>
     <Route path="/admin/clients/:id" element={<Protected admin><ClientDetail/></Protected>}/>
+    <Route path="/admin/waste/reviews" element={<Protected admin><AdminWasteReviewsPage/></Protected>}/>
+    <Route path="/admin/waste/settings" element={<Protected admin><AdminWasteSettingsPage/></Protected>}/>
     <Route path="*" element={<Protected><NotFound/></Protected>}/>
   </Routes></AuthContext.Provider>;
 }

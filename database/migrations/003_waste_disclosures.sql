@@ -20,7 +20,7 @@ INSERT INTO waste_categories (category_code, name, description) VALUES
   ('process_residue', 'Process residue', 'General waste stream label; confirm the facility-specific classification.'),
   ('electrical_electronic', 'Electrical and electronic', 'General waste stream label; confirm the facility-specific classification.'),
   ('other', 'Other', 'Use the organization-approved waste description.')
-ON DUPLICATE KEY UPDATE name=VALUES(name);
+ON DUPLICATE KEY UPDATE category_code=category_code;
 
 CREATE TABLE dynamic_field_definitions (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
