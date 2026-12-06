@@ -14,6 +14,12 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | GET | `/api/v1/admin/users` | Admin | Search/filter client accounts and status counts |
 | GET | `/api/v1/admin/users/:id` | Admin | Read a client account detail |
 | PATCH | `/api/v1/admin/users/:id/status` | Admin + CSRF | Approve, disable, or restore a client; append audit event |
+| GET | `/api/v1/admin/profile-requests` | Admin | List pending Form 1 profile requests |
+| PATCH | `/api/v1/admin/profile-requests/:requestId` | Admin + CSRF | Approve or return a client profile request; audit the decision |
 | GET | `/api/v1/admin/audit-log` | Admin | Read the latest account audit events |
+| GET | `/api/v1/clients/me/profile` | Active client | Read own Form 1 profile and pending review status |
+| PUT | `/api/v1/clients/me/profile` | Active client + CSRF | Save initial draft, submit initial profile, or request a reviewed change |
 
-Not yet implemented: email verification/reset, scoped permissions, profile/waste forms, pickup assignments, driver evidence, document workflows, MRF ledger, notifications, exports, AI/provider adapters, WebSockets, and OpenAPI generation. Route presence is not inferred from the proposed requirements contract.
+Form 1 currently supports the company/facility fields, three contacts with verification kept explicitly separate, optional complete geofence bounds, initial submissions, versioned edit requests, admin approval/return remarks and audit events. Dynamic administrator-defined fields and evidence-based contact verification are not implemented yet.
+
+Not yet implemented: email verification/reset, scoped permissions, Form 2 waste disclosures, pickup assignments, driver evidence, document workflows, MRF ledger, notifications, exports, AI/provider adapters, WebSockets, and OpenAPI generation. Route presence is not inferred from the proposed requirements contract.

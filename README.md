@@ -16,7 +16,7 @@ Use Node.js `24.23.0` (pinned in `.nvmrc`) and npm 10 or newer. The project uses
    ```
 
 3. Configure the database and a long random `SESSION_SECRET` in `.env`. A new checkout can copy `.env.example`; in an existing checkout, merge the Node settings into the current `.env` instead of overwriting database credentials. `.env` is ignored by Git.
-4. For the Node API to use database-backed sessions and audit logging, apply the additive SQL in `database/migrations/001_node_sessions_and_audit.sql` to a disposable development database after confirming that it is the intended database. This migration is not run automatically by the app. Do not apply it to production as part of local setup.
+4. Apply the additive SQL migrations `database/migrations/001_node_sessions_and_audit.sql` and `database/migrations/002_client_onboarding.sql` to a disposable development database after confirming that it is the intended database. These migrations are not run automatically. Do not apply them to production as part of local setup.
 5. Start the API in one terminal:
 
    ```sh
@@ -55,7 +55,7 @@ The PHP app remains the existing/live baseline until the Node migration is accep
 
 ## Current scope
 
-The first Node slice includes login, pending client signup, admin approval/status actions, client directory/detail, CSRF, database-backed sessions, session status rechecks, audit records, readiness checks, and an initial React workspace. Later compliance, pickup, driver, document, evidence, MRF, reporting, and integration workflows are tracked in [the migration baseline and plan](docs/migration/baseline-and-plan.md). Those modules are not represented as complete until implemented and tested.
+The Node slices include login, pending client signup, admin approval/status actions, client directory/detail, CSRF, database-backed sessions, session status rechecks, audit records, Form 1 client onboarding with reviewed profile changes, and a React workspace. Form 2 onward, pickup, driver, document, evidence, MRF, reporting, and integrations are tracked in [the migration baseline and plan](docs/migration/baseline-and-plan.md). Those modules are not represented as complete until implemented and tested.
 
 ## Checks
 

@@ -7,7 +7,67 @@ import { requireRole } from '../middleware/authorization.js';
 
 const router = Router();
 const statusSchema = z.object({ status: z.enum(['active', 'disabled']) });
+const profileReviewSchema = z.object({ decision: z.enum(['approved', 'rejected']), remarks: z.string().trim().max(1000).default('') });
 router.use(requireUser, requireRole('admin'));
+
+router.get('/profile-requests', async (_req, res, next) => {
+  try {
+    const [requests] = await pool.execute(
+      `SELECT r.id, r.profile_id, r.request_type, r.status, r.reason, r.created_at,
+              u.id AS client_user_id, u.name, u.email, p.company_name
+       FROM client_profile_requests r
+       JOIN client_profiles p ON p.id=r.profile_id
+       JOIN users u ON u.id=p.client_user_id
+       WHERE r.status='pending' ORDER BY r.created_at ASC, r.id ASC LIMIT 100`,
+    );
+    res.json({ data: { requests: requests.map((row) => ({ ...row, id: Number(row.id), profileId: Number(row.profile_id), clientUserId: Number(row.client_user_id) })) } });
+  } catch (error) { next(error); }
+});
+
+router.patch('/profile-requests/:requestId', requireCsrf, async (req, res, next) => {
+  const requestId = Number(req.params.requestId);
+  const parsed = profileReviewSchema.safeParse(req.body);
+  if (!Number.isSafeInteger(requestId) || requestId < 1 || !parsed.success || (parsed.data.decision === 'rejected' && !parsed.data.remarks)) {
+    return res.status(422).json({ error: { code: 'VALIDATION_ERROR', message: 'Choose approve or reject. A rejection needs review remarks.' } });
+  }
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [[request]] = await connection.execute('SELECT * FROM client_profile_requests WHERE id=? FOR UPDATE', [requestId]);
+    if (!request || request.status !== 'pending') { await connection.rollback(); return res.status(404).json({ error: { code: 'REQUEST_NOT_PENDING', message: 'This profile request is no longer pending.' } }); }
+    const [[profile]] = await connection.execute('SELECT * FROM client_profiles WHERE id=? FOR UPDATE', [request.profile_id]);
+    if (Number(request.base_version) !== Number(profile.version)) { await connection.rollback(); return res.status(409).json({ error: { code: 'STALE_PROFILE_REQUEST', message: 'The profile changed after this request was created. Ask the client to resubmit.' } }); }
+    const decision = parsed.data.decision;
+    if (decision === 'approved' && request.request_type === 'edit') {
+      const proposed = typeof request.proposed_profile === 'string' ? JSON.parse(request.proposed_profile) : request.proposed_profile;
+      const geofence = proposed.geofence || {};
+      const custom = JSON.stringify(proposed.customFields || {});
+      const [oldContacts] = await connection.execute('SELECT contact_order, mobile, email, mobile_verified_at, email_verified_at FROM client_profile_contacts WHERE profile_id=?', [profile.id]);
+      await connection.execute(
+        `UPDATE client_profiles SET company_name=?, address=?, geofence_min_lat=?, geofence_min_lng=?, geofence_max_lat=?, geofence_max_lng=?, products_manufactured=?, production_capacity=?, production_capacity_unit=?, cpcb_portal_id=?, manpower=?, other_details=?, custom_fields=?, onboarding_status='approved', version=version+1, review_remarks=?, reviewer_user_id=?, reviewed_at=UTC_TIMESTAMP() WHERE id=?`,
+        [proposed.companyName || null, proposed.address || null, geofence.minLat, geofence.minLng, geofence.maxLat, geofence.maxLng, proposed.productsManufactured || null, proposed.productionCapacity, proposed.productionCapacityUnit || null, proposed.cpcbPortalId || null, proposed.manpower, proposed.otherDetails || null, custom, parsed.data.remarks || null, req.user.id, profile.id],
+      );
+      await connection.execute('DELETE FROM client_profile_contacts WHERE profile_id=?', [profile.id]);
+      for (const [index, contact] of (proposed.contacts || []).entries()) await connection.execute(
+        'INSERT INTO client_profile_contacts (profile_id, contact_order, name, designation, mobile, email, mobile_verified_at, email_verified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [profile.id, index + 1, contact.name || null, contact.designation || null, contact.mobile || null, contact.email || null,
+          oldContacts.find((old) => Number(old.contact_order) === index + 1 && old.mobile === (contact.mobile || null))?.mobile_verified_at || null,
+          oldContacts.find((old) => Number(old.contact_order) === index + 1 && old.email === (contact.email || null))?.email_verified_at || null],
+      );
+    } else {
+      const nextStatus = decision === 'approved' ? 'approved' : (request.request_type === 'initial' ? 'changes_requested' : profile.onboarding_status);
+      await connection.execute('UPDATE client_profiles SET onboarding_status=?, review_remarks=?, reviewer_user_id=?, reviewed_at=UTC_TIMESTAMP() WHERE id=?', [nextStatus, parsed.data.remarks || null, req.user.id, profile.id]);
+    }
+    await connection.execute('UPDATE client_profile_requests SET status=?, reviewed_by=?, review_remarks=?, reviewed_at=UTC_TIMESTAMP() WHERE id=?', [decision, req.user.id, parsed.data.remarks || null, requestId]);
+    await connection.execute(
+      'INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)',
+      [req.user.id, profile.client_user_id, `client.profile_${decision}`, JSON.stringify({ requestId, requestType: request.request_type, remarks: parsed.data.remarks || null }), req.requestId],
+    );
+    await connection.commit();
+    res.json({ data: { requestId, status: decision }, message: decision === 'approved' ? 'Client profile approved.' : 'Profile request returned with review remarks.' });
+  } catch (error) { await connection.rollback(); next(error); }
+  finally { connection.release(); }
+});
 
 router.get('/users', async (req, res, next) => {
   const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
@@ -80,7 +140,15 @@ router.get('/users/:id', async (req, res, next) => {
       "SELECT id, name, email, role, status, created_at, updated_at FROM users WHERE id = ? AND role = 'client' LIMIT 1", [id],
     );
     if (!rows.length) return res.status(404).json({ error: { code: 'CLIENT_NOT_FOUND', message: 'Client not found.' } });
-    res.json({ data: { client: { ...rows[0], id: Number(rows[0].id) } } });
+    const [[profile]] = await pool.execute('SELECT * FROM client_profiles WHERE client_user_id=? LIMIT 1', [id]);
+    let onboarding = null;
+    if (profile) {
+      const [contacts] = await pool.execute('SELECT contact_order, name, designation, mobile, email, mobile_verified_at, email_verified_at FROM client_profile_contacts WHERE profile_id=? ORDER BY contact_order', [profile.id]);
+      const [[request]] = await pool.execute("SELECT id, request_type, status, reason, review_remarks, proposed_profile, created_at, reviewed_at FROM client_profile_requests WHERE profile_id=? ORDER BY id DESC LIMIT 1", [profile.id]);
+      if (request?.proposed_profile && typeof request.proposed_profile === 'string') request.proposed_profile = JSON.parse(request.proposed_profile);
+      onboarding = { profile: { ...profile, id: Number(profile.id), version: Number(profile.version), contacts }, latestRequest: request ? { ...request, id: Number(request.id) } : null };
+    }
+    res.json({ data: { client: { ...rows[0], id: Number(rows[0].id) }, onboarding } });
   } catch (error) { next(error); }
 });
 

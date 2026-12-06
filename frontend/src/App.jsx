@@ -169,7 +169,7 @@ function PortalLayout({ children }) {
   const admin = user?.role === 'admin';
   const quickLinks = admin
     ? [{ to: '/admin/clients', label: 'Client accounts', detail: 'Review requests and account access' }]
-    : [{ to: '/dashboard', label: 'Workspace overview', detail: 'View your account workspace' }];
+    : [{ to: '/dashboard', label: 'Workspace overview', detail: 'View your account workspace' }, { to: '/client/profile', label: 'Company profile', detail: 'Complete industrial onboarding' }];
   useEffect(() => {
     const onShortcut = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.repeat) {
@@ -194,7 +194,7 @@ function PortalLayout({ children }) {
   }
   const navItems = admin
     ? [{ to: '/admin/clients', label: 'Client accounts', icon: 'people' }]
-    : [{ to: '/dashboard', label: 'Overview', icon: 'grid' }];
+    : [{ to: '/dashboard', label: 'Overview', icon: 'grid' }, { to: '/client/profile', label: 'Company profile', icon: 'file' }];
   return <div className="portal-shell">
     <aside className="sidebar">
       <div className="sidebar-brand"><Brand inverse/></div>
@@ -234,12 +234,13 @@ function PortalLayout({ children }) {
   </div>;
 }
 
-function Protected({ children, admin = false }) {
+function Protected({ children, admin = false, client = false }) {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return <div className="page-loading"><span className="spinner spinner-dark"/> Checking your workspace…</div>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }}/>;
   if (admin && user.role !== 'admin') return <Navigate to="/dashboard" replace/>;
+  if (client && user.role !== 'client') return <Navigate to="/admin/clients" replace/>;
   return <PortalLayout>{children}</PortalLayout>;
 }
 
@@ -254,6 +255,75 @@ function DashboardPage() {
       <div className="empty-copy"><span className="status-pill"><i/> NO RECORDS YET</span><h3>{isClient ? 'Your compliance record starts here.' : 'Your operational modules are being prepared.'}</h3><p>{isClient ? 'There are no waste disclosures, pickup requests or evidence records linked to your account yet. Once organization onboarding is available, your records and their full history will appear here.' : 'This account is active. Its role-specific workspace and record scope will be enabled as the corresponding operations modules are completed.'}</p><div className="empty-foot"><span><Icon name="lock" size={14}/> PRIVATE TO YOUR ACCOUNT</span><span>ACCOUNT VIEW · NO SUBMISSIONS</span></div></div>
     </article>
     <div className="dashboard-note"><span className="note-number">NOTE</span><p>Regulatory status is based on submitted records and human review. This workspace does not provide official certification or automatic government filing.</p></div>
+  </section>;
+}
+
+const blankProfile = () => ({ companyName: '', address: '', geofence: { minLat: null, minLng: null, maxLat: null, maxLng: null }, contacts: Array.from({ length: 3 }, () => ({ name: '', designation: '', mobile: '', email: '' })), productsManufactured: '', productionCapacity: null, productionCapacityUnit: 'tonnes/year', cpcbPortalId: '', manpower: null, otherDetails: '', customFields: {}, reason: '', version: null });
+
+function ClientProfilePage() {
+  const [profile, setProfile] = useState(blankProfile);
+  const [profileStatus, setProfileStatus] = useState('not_started');
+  const [reviewMessage, setReviewMessage] = useState('');
+  const [pending, setPending] = useState(null);
+  const [lastReview, setLastReview] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [flash, setFlash] = useState(null);
+  async function load() {
+    setError('');
+    try {
+      const response = await apiGet('/api/v1/clients/me/profile');
+      if (response.data.profile) {
+        const p = response.data.profile;
+        const rejected = response.data.lastReview?.status === 'rejected' ? response.data.lastReview.proposed_profile : null;
+        const source = rejected || p;
+        setProfile({ ...blankProfile(), companyName: source.companyName ?? p.companyName, address: source.address ?? p.address, geofence: source.geofence || p.geofence, contacts: (source.contacts || p.contacts).map(({ mobileVerified, emailVerified, mobile_verified_at, email_verified_at, ...contact }) => contact), productsManufactured: source.productsManufactured ?? p.productsManufactured, productionCapacity: source.productionCapacity ?? p.productionCapacity, productionCapacityUnit: source.productionCapacityUnit ?? p.productionCapacityUnit, cpcbPortalId: source.cpcbPortalId ?? p.cpcbPortalId, manpower: source.manpower ?? p.manpower, otherDetails: source.otherDetails ?? p.otherDetails, customFields: source.customFields || p.customFields, version: p.version });
+        setProfileStatus(p.onboardingStatus); setReviewMessage(p.reviewRemarks || '');
+      } else { setProfile(blankProfile()); setProfileStatus('not_started'); setReviewMessage(''); }
+      setPending(response.data.pendingRequest);
+      setLastReview(response.data.lastReview);
+    } catch (caught) { setError(caught.message); }
+    finally { setLoaded(true); }
+  }
+  useEffect(() => { load(); }, []);
+  function setField(key, value) { setProfile((current) => ({ ...current, [key]: value })); }
+  function setGeo(key, raw) { setProfile((current) => ({ ...current, geofence: { ...current.geofence, [key]: raw === '' ? null : Number(raw) } })); }
+  function setContact(index, key, value) { setProfile((current) => ({ ...current, contacts: current.contacts.map((contact, i) => i === index ? { ...contact, [key]: value } : contact) })); }
+  async function save(intent) {
+    setError(''); setFlash(null); setBusy(true);
+    try {
+      const response = await apiMutate('/api/v1/clients/me/profile', 'PUT', { ...profile, intent });
+      setFlash({ type: 'success', text: response.message });
+      await load();
+    } catch (caught) { setError(caught.message); }
+    finally { setBusy(false); }
+  }
+  if (!loaded) return <div className="page-loading"><span className="spinner spinner-dark"/> Loading company profile…</div>;
+  const status = profileStatus;
+  return <section className="profile-page">
+    <div className="page-title-row"><div><div className="eyebrow">CLIENT ONBOARDING / FORM 1</div><h1>Company profile<span className="title-period">.</span></h1><p>Tell your organization’s reviewers about your facility and primary contacts.</p></div><span className={`status-pill status-${status === 'approved' ? 'active' : status === 'pending_review' ? 'pending' : 'disabled'}`}><i/>{status.replaceAll('_', ' ')}</span></div>
+    {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>}{error && <Flash flash={{ type: 'error', text: error }}/>}
+    {pending && <div className="profile-notice"><b>In review</b><span>Your {pending.request_type === 'initial' ? 'initial profile' : 'requested changes'} was sent for review on {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(pending.created_at))}. You can continue once a reviewer responds.</span></div>}
+    {lastReview?.status === 'rejected' && !pending && <div className="profile-notice profile-returned"><b>Reviewer response</b><span>{lastReview.review_remarks || reviewMessage || 'Please review and resubmit your company details.'}</span></div>}
+    <form className="profile-form" onSubmit={(event) => { event.preventDefault(); save(status === 'not_started' || status === 'draft' ? 'submit' : 'submit'); }}>
+      <section className="profile-section"><div className="profile-section-head"><span>01</span><div><h2>Company and facility</h2><p>Registered organization and operating location</p></div></div><div className="profile-fields">
+        <label className="profile-field"><span>Company name <b>*</b></span><input value={profile.companyName} onChange={(e) => setField('companyName', e.target.value)} maxLength={190} required disabled={Boolean(pending)}/></label>
+        <label className="profile-field profile-span"><span>Facility address <b>*</b></span><textarea value={profile.address} onChange={(e) => setField('address', e.target.value)} rows="3" maxLength={5000} required disabled={Boolean(pending)}/></label>
+        <div className="profile-span"><div className="profile-label">Facility geofence <small>Optional bounds; leave all four blank if not configured.</small></div><div className="profile-fields geo-fields">{[['minLat','South latitude'],['minLng','West longitude'],['maxLat','North latitude'],['maxLng','East longitude']].map(([key,label])=><label className="profile-field" key={key}><span>{label}</span><input type="number" step="any" value={profile.geofence[key] ?? ''} onChange={(e)=>setGeo(key,e.target.value)} disabled={Boolean(pending)}/></label>)}</div></div>
+      </div></section>
+      <section className="profile-section"><div className="profile-section-head"><span>02</span><div><h2>Authorized contacts</h2><p>Three contact records; verification is tracked separately and is never assumed.</p></div></div>{profile.contacts.map((contact,index)=><div className="contact-block" key={index}><div className="contact-block-title"><b>Contact 0{index+1}</b><span>{index===0?'Primary contact':'Additional contact'}</span></div><div className="profile-fields"><label className="profile-field"><span>Name {index===0&&<b>*</b>}</span><input value={contact.name} onChange={(e)=>setContact(index,'name',e.target.value)} maxLength={120} required={index===0} disabled={Boolean(pending)}/></label><label className="profile-field"><span>Designation</span><input value={contact.designation} onChange={(e)=>setContact(index,'designation',e.target.value)} maxLength={120} disabled={Boolean(pending)}/></label><label className="profile-field"><span>Mobile {index===0&&<b>*</b>}</span><input type="tel" value={contact.mobile} onChange={(e)=>setContact(index,'mobile',e.target.value)} maxLength={32} required={index===0} disabled={Boolean(pending)}/></label><label className="profile-field"><span>Email</span><input type="email" value={contact.email} onChange={(e)=>setContact(index,'email',e.target.value)} maxLength={190} disabled={Boolean(pending)}/></label></div></div>)}</section>
+      <section className="profile-section"><div className="profile-section-head"><span>03</span><div><h2>Production information</h2><p>Capacity and activity details provided by your organization</p></div></div><div className="profile-fields">
+        <label className="profile-field profile-span"><span>Products manufactured <b>*</b></span><textarea value={profile.productsManufactured} onChange={(e)=>setField('productsManufactured',e.target.value)} rows="3" maxLength={5000} required disabled={Boolean(pending)}/></label>
+        <label className="profile-field"><span>Production capacity per CTO <b>*</b></span><input type="number" min="0" step="0.001" value={profile.productionCapacity ?? ''} onChange={(e)=>setField('productionCapacity',e.target.value===''?null:Number(e.target.value))} required disabled={Boolean(pending)}/></label>
+        <label className="profile-field"><span>Capacity unit <b>*</b></span><select value={profile.productionCapacityUnit} onChange={(e)=>setField('productionCapacityUnit',e.target.value)} disabled={Boolean(pending)}><option value="tonnes/year">tonnes / year</option><option value="tonnes/month">tonnes / month</option><option value="kg/day">kg / day</option><option value="other">Other (describe in details)</option></select></label>
+        <label className="profile-field"><span>CPCB portal ID <b>*</b></span><input value={profile.cpcbPortalId} onChange={(e)=>setField('cpcbPortalId',e.target.value)} maxLength={190} required disabled={Boolean(pending)}/></label>
+        <label className="profile-field"><span>Manpower <b>*</b></span><input type="number" min="0" step="1" value={profile.manpower ?? ''} onChange={(e)=>setField('manpower',e.target.value===''?null:Number(e.target.value))} required disabled={Boolean(pending)}/></label>
+        <label className="profile-field profile-span"><span>Other details</span><textarea value={profile.otherDetails} onChange={(e)=>setField('otherDetails',e.target.value)} rows="3" maxLength={10000} disabled={Boolean(pending)}/></label>
+      </div></section>
+      {status !== 'not_started' && status !== 'draft' && !pending && <label className="profile-field profile-reason"><span>Reason for profile changes <b>*</b></span><textarea value={profile.reason} onChange={(e)=>setField('reason',e.target.value)} rows="2" maxLength={1000} required disabled={Boolean(pending)}/></label>}
+      {!pending && <div className="profile-actions"><span><Icon name="lock" size={15}/> All profile edits after initial submission require administrator review.</span><div>{(status === 'not_started' || status === 'draft') && <button type="button" className="button button-outline" disabled={busy} onClick={()=>save('draft')}>Save draft</button>}<button className="button button-green" disabled={busy}>{busy ? 'Saving…' : status === 'not_started' || status === 'draft' ? 'Submit for review' : 'Request profile changes'} <Icon name="arrow" size={16}/></button></div></div>}
+    </form>
   </section>;
 }
 
@@ -306,9 +376,10 @@ function ClientDetail() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState(null);
+  const [reviewRemarks, setReviewRemarks] = useState('');
   async function load() {
     setError('');
-    try { const response = await apiGet(`/api/v1/admin/users/${id}`); setClient(response.data.client); }
+    try { const response = await apiGet(`/api/v1/admin/users/${id}`); setClient({ ...response.data.client, onboarding: response.data.onboarding }); }
     catch (caught) { setError(caught.message); }
   }
   useEffect(() => { load(); }, [id]);
@@ -320,6 +391,16 @@ function ClientDetail() {
     } catch (caught) { setFlash({ type: 'error', text: caught.message }); }
     finally { setBusy(false); }
   }
+  async function reviewProfile(decision) {
+    const request = client?.onboarding?.latestRequest;
+    if (!request) return;
+    setBusy(true); setFlash(null);
+    try {
+      const response = await apiMutate(`/api/v1/admin/profile-requests/${request.id}`, 'PATCH', { decision, remarks: reviewRemarks });
+      setFlash({ type: 'success', text: response.message }); setReviewRemarks(''); await load();
+    } catch (caught) { setFlash({ type: 'error', text: caught.message }); }
+    finally { setBusy(false); }
+  }
   if (error && !client) return <section className="detail-page"><Link to="/admin/clients" className="back-link"><Icon name="back" size={16}/> Back to clients</Link><div className="inline-error">{error}</div></section>;
   if (!client) return <div className="page-loading"><span className="spinner spinner-dark"/> Loading client record…</div>;
   return <section className="detail-page">
@@ -328,6 +409,14 @@ function ClientDetail() {
     <div className="detail-heading"><div><div className="eyebrow">CLIENT FILE / #{String(client.id).padStart(5, '0')}</div><h1>{client.name}<span className="title-period">.</span></h1><p>Account access and request history.</p></div><span className={`status-pill status-${statusClass[client.status]}`}><i/>{statusLabel[client.status]}</span></div>
     <div className="detail-grid"><article className="detail-card"><div className="detail-card-heading"><span className="eyebrow">ACCOUNT DETAILS</span><span className="detail-icon"><Icon name="people" size={18}/></span></div><dl className="detail-list"><div><dt>Contact name</dt><dd>{client.name}</dd></div><div><dt>Work email</dt><dd><a href={`mailto:${client.email}`}>{client.email}</a></dd></div><div><dt>Account type</dt><dd>Client organization</dd></div><div><dt>Access state</dt><dd>{statusLabel[client.status]}</dd></div><div><dt>Request received</dt><dd>{new Intl.DateTimeFormat('en-IN', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(client.created_at))} IST</dd></div><div><dt>Last account change</dt><dd>{new Intl.DateTimeFormat('en-IN', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(client.updated_at))} IST</dd></div></dl></article>
       <aside className="decision-card"><div className="eyebrow">ACCESS DECISION</div><h2>{client.status === 'pending' ? 'Review this request.' : client.status === 'active' ? 'Access is active.' : 'Access is paused.'}</h2><p>{client.status === 'pending' ? 'Approving gives this client permission to sign in. Their account is scoped to client access.' : client.status === 'active' ? 'The client can sign in. Disabling access will revoke protected access on their next request.' : 'This account cannot sign in until access is restored.'}</p><div className="decision-actions">{client.status !== 'active' && <button className="button button-green button-wide" disabled={busy} onClick={() => setAccountStatus('active')}>{busy ? 'Saving…' : client.status === 'pending' ? 'Approve access' : 'Restore access'} <Icon name="arrow" size={16}/></button>}{client.status === 'active' && <button className="button button-outline button-wide" disabled={busy} onClick={() => { if (window.confirm('Pause this client’s access? Their active workspace requests will be rejected.')) setAccountStatus('disabled'); }}>{busy ? 'Saving…' : 'Pause access'}</button>}</div><div className="decision-audit"><Icon name="lock" size={14}/><span>Every approval and access change is recorded in the audit log.</span></div></aside></div>
+    {client.onboarding?.profile && <section className="onboarding-review"><div className="profile-section-head"><span>F1</span><div><h2>Industrial onboarding profile</h2><p>Profile state: {client.onboarding.profile.onboarding_status.replaceAll('_',' ')} · Version {client.onboarding.profile.version}</p></div></div>
+      {(() => { const req = client.onboarding.latestRequest; const proposed = req?.status === 'pending' && req.proposed_profile ? req.proposed_profile : null; const p = proposed || client.onboarding.profile; const geo = p.geofence || { minLat:p.geofence_min_lat, minLng:p.geofence_min_lng, maxLat:p.geofence_max_lat, maxLng:p.geofence_max_lng }; const contacts = proposed?.contacts || p.contacts || []; return <>
+        {req?.status === 'pending' && <div className="profile-notice"><b>{req.request_type === 'initial' ? 'Initial review' : 'Change request'}</b><span>{req.reason || 'No additional reason supplied.'}</span></div>}
+        <div className="review-profile-grid"><div><small>COMPANY</small><b>{proposed?.companyName || p.company_name || '—'}</b></div><div><small>ADDRESS</small><b>{proposed?.address || p.address || '—'}</b></div><div><small>PRODUCTS</small><b>{proposed?.productsManufactured || p.products_manufactured || '—'}</b></div><div><small>CAPACITY</small><b>{proposed?.productionCapacity ?? p.production_capacity ?? '—'} {proposed?.productionCapacityUnit || p.production_capacity_unit || ''}</b></div><div><small>CPCB PORTAL ID</small><b>{proposed?.cpcbPortalId || p.cpcb_portal_id || '—'}</b></div><div><small>MANPOWER</small><b>{proposed?.manpower ?? p.manpower ?? '—'}</b></div><div><small>GEOFENCE BOUNDS</small><b>{[geo.minLat,geo.minLng,geo.maxLat,geo.maxLng].some((v)=>v!==null&&v!==undefined)?`${geo.minLat}, ${geo.minLng} → ${geo.maxLat}, ${geo.maxLng}`:'Not configured'}</b></div></div>
+        <div className="review-contacts">{contacts.map((contact,index)=><div key={index}><b>Contact 0{index+1}</b><span>{contact.name || '—'} · {contact.designation || 'No designation'}</span><span>{contact.mobile || 'No mobile'} · {contact.email || 'No email'}</span><small>Mobile verification: {contact.mobile_verified_at ? 'Verified' : 'Not verified'} · Email verification: {contact.email_verified_at ? 'Verified' : 'Not verified'}</small></div>)}</div>
+        {req?.status === 'pending' && <div className="profile-review-actions"><label className="profile-field"><span>Review remarks <small>Required when returning for changes.</small></span><textarea value={reviewRemarks} onChange={(e)=>setReviewRemarks(e.target.value)} rows="2" maxLength={1000}/></label><div><button className="button button-outline" disabled={busy || !reviewRemarks.trim()} onClick={()=>reviewProfile('rejected')}>Return for changes</button><button className="button button-green" disabled={busy} onClick={()=>reviewProfile('approved')}>{busy?'Saving…':'Approve profile'} <Icon name="check" size={15}/></button></div></div>}
+      </>; })()}
+    </section>}
   </section>;
 }
 
@@ -356,6 +445,7 @@ export default function App() {
     <Route path="/login" element={<LoginPage/>}/>
     <Route path="/signup" element={<SignupPage/>}/>
     <Route path="/dashboard" element={<Protected><DashboardPage/></Protected>}/>
+    <Route path="/client/profile" element={<Protected client><ClientProfilePage/></Protected>}/>
     <Route path="/" element={loading ? <div className="page-loading"><span className="spinner spinner-dark"/> Opening your workspace…</div> : user ? <Navigate to={user.role === 'admin' ? '/admin/clients' : '/dashboard'} replace/> : <Navigate to="/login" replace/>}/>
     <Route path="/admin/clients" element={<Protected admin><ClientDirectory/></Protected>}/>
     <Route path="/admin/clients/:id" element={<Protected admin><ClientDetail/></Protected>}/>
