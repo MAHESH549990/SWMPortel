@@ -1,5 +1,11 @@
 .env
+.env.*
+!.env.example
 /vendor/
+/node_modules/
+/coverage/
+/frontend/dist/
+/backend/logs/
 /uploads/*
 !/uploads/.gitkeep
 /storage/logs/*

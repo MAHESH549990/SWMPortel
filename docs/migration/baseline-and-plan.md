@@ -1,0 +1,39 @@
+# Node migration baseline and plan
+
+Updated: 06 December 2026. Work branch: `codex/node-migration`.
+
+## Baseline inspected
+
+- The initial local checkout was on `main` at `ae1cc53`, but its `origin/main` tracking ref was stale. After read-only remote inspection, `git fetch origin --prune` found GitHub `main` at `eb91617` and `origin/frontend-redesign` at `59a8123`. The Node migration commit is now based on the fetched `main` at `eb91617`.
+- GitHub PR #1 (two commits: `52d69ad`, `caa4c0c`) and PR #2 (`59a8123`) were already merged into `main`. PR #1 adds forest/ivory responsive presentation, accessible Ctrl+K page search, and the sorting guide. PR #2 fixes PHP client-detail timestamps to display IST. Their remote diff is empty because the changes are already in `main`.
+- The working tree contained an untracked `frontend.zip`. It was left untouched; its archive listing contains the same PHP views and public assets, not an independently available Node frontend.
+- The project is PHP 8.2 + PDO/MySQL. `database/schema.sql` contains `users` and `login_attempts`. `users` has `id`, `name`, `email`, `password_hash`, `role`, `status`, `created_at`, and `updated_at`.
+- Existing routes cover login, pending client signup, admin approval, client search/detail, active/disabled status, logout, and `/health`. Passwords are PHP `password_hash()` bcrypt records; there is no users_auth table to migrate to.
+- No PHP migrations framework, Node package, test suite, React app, or Node deployment config was present at baseline.
+- `.env.example` had environment-specific database host/account values. It has been replaced with placeholders; the untracked `.env` was not read or changed.
+- The first sandboxed remote query failed; the later authorized fetch succeeded. The merged PR diffs were inspected. The React UI now carries the quick navigation and sorting guide with role-filtered links and an advisory disclaimer, and formats displayed timestamps in `Asia/Kolkata`.
+
+## Preserve and cut over safely
+
+1. Keep the PHP service and its existing database/authentication live during development. This branch adds a Node service alongside it; it does not modify production settings or run a production migration.
+2. Confirm a staging TiDB database is a backup/restore-tested clone, then inspect the actual tables, indexes, enum values, collation, timestamp behavior, and PHP bcrypt hash fixtures using synthetic accounts.
+3. Apply only additive, versioned migrations to staging. `001_node_sessions_and_audit.sql` adds the Node session and audit tables. Do not apply it to production until the owner authorizes cutover.
+4. Configure the Node app to use the existing `users` and `login_attempts` tables. It must not create or use a duplicate `users_auth` table. The first successful login of a PHP `$2y$` bcrypt hash upgrades that same row's hash after a valid password check.
+5. Exercise signup -> pending -> admin approval -> login, status revocation, old-hash verification, CSRF, role denials, and cross-client/facility access in staging before migrating additional workflows.
+6. Deploy a separate Node staging service, reconcile reports, inspect logs and restore backups. Only after acceptance should the owner approve production environment changes, cutover, DNS/service URL switch, and rollback window.
+
+## Implemented in the current slice
+
+- Node 24.23.0 pinned in `.nvmrc` and the `package.json` engine range.
+- Express foundation with liveness/readiness, request IDs, security headers, bounded JSON bodies, centralized non-sensitive error responses, and graceful shutdown.
+- MySQL/TiDB TLS verification (CA path or base64 CA); TLS verification is never disabled.
+- Database-backed session store, secure cookies, CSRF token validation, role/status checks against the database for every protected request, and bounded session lifetime.
+- API login/signup/logout/me; public registration always creates a pending client. Existing users and login-attempts tables are reused. PHP bcrypt hashes are checked and rehashed after successful login.
+- Admin client list/detail/status endpoints and a transactional audit entry for approval/status changes.
+- React/Vite auth and role-aware workspaces, searchable admin directory, access decision detail view, accessible Ctrl+K navigation, and a source-sorting reference guide.
+- Six passing checks at this phase: liveness HTTP, role middleware, CSRF validation, production TLS/proxy configuration, and synthetic bcrypt compatibility. `npm run build` succeeds and `npm audit` reports no known vulnerabilities.
+- Additive SQL migration for sessions and audit events; no runtime auto-migrations.
+
+## Remaining phases
+
+The portal still needs password reset and verified email, permission/facility scopes, Forms 1-5, pickup and driver evidence workflow, private file storage, reminders, MRF inventory ledger, evidence search, reconciled dashboards/exports, optional integrations, the full workflow/authorization test suite, generated OpenAPI and ERD, and staging deployment verification. Regulatory settings and retention rules require domain-owner verification. Live DB schema, real PHP hash fixture, and staging credentials remain unavailable; the browser preview also timed out from the Windows UI surface, although the in-environment HTTP integration test passed.

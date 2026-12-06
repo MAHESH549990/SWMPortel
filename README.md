@@ -1,34 +1,79 @@
-# SWM Compliance Portal
+# SWM Compliance & EBWGR Portal
 
-Stage 1 foundation for an organization-facing solid waste management portal. The application uses PHP 8.2+, MySQL 8, server-rendered pages, and a role-aware session foundation.
+This branch starts the staged migration from the existing PHP portal to Node.js + Express with a React/Vite frontend. The existing PHP application is retained during development. The Node service reuses the existing `users` and `login_attempts` tables; it does not create a parallel authentication table.
+
+## Runtime
+
+Use Node.js `24.23.0` (pinned in `.nvmrc`) and npm 10 or newer. The project uses the same-origin model in production: Express serves the built frontend and `/api/v1` API from one service.
 
 ## Local setup
 
-1. Install PHP 8.2+ with PDO MySQL.
-2. Create a MySQL database and import `database/schema.sql`.
-3. Copy `.env.example` to `.env` and set the database credentials.
-4. Point the web server document root to `public/` and route requests through `public/index.php`.
-5. From the project root, run `php bin/create-admin.php "Organization Admin" admin@example.org` and choose a strong password when prompted. This script runs only in the command line and refuses to bootstrap if an active administrator already exists.
+1. Install Node.js 24.23.0.
+2. Install dependencies from the lockfile:
 
-For a quick local PHP server, run `php -S 127.0.0.1:8080 -t public public/index.php` after configuration. This is for development only, not production hosting.
+   ```sh
+   npm ci
+   ```
 
-## Security foundation
+3. Configure the database and a long random `SESSION_SECRET` in `.env`. A new checkout can copy `.env.example`; in an existing checkout, merge the Node settings into the current `.env` instead of overwriting database credentials. `.env` is ignored by Git.
+4. For the Node API to use database-backed sessions and audit logging, apply the additive SQL in `database/migrations/001_node_sessions_and_audit.sql` to a disposable development database after confirming that it is the intended database. This migration is not run automatically by the app. Do not apply it to production as part of local setup.
+5. Start the API in one terminal:
 
-- Passwords are checked with PHP's password hashing APIs.
-- Database calls use PDO prepared statements and native prepares.
-- POST requests require a session CSRF token.
-- Session cookies are HttpOnly and SameSite Lax; enable `SESSION_SECURE_COOKIE=true` behind HTTPS.
-- Session ID rotates after login; authorization checks use server-side role data.
-- Error details are hidden when `APP_DEBUG=false`.
-- Secrets belong in the host's environment settings, never in source control.
+   ```sh
+   npm run dev
+   ```
 
-This is an incremental foundation, not a finished or production-approved compliance system. Before organizational records are onboarded, continue with account lifecycle controls, stronger abuse monitoring, audit logging, and production deployment configuration.
+6. Start the React frontend in a second terminal:
 
-Public sign-up creates a pending client account request. An active administrator must approve it from Administration before the user can sign in. If you imported an earlier version of the schema, update the status column once with:
+   ```sh
+   npm run dev:web
+   ```
 
-```sql
-ALTER TABLE users MODIFY status ENUM('pending','active','disabled') NOT NULL DEFAULT 'pending';
+7. Open `http://localhost:5173`. Vite forwards `/api` requests to the Express server on port 8080. Express exposes liveness at `/health` and database/schema readiness at `/ready`.
+
+The Node service expects `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` and `SESSION_SECRET`. For TiDB Cloud, provide `DB_SSL_CA` or `DB_SSL_CA_BASE64`; certificate verification is always enabled. Never place production credentials in `.env.example`, Git, screenshots, or logs.
+
+## Build and run the same-origin service
+
+```sh
+npm ci
+npm run build
+npm start
 ```
 
+Set `PORT` to the port provided by the host. Set `NODE_ENV=production`, `APP_URL` to the HTTPS service URL, `TRUST_PROXY=1` behind a single trusted reverse proxy, and provide a new strong `SESSION_SECRET` plus production database credentials as host environment variables. Do not use the local test database or local file storage for organization records.
+
+## Existing PHP application
+
+The PHP files and local PHP instructions remain available while the Node migration is developed. PHP still requires PHP 8.2+, PDO MySQL, a configured `.env`, the existing schema, and its own one-time admin bootstrap command:
+
+```sh
+php bin/create-admin.php "Organization Admin" admin@example.org
+```
+
+The PHP app remains the existing/live baseline until the Node migration is accepted. Do not change the current Render deployment or switch the organization URL during development.
+
+## Current scope
+
+The first Node slice includes login, pending client signup, admin approval/status actions, client directory/detail, CSRF, database-backed sessions, session status rechecks, audit records, readiness checks, and an initial React workspace. Later compliance, pickup, driver, document, evidence, MRF, reporting, and integration workflows are tracked in [the migration baseline and plan](docs/migration/baseline-and-plan.md). Those modules are not represented as complete until implemented and tested.
+
+## Checks
+
+```sh
+npm test
+npm run build
+```
+
+The current tests cover liveness, CSRF and role middleware, production TLS/proxy configuration, plus synthetic PHP-style bcrypt compatibility. Full end-to-end workflow, database, TiDB, authorization-scope, upload, concurrency, backup/restore, and deployment acceptance remains pending.
+
+## Production cautions
+
+- Keep the current PHP service running until a separate staging service passes acceptance.
+- Back up and restore-test the database before an approved migration or cutover.
+- Run versioned migrations once as a controlled release step, never per request.
+- Use a least-privilege app database account, a separate migration account, verified TLS, a durable private session store, and private object storage for uploads.
+- No production migrations, deployments, DNS changes, paid subscriptions, or external notifications are performed by this branch.
+
 ## Author
+
 *Mahesh Bhatt*
