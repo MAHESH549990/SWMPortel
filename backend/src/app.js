@@ -84,7 +84,8 @@ export function createApp() {
   const frontendDist = resolve(fileURLToPath(new URL('../../frontend/dist', import.meta.url)));
   if (existsSync(frontendDist)) {
     app.use(express.static(frontendDist, { index: false, maxAge: env.production ? '1h' : 0 }));
-    app.get('*splat', (_req, res) => res.sendFile(resolve(frontendDist, 'index.html')));
+    // Express 5 uses a named wildcard. The braces make it include `/` as well as nested SPA routes.
+    app.get('/{*splat}', (_req, res) => res.sendFile(resolve(frontendDist, 'index.html')));
   }
   app.use((error, req, res, _next) => {
     // Keep secrets, SQL and personal data out of application logs and responses.
