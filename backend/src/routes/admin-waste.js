@@ -29,8 +29,10 @@ const reviewSchema = z.object({ decision: z.enum(['approved','rejected']), remar
 
 router.get('/settings', async (_req, res, next) => {
   try {
-    const [categories] = await pool.execute('SELECT id, category_code, name, description, enabled, created_at FROM waste_categories ORDER BY name');
-    const [fields] = await pool.execute("SELECT id, field_key, schema_version, label, field_type, is_required, options, sort_order, active, created_at FROM dynamic_field_definitions WHERE form_key='form2' ORDER BY active DESC, sort_order, id");
+    const [[categories], [fields]] = await Promise.all([
+      pool.execute('SELECT id, category_code, name, description, enabled, created_at FROM waste_categories ORDER BY name'),
+      pool.execute("SELECT id, field_key, schema_version, label, field_type, is_required, options, sort_order, active, created_at FROM dynamic_field_definitions WHERE form_key='form2' ORDER BY active DESC, sort_order, id"),
+    ]);
     res.json({ data: {
       categories: categories.map((row) => ({ ...row, id: Number(row.id), enabled: Boolean(row.enabled) })),
       fields: fields.map((row) => ({ ...row, id: Number(row.id), schemaVersion: Number(row.schema_version), isRequired: Boolean(row.is_required), active: Boolean(row.active), options: typeof row.options === 'string' ? JSON.parse(row.options) : row.options || [] })),
