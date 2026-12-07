@@ -65,16 +65,18 @@ async function parseDisclosureBody(req, intent) {
 
 router.get('/me/waste-disclosures', async (req, res, next) => {
   try {
-    const [categories] = await pool.execute('SELECT id, category_code, name, description FROM waste_categories WHERE enabled=1 ORDER BY name');
-    const [rows] = await pool.execute(
+    const [[categories], [rows], fields] = await Promise.all([
+      pool.execute('SELECT id, category_code, name, description FROM waste_categories WHERE enabled=1 ORDER BY name'),
+      pool.execute(
       `SELECT d.*, c.name AS category_name,
         r.id AS request_id, r.request_type, r.status AS request_status, r.reason AS request_reason,
         r.review_remarks AS request_review_remarks, r.proposed_snapshot, r.created_at AS request_created_at
        FROM client_waste_disclosures d JOIN waste_categories c ON c.id=d.category_id
        LEFT JOIN waste_disclosure_requests r ON r.id=(SELECT MAX(r2.id) FROM waste_disclosure_requests r2 WHERE r2.disclosure_id=d.id)
        WHERE d.client_user_id=? ORDER BY d.created_at DESC, d.id DESC`, [req.user.id],
-    );
-    const fields = await getDefinitions();
+      ),
+      getDefinitions(),
+    ]);
     res.json({ data: {
       categories: categories.map((item) => ({ ...item, id: Number(item.id) })),
       fields: fields.map((field) => ({ key: field.field_key, label: field.label, type: field.field_type, required: field.is_required, options: field.options })),

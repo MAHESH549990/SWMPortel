@@ -1,24 +1,20 @@
 import { useEffect, useMemo, useRef, useState, createContext, useContext } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { apiGet, apiMutate, replaceCsrfToken } from './api.js';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faArrowLeft, faArrowRight, faBorderAll, faCheck, faEye, faEyeSlash, faFileLines, faGear, faLeaf, faLock, faMagnifyingGlass, faUsers } from '@fortawesome/free-solid-svg-icons';
 
 const AuthContext = createContext(null);
 const useAuth = () => useContext(AuthContext);
 
+const iconSet = {
+  leaf: faLeaf, grid: faBorderAll, people: faUsers, file: faFileLines, settings: faGear,
+  search: faMagnifyingGlass, arrow: faArrowRight, lock: faLock, check: faCheck,
+  back: faArrowLeft, eye: faEye, 'eye-slash': faEyeSlash,
+};
+
 function Icon({ name, size = 18 }) {
-  const paths = {
-    leaf: <><path d="M20 4c-8 0-13 3-13 9a6 6 0 0 0 6 6c6 0 9-5 7-15Z"/><path d="M4 21c3-6 7-9 13-13"/></>,
-    grid: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
-    people: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,
-    file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></>,
-    settings: <><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1.9-1.2 2.1-1.4-.5a8 8 0 0 1-1.4.8l-.3 1.5h-2.5l-.3-1.5a8 8 0 0 1-1.4-.8l-1.4.5-1.2-2.1 1.1-.9a8 8 0 0 1 0-1.6l-1.1-.9 1.2-2.1 1.4.5a8 8 0 0 1 1.4-.8l.3-1.5h2.5l.3 1.5a8 8 0 0 1 1.4.8l1.4-.5 1.2 2.1-1.1.9a8 8 0 0 1 0 1.6Z"/></>,
-    search: <><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></>,
-    arrow: <><path d="M5 12h14M13 6l6 6-6 6"/></>,
-    lock: <><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></>,
-    check: <path d="m5 12 4 4L19 6"/>,
-    back: <><path d="M19 12H5M11 18l-6-6 6-6"/></>,
-  };
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.file}</svg>;
+  return <FontAwesomeIcon icon={iconSet[name] || faFileLines} style={{ fontSize: size }} aria-hidden="true"/>;
 }
 
 function Flash({ flash, onDismiss }) {
@@ -42,16 +38,16 @@ function AuthFrame({ children, mode }) {
     <section className="auth-story">
       <div className="auth-story-top"><Brand inverse/><span className="workspace-label"><i/> ORGANIZATION WORKSPACE</span></div>
       <div className="story-copy">
-        <div className="story-kicker">SOLID WASTE · COMPLIANCE · OPERATIONS</div>
-        <h1>Make every<br/><em>material</em> matter.</h1>
-        <p>One clear chain of custody from the factory floor to its next useful life.</p>
+        <div className="story-kicker">WASTE MANAGEMENT OPERATIONS</div>
+        <h1>Every waste<br/>stream. <em>In view.</em></h1>
+        <p>Facility records, disposal plans and review decisions brought together in one working portal.</p>
         <div className="story-lines" aria-label="Portal capabilities">
-          <div><b>01</b><span>Accountable flows</span><small>Every handoff has a record.</small></div>
-          <div><b>02</b><span>Evidence in context</span><small>Documents follow the material.</small></div>
-          <div><b>03</b><span>Access with purpose</span><small>Teams see only their work.</small></div>
+          <div><b>01</b><span>Facility records</span><small>One company profile for each client.</small></div>
+          <div><b>02</b><span>Waste stream register</span><small>Category, disposal route and estimates.</small></div>
+          <div><b>03</b><span>Review history</span><small>Changes stay linked to a decision.</small></div>
         </div>
       </div>
-      <div className="story-foot"><span>INDIA · FIELD OPERATIONS</span><span>EST. 2026</span></div>
+      <div className="story-foot"><span>CLIENT AND ADMINISTRATOR ACCESS</span><span>INDIA · IST</span></div>
     </section>
     <section className="auth-panel">
       <header className="auth-mobile-brand"><Brand/></header>
@@ -72,7 +68,7 @@ function PasswordField({ label, value, onChange, autoComplete, required = true }
   return <label className="field">
     <span>{label}</span>
     <span className="input-wrap"><input type={show ? 'text' : 'password'} value={value} onChange={onChange} autoComplete={autoComplete} required maxLength={128}/>
-      <button type="button" className="reveal-button" onClick={() => setShow((current) => !current)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? 'HIDE' : 'SHOW'}</button>
+      <button type="button" className="reveal-button" onClick={() => setShow((current) => !current)} aria-label={show ? 'Hide password' : 'Show password'}><Icon name={show ? 'eye-slash' : 'eye'} size={16}/></button>
     </span>
   </label>;
 }
@@ -100,7 +96,7 @@ function LoginPage() {
     <form className="auth-form" onSubmit={submit}>
       <label className="field"><span>Work email</span><span className="input-wrap"><span className="field-icon">@</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" placeholder="name@organization.com" required maxLength={190}/></span></label>
       <PasswordField label="Password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password"/>
-      <div className="form-meta"><span>Use your approved organization account.</span><Link to="/signup">Need access?</Link></div>
+      <div className="form-meta"><span>Use your approved organization account.</span></div>
       <button className="button button-dark button-wide" disabled={busy}>{busy ? <><span className="spinner"/> Signing in</> : <>Sign in <Icon name="arrow" size={17}/></>}</button>
     </form>
     <div className="auth-form-bottom"><span>New to this workspace?</span><Link to="/signup">Request a client account <Icon name="arrow" size={14}/></Link></div>
@@ -137,7 +133,6 @@ function SignupPage() {
       <div className="password-hint"><span className={password.length >= 12 ? 'hint-ok' : ''}/><span>At least 12 characters · up to 72 bytes</span></div>
       <PasswordField label="Confirm password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password"/>
       <button className="button button-dark button-wide" disabled={busy}>{busy ? <><span className="spinner"/> Sending request</> : <>Request access <Icon name="arrow" size={17}/></>}</button>
-      <p className="approval-note"><span className="approval-dot"/> New client accounts need administrator approval before sign-in.</p>
     </form>
     <div className="auth-form-bottom"><span>Already approved?</span><Link to="/login">Return to sign in <Icon name="arrow" size={14}/></Link></div>
   </AuthFrame>;

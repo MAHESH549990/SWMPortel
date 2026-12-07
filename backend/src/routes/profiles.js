@@ -42,9 +42,13 @@ router.get('/me/profile', requireRole('client'), async (req, res, next) => {
   try {
     const [[profile]] = await pool.execute('SELECT * FROM client_profiles WHERE client_user_id=? LIMIT 1', [req.user.id]);
     if (!profile) return res.json({ data: { profile: null, pendingRequest: null } });
-    const [contacts] = await pool.execute('SELECT contact_order, name, designation, mobile, email, mobile_verified_at, email_verified_at FROM client_profile_contacts WHERE profile_id=? ORDER BY contact_order', [profile.id]);
-    const [[pending]] = await pool.execute("SELECT id, request_type, status, reason, created_at FROM client_profile_requests WHERE profile_id=? AND status='pending' ORDER BY id DESC LIMIT 1", [profile.id]);
-    const [[lastReview]] = await pool.execute("SELECT id, request_type, status, reason, review_remarks, proposed_profile, reviewed_at FROM client_profile_requests WHERE profile_id=? AND status IN ('approved','rejected') ORDER BY id DESC LIMIT 1", [profile.id]);
+    const [[contacts], [pendingRows], [lastReviewRows]] = await Promise.all([
+      pool.execute('SELECT contact_order, name, designation, mobile, email, mobile_verified_at, email_verified_at FROM client_profile_contacts WHERE profile_id=? ORDER BY contact_order', [profile.id]),
+      pool.execute("SELECT id, request_type, status, reason, created_at FROM client_profile_requests WHERE profile_id=? AND status='pending' ORDER BY id DESC LIMIT 1", [profile.id]),
+      pool.execute("SELECT id, request_type, status, reason, review_remarks, proposed_profile, reviewed_at FROM client_profile_requests WHERE profile_id=? AND status IN ('approved','rejected') ORDER BY id DESC LIMIT 1", [profile.id]),
+    ]);
+    const pending = pendingRows[0];
+    const lastReview = lastReviewRows[0];
     if (lastReview?.proposed_profile && typeof lastReview.proposed_profile === 'string') lastReview.proposed_profile = JSON.parse(lastReview.proposed_profile);
     res.json({ data: { profile: {
       id: Number(profile.id), companyName: profile.company_name || '', address: profile.address || '',

@@ -191,8 +191,11 @@ router.get('/users/:id', async (req, res, next) => {
     const [[profile]] = await pool.execute('SELECT * FROM client_profiles WHERE client_user_id=? LIMIT 1', [id]);
     let onboarding = null;
     if (profile) {
-      const [contacts] = await pool.execute('SELECT contact_order, name, designation, mobile, email, mobile_verified_at, email_verified_at FROM client_profile_contacts WHERE profile_id=? ORDER BY contact_order', [profile.id]);
-      const [[request]] = await pool.execute("SELECT id, request_type, status, reason, review_remarks, proposed_profile, created_at, reviewed_at FROM client_profile_requests WHERE profile_id=? ORDER BY id DESC LIMIT 1", [profile.id]);
+      const [[contacts], [requestRows]] = await Promise.all([
+        pool.execute('SELECT contact_order, name, designation, mobile, email, mobile_verified_at, email_verified_at FROM client_profile_contacts WHERE profile_id=? ORDER BY contact_order', [profile.id]),
+        pool.execute("SELECT id, request_type, status, reason, review_remarks, proposed_profile, created_at, reviewed_at FROM client_profile_requests WHERE profile_id=? ORDER BY id DESC LIMIT 1", [profile.id]),
+      ]);
+      const request = requestRows[0];
       if (request?.proposed_profile && typeof request.proposed_profile === 'string') request.proposed_profile = JSON.parse(request.proposed_profile);
       onboarding = { profile: { ...profile, id: Number(profile.id), version: Number(profile.version), contacts }, latestRequest: request ? { ...request, id: Number(request.id) } : null };
     }
