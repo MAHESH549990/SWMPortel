@@ -198,9 +198,11 @@ function PortalLayout({ children }) {
     <aside className="sidebar">
       <div className="sidebar-brand"><Brand inverse/></div>
       <div className="sidebar-caption">WORKSPACE</div>
+      <button className="side-search" onClick={() => { setQuery(''); setPaletteOpen(true); }}><Icon name="search" size={16}/><span>Find a page</span></button>
       <nav className="side-nav" aria-label="Main navigation">
         {navItems.map((item) => { const active = item.to === '/admin' ? location.pathname === '/admin' : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`); return <Link key={item.to} to={item.to} className={`nav-link ${active ? 'nav-active' : ''}`}><Icon name={item.icon}/><span>{item.label}</span><span className="nav-chevron">›</span></Link>; })}
       </nav>
+      <button className="side-reference" onClick={() => setGuideOpen(true)}><Icon name="file" size={15}/><span>Waste handling reference</span></button>
       <div className="sidebar-bottom">
         <div className="sidebar-rule"/>
         <div className="sidebar-user"><Avatar name={user?.name}/><span><b>{user?.name}</b><small>{(user?.role || '').replaceAll('_', ' ')}</small></span></div>
@@ -208,7 +210,7 @@ function PortalLayout({ children }) {
       </div>
     </aside>
     <div className="portal-main">
-      <header className="topbar"><div className="breadcrumb"><span>SWM Portal</span><b>/</b><strong>{admin ? 'Administration' : 'Workspace'}</strong></div><div className="topbar-right"><button className="command-trigger" aria-label="Find a page, shortcut Control K" onClick={() => { setQuery(''); setPaletteOpen(true); }}><Icon name="search" size={14}/><span>Find a page</span><kbd>Ctrl K</kbd></button><button className="guide-trigger" onClick={() => setGuideOpen(true)}>Sorting guide</button><span className="secure-chip"><i/> SECURE WORKSPACE</span><button className="topbar-logout" onClick={signOut}>Sign out</button><Avatar name={user?.name}/></div></header>
+      <header className="topbar"><div className="breadcrumb"><span>SWM Portal</span><b>/</b><strong>{admin ? 'Administration' : 'Workspace'}</strong></div><div className="topbar-right"><span className="secure-chip"><i/> SECURE WORKSPACE</span><button className="topbar-logout" onClick={signOut}>Sign out</button><Avatar name={user?.name}/></div></header>
       <main className="page-content">{flash && <Flash flash={flash} onDismiss={() => setFlash(null)} />}{children}</main>
       <footer className="portal-footer"><span>SWM PORTAL · ORGANIZATION WORKSPACE</span><span>INDIA · IST</span></footer>
     </div>
@@ -219,16 +221,16 @@ function PortalLayout({ children }) {
       {!quickLinks.some((item) => `${item.label} ${item.detail}`.toLowerCase().includes(query.trim().toLowerCase())) && <p className="command-empty">No matching pages in your current workspace.</p>}
       <div className="dialog-foot"><span>Only pages available to your role are shown.</span><span>CTRL + K</span></div>
     </dialog>
-    <dialog ref={guideRef} className="workspace-dialog guide-dialog" onClose={() => setGuideOpen(false)} aria-labelledby="guide-title">
-      <div className="dialog-heading"><div><span className="eyebrow">OPERATIONS REFERENCE</span><h2 id="guide-title">Sort at the source.</h2></div><button className="dialog-close" onClick={() => setGuideOpen(false)} aria-label="Close sorting guide">×</button></div>
-      <p className="guide-intro">A practical starting point for keeping material streams separate. Your facility procedures and local collection rules take precedence.</p>
-      <div className="guide-topics">
-        <details><summary><span>01</span> Organic and food residues</summary><p>Keep biodegradable material separate from dry recyclables. Use the collection or composting route accepted by your organization.</p></details>
-        <details><summary><span>02</span> Dry recyclable material</summary><p>Keep suitable paper, cardboard, metal, glass and accepted plastics clean and dry where the local collection route accepts them.</p></details>
-        <details><summary><span>03</span> Production and process residues</summary><p>Keep different waste streams identified at the point they arise. Avoid mixing categories that are tracked or handled separately in your site procedure.</p></details>
-        <details><summary><span>04</span> Batteries, electronics and special material</summary><p>Keep these streams out of ordinary mixed collection. Follow your site handling procedure and the receiving facility’s acceptance instructions.</p></details>
+    <dialog ref={guideRef} className="workspace-dialog waste-reference-dialog" onClose={() => setGuideOpen(false)} aria-labelledby="guide-title">
+      <div className="dialog-heading"><div><span className="eyebrow">FIELD REFERENCE</span><h2 id="guide-title">Waste handling</h2></div><button className="dialog-close" onClick={() => setGuideOpen(false)} aria-label="Close waste handling reference">×</button></div>
+      <p className="guide-intro">Keep material streams identifiable from the point they arise through collection and handoff.</p>
+      <div className="reference-list">
+        <article><span>ORGANIC</span><p>Keep food and biodegradable residues separate from dry recyclables. Follow the facility’s collection or composting route.</p></article>
+        <article><span>DRY RECYCLABLES</span><p>Keep paper, cardboard, metal, glass and accepted plastics sorted according to the receiving route.</p></article>
+        <article><span>PROCESS RESIDUES</span><p>Track each distinct process stream separately where site procedures require separate handling.</p></article>
+        <article><span>SPECIAL STREAMS</span><p>Keep batteries, electronics and other specially handled materials out of ordinary mixed collection.</p></article>
       </div>
-      <div className="guide-disclaimer"><Icon name="file" size={15}/><span>This is general operational guidance, not a regulatory determination or authorization.</span></div>
+      <div className="guide-disclaimer"><Icon name="file" size={15}/><span>General operational guidance only. Follow approved facility procedures and applicable requirements.</span></div>
     </dialog>
   </div>;
 }

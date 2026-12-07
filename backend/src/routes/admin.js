@@ -12,39 +12,44 @@ router.use(requireUser, requireRole('admin'));
 
 router.get('/overview', async (_req, res, next) => {
   try {
-    const [[counts]] = await pool.execute(
-      `SELECT COUNT(*) AS total,
-        COALESCE(SUM(status='active'),0) AS active,
-        COALESCE(SUM(status='pending'),0) AS pending,
-        COALESCE(SUM(status='disabled'),0) AS disabled
-       FROM users WHERE role='client'`,
-    );
-    const [[profileReviewCount]] = await pool.execute("SELECT COUNT(*) AS pending FROM client_profile_requests WHERE status='pending'");
-    const [[wasteReviewCount]] = await pool.execute("SELECT COUNT(*) AS pending FROM waste_disclosure_requests WHERE status='pending'");
-    const [pendingAccounts] = await pool.execute(
-      "SELECT id, name, email, created_at FROM users WHERE role='client' AND status='pending' ORDER BY created_at ASC, id ASC LIMIT 6",
-    );
-    const [pendingProfiles] = await pool.execute(
-      `SELECT r.id AS request_id, r.request_type, r.reason, r.created_at,
-        u.id AS client_user_id, u.name, u.email, p.company_name
-       FROM client_profile_requests r JOIN client_profiles p ON p.id=r.profile_id
-       JOIN users u ON u.id=p.client_user_id
-       WHERE r.status='pending' ORDER BY r.created_at ASC, r.id ASC LIMIT 6`,
-    );
-    const [pendingWaste] = await pool.execute(
-      `SELECT r.id AS request_id, r.request_type, r.created_at,
-        d.id AS disclosure_id, u.id AS client_user_id, u.name AS client_name, u.email, c.name AS category_name
-       FROM waste_disclosure_requests r JOIN client_waste_disclosures d ON d.id=r.disclosure_id
-       JOIN users u ON u.id=d.client_user_id JOIN waste_categories c ON c.id=d.category_id
-       WHERE r.status='pending' ORDER BY r.created_at ASC, r.id ASC LIMIT 6`,
-    );
-    const [recentClients] = await pool.execute(
-      "SELECT id, name, email, status, created_at FROM users WHERE role='client' ORDER BY created_at DESC, id DESC LIMIT 6",
-    );
+    // Independent dashboard reads run concurrently: a serial await costs one full
+    // network round trip to the remote TiDB instance for every count and list.
+    const [totalsRows, pendingAccountRows, pendingProfileRows, pendingWasteRows, recentClientRows] = await Promise.all([
+      pool.execute(
+        `SELECT COUNT(*) AS total,
+          COALESCE(SUM(status='active'),0) AS active,
+          COALESCE(SUM(status='pending'),0) AS pending,
+          COALESCE(SUM(status='disabled'),0) AS disabled,
+          (SELECT COUNT(*) FROM client_profile_requests WHERE status='pending') AS profile_reviews_pending,
+          (SELECT COUNT(*) FROM waste_disclosure_requests WHERE status='pending') AS waste_reviews_pending
+         FROM users WHERE role='client'`,
+      ),
+      pool.execute("SELECT id, name, email, created_at FROM users WHERE role='client' AND status='pending' ORDER BY created_at ASC, id ASC LIMIT 6"),
+      pool.execute(
+        `SELECT r.id AS request_id, r.request_type, r.reason, r.created_at,
+          u.id AS client_user_id, u.name, u.email, p.company_name
+         FROM client_profile_requests r JOIN client_profiles p ON p.id=r.profile_id
+         JOIN users u ON u.id=p.client_user_id
+         WHERE r.status='pending' ORDER BY r.created_at ASC, r.id ASC LIMIT 6`,
+      ),
+      pool.execute(
+        `SELECT r.id AS request_id, r.request_type, r.created_at,
+          d.id AS disclosure_id, u.id AS client_user_id, u.name AS client_name, u.email, c.name AS category_name
+         FROM waste_disclosure_requests r JOIN client_waste_disclosures d ON d.id=r.disclosure_id
+         JOIN users u ON u.id=d.client_user_id JOIN waste_categories c ON c.id=d.category_id
+         WHERE r.status='pending' ORDER BY r.created_at ASC, r.id ASC LIMIT 6`,
+      ),
+      pool.execute("SELECT id, name, email, status, created_at FROM users WHERE role='client' ORDER BY created_at DESC, id DESC LIMIT 6"),
+    ]);
+    const [counts] = totalsRows;
+    const [pendingAccounts] = pendingAccountRows;
+    const [pendingProfiles] = pendingProfileRows;
+    const [pendingWaste] = pendingWasteRows;
+    const [recentClients] = recentClientRows;
     res.json({ data: {
       counts: Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, Number(value || 0)])),
-      profileReviewsPending: Number(profileReviewCount.pending || 0),
-      wasteReviewsPending: Number(wasteReviewCount.pending || 0),
+      profileReviewsPending: Number(counts.profile_reviews_pending || 0),
+      wasteReviewsPending: Number(counts.waste_reviews_pending || 0),
       pendingAccounts: pendingAccounts.map((row) => ({ ...row, id: Number(row.id) })),
       pendingProfiles: pendingProfiles.map((row) => ({ ...row, requestId: Number(row.request_id), clientUserId: Number(row.client_user_id) })),
       pendingWaste: pendingWaste.map((row) => ({ ...row, requestId: Number(row.request_id), disclosureId: Number(row.disclosure_id), clientUserId: Number(row.client_user_id) })),
