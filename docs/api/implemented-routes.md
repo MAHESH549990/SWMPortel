@@ -23,9 +23,15 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | GET | `/api/v1/clients/me/daily-waste-logs` | Active client | Read own immutable Form 3 daily measurements |
 | POST | `/api/v1/clients/me/daily-waste-logs` | Active client + CSRF | Record a measured entry against an approved waste stream |
 | GET | `/api/v1/admin/daily-waste-logs` | Admin | Read the latest measured client records |
+| GET | `/api/v1/clients/me/pickups` | Active client | Read own approved-stream logs with unallocated measured weight and pickup history |
+| POST | `/api/v1/clients/me/pickups` | Active client + CSRF | Request pickup for partial/full quantities from own measured logs; reject over-allocation |
+| PATCH | `/api/v1/clients/me/pickups/:pickupId/cancel` | Owning client + CSRF | Cancel a request before driver assignment and release its allocation |
+| GET | `/api/v1/admin/pickups` | Admin | Read pickup queue and active driver choices |
+| PATCH | `/api/v1/admin/pickups/:pickupId/assign` | Admin + CSRF | Assign one active driver, vehicle and future schedule to a new request |
+| GET | `/api/v1/driver/pickups` | Active driver | Read only pickups assigned to the signed-in driver |
 
 Form 1 currently supports the company/facility fields, three contacts with verification kept explicitly separate, optional complete geofence bounds, initial submissions, versioned edit requests, admin approval/return remarks and audit events. Dynamic administrator-defined fields and evidence-based contact verification are not implemented yet.
 
-Form 3's first slice is implemented: clients can append measured daily waste records (kg, optional moisture, date and notes) only against their own approved Form 2 waste streams. Records are immutable from the UI and visible to admins in a read-only activity page. The additive `004_daily_waste_logs.sql` migration is required before these routes can run.
+Form 3 generation and pickup-request slices are implemented: clients can append measured records and request collection quantities from their own approved waste streams. The API locks each source measurement in a transaction and prevents requesting more than the remaining measured weight. Admins can assign a future schedule, vehicle and active driver; drivers can view only their own assignments. The client can cancel only a not-yet-assigned request. Migrations `004_daily_waste_logs.sql` and `005_pickup_requests.sql` are required in order. The owner reports migration 004 has been run; migration 005 has not been applied by this agent.
 
-Still pending: pickup requests/allocations, driver assignment and evidence, client confirmation, supervisor exception review, private photo storage, documents, MRF ledger, notifications, exports, AI/provider adapters, WebSockets, and OpenAPI generation. Route presence is not inferred from the proposed requirements contract.
+Still pending: driver completion evidence, GPS consent/validation, private photo storage, client OTP confirmation, supervisor review and exception transitions, facility scopes and staff provisioning, documents, MRF ledger, notifications, exports, AI/provider adapters, WebSockets, and OpenAPI generation. Driver assignments remain read-only until a reviewed evidence workflow is implemented. Route presence is not inferred from the proposed requirements contract.

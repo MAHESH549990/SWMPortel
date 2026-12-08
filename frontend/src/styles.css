@@ -34,3 +34,21 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
  .topbar-logout{display:none;border:0;background:transparent;color:#59745c;font-size:10px;font-weight:600;padding:6px 0}.topbar-logout:hover{text-decoration:underline}
 @media(max-width:800px){.topbar-logout{display:inline-flex;align-items:center}.topbar-right{gap:11px}}
+/* Form 3 pickup request and scheduling panels */
+.pickup-request-section,.pickup-admin-section{margin-top:24px;border:1px solid #dfe4dc;background:#fffefa;padding:22px;}
+.pickup-request-form{display:grid;gap:16px}
+.pickup-available-list{display:grid;gap:8px}
+.pickup-source-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,220px);gap:16px;align-items:center;padding:12px 14px;border:1px solid #e3e7df;background:#fbfaf5;color:#34443a}
+.pickup-source-row>span:first-child{display:grid;gap:5px}.pickup-source-row small{font-size:11px;color:#748077}
+.pickup-source-row .unit-input{height:42px}.pickup-source-row .unit-input i{font-style:normal;padding-right:12px;color:#79847b;font-size:11px}
+.pickup-request-actions{display:flex;align-items:end;justify-content:space-between;gap:16px;border-top:1px solid #e4e7df;padding-top:16px}.pickup-request-actions .profile-field{width:min(100%,300px)}
+.pickup-history-heading{margin-top:24px;padding-top:18px;border-top:1px solid #e5e8e1}
+.pickup-admin-list{display:grid;gap:12px}.pickup-admin-card{border:1px solid #e1e5dc;background:#fbfaf5;padding:17px 18px;display:grid;gap:14px}
+.pickup-admin-heading{display:flex;justify-content:space-between;align-items:start;gap:12px}.pickup-admin-heading h3{margin:5px 0 0;color:#263b30;font:500 21px var(--serif)}
+.pickup-source-chips{display:flex;gap:7px;flex-wrap:wrap}.pickup-source-chips span{padding:6px 9px;background:#edf1e8;color:#4e6251;font-size:10px}
+.pickup-assignment-form{display:grid;grid-template-columns:1.1fr 1fr 1.2fr auto;align-items:end;gap:12px;border-top:1px solid #e2e6de;padding-top:14px}.pickup-assignment-form .button{min-height:42px}
+.pickup-assigned-summary{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #e2e6de;padding-top:12px;color:#526257;font-size:12px}.pickup-assigned-summary span{color:#748077}
+.pickup-driver-note{margin-top:12px;padding:12px 14px;border:1px solid #e7d8bd;background:#faf3e7;color:#755a31;font-size:12px}
+.measured-record-heading{margin-top:26px;padding-top:18px;border-top:1px solid #dfe4dc}
+.driver-pickups-page>.page-title-row>.button{align-self:center}.driver-pickup-list{display:grid;gap:12px}.driver-schedule-line{margin:0;color:#526257;font-size:13px}.driver-next-step{margin:0;border-left:3px solid #b98d50;background:#faf3e7;padding:10px 12px;color:#725a36;font-size:12px;line-height:1.55}.pickup-cancel-button{min-height:33px;padding:0 10px;font-size:11px}
+@media(max-width:760px){.pickup-request-section,.pickup-admin-section{padding:16px}.pickup-source-row{grid-template-columns:1fr;gap:10px}.pickup-request-actions{align-items:stretch;flex-direction:column}.pickup-request-actions .profile-field{width:100%}.pickup-request-actions .button{width:100%}.pickup-assignment-form{grid-template-columns:1fr}.pickup-assignment-form .button{width:100%}.pickup-assigned-summary{flex-direction:column;gap:5px}}

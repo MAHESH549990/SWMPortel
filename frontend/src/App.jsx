@@ -161,7 +161,10 @@ function PortalLayout({ children }) {
     }
   }, [location.state, location.pathname, location.search, navigate]);
   const admin = user?.role === 'admin';
-  const quickLinks = admin
+  const driver = user?.role === 'driver';
+  const quickLinks = driver
+    ? [{ to: '/driver/pickups', label: 'My pickups', detail: 'View collection work assigned to you' }]
+    : admin
     ? [{ to: '/admin', label: 'Administration overview', detail: 'Client counts and pending work' }, { to: '/admin/clients', label: 'Client accounts', detail: 'Search and manage client access' }, { to: '/admin/waste/reviews', label: 'Waste reviews', detail: 'Review Form 2 disclosures' }, { to: '/admin/waste/settings', label: 'Waste setup', detail: 'Manage categories and custom fields' }, { to: '/admin/daily-waste-logs', label: 'Daily waste records', detail: 'Review measured client waste entries' }]
     : [{ to: '/dashboard', label: 'Workspace overview', detail: 'View your account workspace' }, { to: '/client/profile', label: 'Company profile', detail: 'Complete industrial onboarding' }, { to: '/client/waste-disclosures', label: 'Waste disclosures', detail: 'Submit Form 2 waste streams' }, { to: '/client/daily-waste-logs', label: 'Daily waste log', detail: 'Record measured daily generation' }];
   useEffect(() => {
@@ -186,7 +189,9 @@ function PortalLayout({ children }) {
     try { await logout(); navigate('/login', { replace: true, state: { flash: { type: 'success', text: 'You have been securely signed out.' } } }); }
     catch { setFlash({ type: 'error', text: 'Sign out could not be completed. Please retry.' }); }
   }
-  const navItems = admin
+  const navItems = driver
+    ? [{ to: '/driver/pickups', label: 'My pickups', icon: 'file' }]
+    : admin
     ? [{ to: '/admin', label: 'Overview', icon: 'grid' }, { to: '/admin/clients', label: 'Client accounts', icon: 'people' }, { to: '/admin/daily-waste-logs', label: 'Daily waste records', icon: 'file' }, { to: '/admin/waste/reviews', label: 'Waste reviews', icon: 'file' }, { to: '/admin/waste/settings', label: 'Waste setup', icon: 'settings' }]
     : [{ to: '/dashboard', label: 'Overview', icon: 'grid' }, { to: '/client/profile', label: 'Company profile', icon: 'file' }, { to: '/client/waste-disclosures', label: 'Waste disclosures', icon: 'file' }, { to: '/client/daily-waste-logs', label: 'Daily waste log', icon: 'file' }];
   return <div className="portal-shell">
@@ -230,13 +235,14 @@ function PortalLayout({ children }) {
   </div>;
 }
 
-function Protected({ children, admin = false, client = false }) {
+function Protected({ children, admin = false, client = false, role = null }) {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return <div className="page-loading"><span className="spinner spinner-dark"/> Checking your workspace…</div>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }}/>;
   if (admin && user.role !== 'admin') return <Navigate to="/dashboard" replace/>;
-  if (client && user.role !== 'client') return <Navigate to="/admin/clients" replace/>;
+  if (client && user.role !== 'client') return <Navigate to={user.role === 'admin' ? '/admin' : user.role === 'driver' ? '/driver/pickups' : '/dashboard'} replace/>;
+  if (role && user.role !== role) return <Navigate to={user.role === 'admin' ? '/admin' : user.role === 'driver' ? '/driver/pickups' : '/dashboard'} replace/>;
   return <PortalLayout>{children}</PortalLayout>;
 }
 
@@ -338,6 +344,9 @@ function indiaDateInput() {
 function ClientDailyWasteLogsPage() {
   const [logs, setLogs] = useState([]);
   const [streams, setStreams] = useState([]);
+  const [pickups, setPickups] = useState([]);
+  const [pickupSelection, setPickupSelection] = useState({});
+  const [desiredPickupDate, setDesiredPickupDate] = useState('');
   const [disclosureId, setDisclosureId] = useState('');
   const [measuredOn, setMeasuredOn] = useState(indiaDateInput());
   const [weight, setWeight] = useState('');
@@ -350,11 +359,15 @@ function ClientDailyWasteLogsPage() {
   async function load() {
     setError('');
     try {
-      const [logResponse, disclosureResponse] = await Promise.all([
+      const [logResponse, disclosureResponse, pickupResponse] = await Promise.all([
         apiGet('/api/v1/clients/me/daily-waste-logs'),
         apiGet('/api/v1/clients/me/waste-disclosures'),
+        apiGet('/api/v1/clients/me/pickups'),
       ]);
-      setLogs(logResponse.data.logs || []);
+      setPickups(pickupResponse.data.pickups || []);
+      const availableById = new Map((pickupResponse.data.logs || []).map((log) => [String(log.id), log.availableWeightKg]));
+      setLogs((logResponse.data.logs || []).map((log) => ({ ...log, availableWeightKg: availableById.get(String(log.id)) || 0 })));
+      setPickupSelection((current) => Object.fromEntries(Object.entries(current).filter(([id]) => Number(availableById.get(id) || 0) > 0)));
       const approvedStreams = (disclosureResponse.data.disclosures || []).filter((item) => item.status === 'approved');
       setStreams(approvedStreams);
       setDisclosureId((current) => approvedStreams.some((item) => String(item.id) === current) ? current : String(approvedStreams[0]?.id || ''));
@@ -373,6 +386,22 @@ function ClientDailyWasteLogsPage() {
       setWeight(''); setMoisture(''); setNotes('');
       await load();
     } catch (caught) { setError(caught.message); }
+    finally { setBusy(false); }
+  }
+  async function submitPickup(event) {
+    event.preventDefault(); setBusy(true); setError(''); setFlash(null);
+    const allocations = Object.entries(pickupSelection).filter(([, amount]) => Number(amount) > 0).map(([dailyLogId, requestedWeightKg]) => ({ dailyLogId: Number(dailyLogId), requestedWeightKg: Number(requestedWeightKg) }));
+    if (!allocations.length) { setBusy(false); setError('Select a measured record and enter the requested collection weight.'); return; }
+    try {
+      const response = await apiMutate('/api/v1/clients/me/pickups', 'POST', { desiredDate: desiredPickupDate || null, allocations });
+      setFlash({ type: 'success', text: response.message }); setPickupSelection({}); setDesiredPickupDate(''); await load();
+    } catch (caught) { setError(caught.message); }
+    finally { setBusy(false); }
+  }
+  async function cancelPickup(pickupId) {
+    setBusy(true); setError(''); setFlash(null);
+    try { const response = await apiMutate(`/api/v1/clients/me/pickups/${pickupId}/cancel`, 'PATCH', {}); setFlash({ type: 'success', text: response.message }); await load(); }
+    catch (caught) { setError(caught.message); }
     finally { setBusy(false); }
   }
   return <section className="waste-page daily-log-page">
@@ -394,24 +423,78 @@ function ClientDailyWasteLogsPage() {
     <section className="daily-log-history"><div className="waste-toolbar"><div><span className="eyebrow">RECENT ACTIVITY</span><h2>Recorded measurements</h2><p>Latest 100 entries for your organization.</p></div><span className="status-pill status-active">{logs.length} {logs.length === 1 ? 'record' : 'records'}</span></div>
       {loading ? <div className="waste-empty">Loading daily records…</div> : logs.length ? <div className="waste-table-wrap"><table className="client-table"><thead><tr><th>DATE</th><th>WASTE STREAM</th><th>MEASURED</th><th>MOISTURE</th><th>NOTES</th></tr></thead><tbody>{logs.map((item) => <tr key={item.id}><td>{new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'}).format(new Date(`${String(item.measured_on).slice(0,10)}T00:00:00+05:30`))}</td><td><b>{item.category_name}</b></td><td>{Number(item.measuredWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg</td><td>{item.moisturePercent == null ? '—' : `${item.moisturePercent}%`}</td><td>{item.notes || '—'}</td></tr>)}</tbody></table></div> : <div className="waste-empty waste-empty-full"><b>No daily records yet</b><span>Once a Form 2 waste stream is approved, add measurements here to build the facility’s daily record.</span></div>}
     </section>
+    <section className="daily-log-history pickup-request-section"><div className="waste-toolbar"><div><span className="eyebrow">FORM 3 / COLLECTION</span><h2>Request a pickup</h2><p>Request collection against measured waste. Each source record can only be allocated up to its available measured weight.</p></div></div>
+      <form className="pickup-request-form" onSubmit={submitPickup}>
+        <div className="pickup-available-list">{logs.filter((log) => log.availableWeightKg > 0).map((log) => <label className="pickup-source-row" key={log.id}><span><b>{log.categoryName}</b><small>{new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'}).format(new Date(`${String(log.measuredOn).slice(0,10)}T00:00:00+05:30`))} · {Number(log.availableWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg available</small></span><span className="unit-input"><input aria-label={`Requested collection weight for ${log.categoryName}`} type="number" min="0" max={log.availableWeightKg} step="0.001" placeholder="0.000" value={pickupSelection[log.id] || ''} onChange={(event) => setPickupSelection((current) => ({ ...current, [log.id]: event.target.value }))} disabled={busy}/><i>kg</i></span></label>)}
+          {!loading && logs.every((log) => log.availableWeightKg <= 0) && <div className="waste-empty"><b>No measured quantity is available</b><span>Add a daily measurement first, or wait until an existing request is cancelled.</span></div>}
+        </div>
+        <div className="pickup-request-actions"><label className="profile-field"><span>Preferred collection date <small>Optional</small></span><input type="date" min={indiaDateInput()} value={desiredPickupDate} onChange={(event) => setDesiredPickupDate(event.target.value)} disabled={busy}/></label><button className="button button-green" disabled={busy || loading || logs.every((log) => log.availableWeightKg <= 0)}>{busy ? 'Submitting…' : 'Submit pickup request'} <Icon name="arrow" size={15}/></button></div>
+      </form>
+      <div className="waste-toolbar pickup-history-heading"><div><span className="eyebrow">REQUEST HISTORY</span><h2>Collection requests</h2></div><span className="status-pill status-active">{pickups.length} {pickups.length === 1 ? 'request' : 'requests'}</span></div>
+      {loading ? <div className="waste-empty">Loading pickup requests…</div> : pickups.length ? <div className="waste-table-wrap"><table className="client-table"><thead><tr><th>REQUEST</th><th>STATUS</th><th>WEIGHT</th><th>DRIVER / VEHICLE</th><th>SCHEDULE</th><th>ACTION</th></tr></thead><tbody>{pickups.map((pickup) => <tr key={pickup.id}><td>#{pickup.id}<small className="table-subline">{pickup.logCount} measured source{Number(pickup.logCount) === 1 ? '' : 's'}</small></td><td><span className={`status-pill ${pickup.status === 'assigned' ? 'status-active' : ''}`}>{pickup.status}</span></td><td>{Number(pickup.requestedWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg</td><td>{pickup.driver_name || 'Awaiting assignment'}{pickup.vehicle_number && <small className="table-subline">{pickup.vehicle_number}</small>}</td><td>{pickup.scheduled_at ? new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(pickup.scheduled_at)) : pickup.desired_date ? String(pickup.desired_date).slice(0,10) : 'Not scheduled'}</td><td>{pickup.status === 'requested' && <button className="button button-outline pickup-cancel-button" disabled={busy} onClick={() => cancelPickup(pickup.id)}>Cancel</button>}</td></tr>)}</tbody></table></div> : <div className="waste-empty"><span>No pickup requests have been submitted.</span></div>}
+    </section>
   </section>;
 }
 
 function AdminDailyWasteLogsPage() {
   const [logs, setLogs] = useState([]);
+  const [pickups, setPickups] = useState([]);
+  const [drivers, setDrivers] = useState([]);
+  const [assignments, setAssignments] = useState({});
+  const [busyPickupId, setBusyPickupId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [flash, setFlash] = useState(null);
   async function load() {
     setError('');
-    try { const response = await apiGet('/api/v1/admin/daily-waste-logs?limit=50'); setLogs(response.data.logs || []); }
+    try {
+      const [response, pickupResponse] = await Promise.all([apiGet('/api/v1/admin/daily-waste-logs?limit=50'), apiGet('/api/v1/admin/pickups')]);
+      setLogs(response.data.logs || []); setPickups(pickupResponse.data.pickups || []); setDrivers(pickupResponse.data.drivers || []);
+    }
     catch (caught) { setError(caught.message); }
     finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
+  async function assignPickup(event, pickup) {
+    event.preventDefault(); setBusyPickupId(pickup.id); setError(''); setFlash(null);
+    const assignment = assignments[pickup.id] || {};
+    try {
+      const response = await apiMutate(`/api/v1/admin/pickups/${pickup.id}/assign`, 'PATCH', {
+        driverUserId: Number(assignment.driverUserId), vehicleNumber: assignment.vehicleNumber || '',
+        scheduledAt: assignment.scheduledAt ? new Date(assignment.scheduledAt).toISOString() : '',
+      });
+      setFlash({ type: 'success', text: response.message }); await load();
+    } catch (caught) { setError(caught.message); }
+    finally { setBusyPickupId(null); }
+  }
   return <section className="waste-page admin-waste-page">
     <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / FORM 3</div><h1>Daily waste records<span className="title-period">.</span></h1><p>Measured generation entries reported by clients. Values remain separate from Form 2 estimates.</p></div><span className="record-label">LATEST 50 RECORDS</span></div>
-    {error && <Flash flash={{ type: 'error', text: error }}/>}<div className="waste-toolbar"><div><span className="eyebrow">MEASURED GENERATION</span><h2>Client activity</h2><p>Read-only operational records submitted against approved waste streams.</p></div><span className="status-pill status-active">{logs.length} {logs.length === 1 ? 'record' : 'records'}</span></div>
+    {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>}
+    {error && <Flash flash={{ type: 'error', text: error }}/>}
+    <section className="pickup-admin-section"><div className="waste-toolbar"><div><span className="eyebrow">COLLECTION OPERATIONS</span><h2>Pickup requests</h2><p>Requests are tied to measured source records. Assign an active driver, vehicle and time.</p></div><span className="status-pill status-active">{pickups.length} {pickups.length === 1 ? 'request' : 'requests'}</span></div>
+      {loading ? <div className="waste-empty">Loading pickup queue…</div> : pickups.length ? <div className="pickup-admin-list">{pickups.map((pickup) => <article className="pickup-admin-card" key={pickup.id}><div className="pickup-admin-heading"><div><span className="eyebrow">PICKUP #{pickup.id} · {pickup.clientName}</span><h3>{pickup.allocations.reduce((sum, row) => sum + Number(row.requestedWeightKg), 0).toLocaleString('en-IN',{maximumFractionDigits:3})} kg requested</h3></div><span className={`status-pill ${pickup.status === 'assigned' ? 'status-active' : ''}`}>{pickup.status}</span></div><div className="pickup-source-chips">{pickup.allocations.map((row) => <span key={row.dailyLogId}>{row.categoryName} · {Number(row.requestedWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg</span>)}</div>{pickup.status === 'requested' ? <form className="pickup-assignment-form" onSubmit={(event) => assignPickup(event, pickup)}><label className="profile-field"><span>Active driver <b>*</b></span><select required value={assignments[pickup.id]?.driverUserId || ''} onChange={(event) => setAssignments((current) => ({ ...current, [pickup.id]: { ...current[pickup.id], driverUserId: event.target.value } }))}><option value="">Choose a driver</option>{drivers.map((driver) => <option value={driver.id} key={driver.id}>{driver.name}</option>)}</select></label><label className="profile-field"><span>Vehicle number <b>*</b></span><input required minLength="2" maxLength="32" value={assignments[pickup.id]?.vehicleNumber || ''} onChange={(event) => setAssignments((current) => ({ ...current, [pickup.id]: { ...current[pickup.id], vehicleNumber: event.target.value } }))}/></label><label className="profile-field"><span>Scheduled time <b>*</b></span><input required type="datetime-local" value={assignments[pickup.id]?.scheduledAt || ''} onChange={(event) => setAssignments((current) => ({ ...current, [pickup.id]: { ...current[pickup.id], scheduledAt: event.target.value } }))}/></label><button className="button button-green" disabled={busyPickupId === pickup.id || !drivers.length}>{busyPickupId === pickup.id ? 'Assigning…' : 'Assign pickup'} <Icon name="check" size={14}/></button></form> : <div className="pickup-assigned-summary"><b>{pickup.driverName || 'Driver assigned'}</b><span>{pickup.vehicleNumber || 'Vehicle pending'} · {pickup.scheduledAt ? new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(pickup.scheduledAt)) : 'Schedule pending'}</span></div>}</article>)}</div> : <div className="waste-empty"><b>No pickup requests to schedule</b><span>Client requests will appear here when they allocate measured Form 3 records.</span></div>}
+      {!loading && pickups.some((pickup) => pickup.status === 'requested') && !drivers.length && <div className="pickup-driver-note">No active driver accounts are available for assignment. Admins must provision and activate driver accounts before scheduling.</div>}
+    </section>
+    <div className="waste-toolbar measured-record-heading"><div><span className="eyebrow">MEASURED GENERATION</span><h2>Latest client records</h2><p>Read-only operational records submitted against approved waste streams.</p></div><span className="status-pill status-active">{logs.length} {logs.length === 1 ? 'record' : 'records'}</span></div>
     {loading ? <div className="waste-empty">Loading daily records…</div> : logs.length ? <div className="waste-table-wrap"><table className="client-table"><thead><tr><th>DATE</th><th>CLIENT</th><th>WASTE STREAM</th><th>MEASURED</th><th>MOISTURE</th><th>NOTES</th></tr></thead><tbody>{logs.map((item) => <tr key={item.id}><td>{new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'}).format(new Date(`${String(item.measured_on).slice(0,10)}T00:00:00+05:30`))}</td><td><b>{item.client_name}</b><small className="table-subline">{item.email}</small></td><td>{item.category_name}</td><td>{Number(item.measuredWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg</td><td>{item.moisturePercent == null ? '—' : `${item.moisturePercent}%`}</td><td>{item.notes || '—'}</td></tr>)}</tbody></table></div> : <div className="waste-empty waste-empty-full"><b>No daily records submitted</b><span>Client Form 3 measurements will appear here after an approved waste stream is used.</span></div>}
+  </section>;
+}
+
+function DriverPickupsPage() {
+  const [pickups, setPickups] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  async function load() {
+    setError('');
+    try { const response = await apiGet('/api/v1/driver/pickups'); setPickups(response.data.pickups || []); }
+    catch (caught) { setError(caught.message); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, []);
+  return <section className="waste-page driver-pickups-page">
+    <div className="page-title-row"><div><div className="eyebrow">DRIVER WORKSPACE / FORM 3</div><h1>My pickup assignments<span className="title-period">.</span></h1><p>Collection work assigned to your account. Only your active assignments are shown here.</p></div><button className="button button-outline" onClick={load} disabled={loading}>Refresh assignments</button></div>
+    {error && <Flash flash={{ type: 'error', text: error }}/>}
+    {loading ? <div className="waste-empty">Loading your assignments…</div> : pickups.length ? <div className="driver-pickup-list">{pickups.map((pickup) => <article className="pickup-admin-card" key={pickup.id}><div className="pickup-admin-heading"><div><span className="eyebrow">PICKUP #{pickup.id} · {pickup.clientName}</span><h3>{pickup.vehicleNumber}</h3></div><span className="status-pill status-active">ASSIGNED</span></div><p className="driver-schedule-line">{pickup.scheduledAt ? new Intl.DateTimeFormat('en-IN',{dateStyle:'full',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(pickup.scheduledAt)) : 'Schedule pending'} · India / IST</p><div className="pickup-source-chips">{pickup.allocations.map((row) => <span key={row.dailyLogId}>{row.categoryName} · {Number(row.requestedWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg</span>)}</div><p className="driver-next-step">Pickup evidence and supervisor review are not enabled in this release yet. Contact your supervisor before recording or collecting material.</p></article>)}</div> : <div className="waste-empty waste-empty-full"><b>No active assignments</b><span>New work will appear here after an administrator assigns a pickup to your account.</span></div>}
   </section>;
 }
 
@@ -753,11 +836,12 @@ export default function App() {
     <Route path="/client/profile" element={<Protected client><ClientProfilePage/></Protected>}/>
     <Route path="/client/waste-disclosures" element={<Protected client><ClientWasteDisclosuresPage/></Protected>}/>
     <Route path="/client/daily-waste-logs" element={<Protected client><ClientDailyWasteLogsPage/></Protected>}/>
-    <Route path="/" element={loading ? <div className="page-loading"><span className="spinner spinner-dark"/> Opening your workspace…</div> : user ? <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace/> : <Navigate to="/login" replace/>}/>
+    <Route path="/" element={loading ? <div className="page-loading"><span className="spinner spinner-dark"/> Opening your workspace…</div> : user ? <Navigate to={user.role === 'admin' ? '/admin' : user.role === 'driver' ? '/driver/pickups' : '/dashboard'} replace/> : <Navigate to="/login" replace/>}/>
     <Route path="/admin" element={<Protected admin><AdminDashboard/></Protected>}/>
     <Route path="/admin/clients" element={<Protected admin><ClientDirectory/></Protected>}/>
     <Route path="/admin/clients/:id" element={<Protected admin><ClientDetail/></Protected>}/>
     <Route path="/admin/daily-waste-logs" element={<Protected admin><AdminDailyWasteLogsPage/></Protected>}/>
+    <Route path="/driver/pickups" element={<Protected role="driver"><DriverPickupsPage/></Protected>}/>
     <Route path="/admin/waste/reviews" element={<Protected admin><AdminWasteReviewsPage/></Protected>}/>
     <Route path="/admin/waste/settings" element={<Protected admin><AdminWasteSettingsPage/></Protected>}/>
     <Route path="*" element={<Protected><NotFound/></Protected>}/>
