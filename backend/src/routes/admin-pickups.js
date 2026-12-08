@@ -19,6 +19,7 @@ router.get('/', async (_req, res, next) => {
           s.actual_weight_kg, s.moisture_percent AS actual_moisture_percent, s.gps_lat, s.gps_lng,
           s.gps_accuracy_m, s.gps_captured_at, s.gps_check, s.client_confirmation_status,
           s.photo_status, s.review_status, s.review_remarks, s.notes AS driver_notes,
+          ph.id AS photo_id, ph.mime_type AS photo_mime_type,
           wc.name AS category_name
          FROM pickups p JOIN users c ON c.id=p.client_user_id
          LEFT JOIN users d ON d.id=p.driver_user_id
@@ -27,6 +28,7 @@ router.get('/', async (_req, res, next) => {
          JOIN client_waste_disclosures wd ON wd.id=l.disclosure_id
          JOIN waste_categories wc ON wc.id=wd.category_id
          LEFT JOIN pickup_driver_submissions s ON s.pickup_id=p.id
+         LEFT JOIN pickup_photos ph ON ph.pickup_id=p.id
          ORDER BY p.id DESC, a.id ASC LIMIT 300`,
       ),
       pool.execute("SELECT id, name FROM users WHERE role='driver' AND status='active' ORDER BY name ASC LIMIT 200"),
@@ -37,7 +39,7 @@ router.get('/', async (_req, res, next) => {
     for (const row of items) {
       let pickup = byId.get(Number(row.id));
       if (!pickup) {
-        pickup = { id: Number(row.id), status: row.status, desiredDate: row.desired_date, scheduledAt: row.scheduled_at, vehicleNumber: row.vehicle_number, requestedAt: row.requested_at, assignedAt: row.assigned_at, clientUserId: Number(row.client_user_id), clientName: row.client_name, driverUserId: row.driver_user_id == null ? null : Number(row.driver_user_id), driverName: row.driver_name, allocations: [], submission: row.actual_weight_kg == null ? null : { actualWeightKg: Number(row.actual_weight_kg), moisturePercent: row.actual_moisture_percent == null ? null : Number(row.actual_moisture_percent), gpsLat: Number(row.gps_lat), gpsLng: Number(row.gps_lng), gpsAccuracyM: Number(row.gps_accuracy_m), gpsCapturedAt: row.gps_captured_at, gpsCheck: row.gps_check, clientConfirmationStatus: row.client_confirmation_status, photoStatus: row.photo_status, reviewStatus: row.review_status, reviewRemarks: row.review_remarks, notes: row.driver_notes } };
+        pickup = { id: Number(row.id), status: row.status, desiredDate: row.desired_date, scheduledAt: row.scheduled_at, vehicleNumber: row.vehicle_number, requestedAt: row.requested_at, assignedAt: row.assigned_at, clientUserId: Number(row.client_user_id), clientName: row.client_name, driverUserId: row.driver_user_id == null ? null : Number(row.driver_user_id), driverName: row.driver_name, photoUploaded: row.photo_id != null, allocations: [], submission: row.actual_weight_kg == null ? null : { actualWeightKg: Number(row.actual_weight_kg), moisturePercent: row.actual_moisture_percent == null ? null : Number(row.actual_moisture_percent), gpsLat: Number(row.gps_lat), gpsLng: Number(row.gps_lng), gpsAccuracyM: Number(row.gps_accuracy_m), gpsCapturedAt: row.gps_captured_at, gpsCheck: row.gps_check, clientConfirmationStatus: row.client_confirmation_status, photoStatus: row.photo_status, reviewStatus: row.review_status, reviewRemarks: row.review_remarks, notes: row.driver_notes } };
         byId.set(pickup.id, pickup);
       }
       pickup.allocations.push({ dailyLogId: Number(row.daily_waste_log_id), measuredOn: row.measured_on, categoryName: row.category_name, requestedWeightKg: Number(row.requested_weight_kg), collectedWeightKg: row.collected_weight_kg == null ? null : Number(row.collected_weight_kg) });

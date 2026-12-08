@@ -42,4 +42,14 @@ export async function apiMutate(path, method, body) {
   return payload;
 }
 
+export async function apiUpload(path, file) {
+  const token = await getCsrfToken();
+  return decode(await fetch(path, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': file.type, Accept: 'application/json', 'X-CSRF-Token': token },
+    body: file,
+  }));
+}
+
 export function replaceCsrfToken(token) { csrfToken = token || ''; }

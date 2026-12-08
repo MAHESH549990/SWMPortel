@@ -364,3 +364,4 @@ a, button { transition:color .14s ease, background-color .14s ease, border-color
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
 }
+@media(max-width:760px) { .driver-photo-upload { grid-template-columns:1fr; } .driver-photo-upload .button { width:100%; } }
