@@ -18,10 +18,11 @@ router.use(requireUser, requireRole('admin'));
 
 router.get('/drivers', async (_req, res, next) => {
   try {
-    const [[drivers], [counts]] = await Promise.all([
+    const [[drivers], [countRows]] = await Promise.all([
       pool.execute("SELECT id, name, email, status, created_at FROM users WHERE role='driver' ORDER BY created_at DESC, id DESC LIMIT 200"),
       pool.execute("SELECT COUNT(*) AS total, COALESCE(SUM(status='active'),0) AS active, COALESCE(SUM(status='disabled'),0) AS disabled FROM users WHERE role='driver'"),
     ]);
+    const counts = countRows[0] || { total: 0, active: 0, disabled: 0 };
     res.json({ data: {
       drivers: drivers.map((driver) => ({ ...driver, id: Number(driver.id) })),
       counts: Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, Number(value || 0)])),

@@ -18,6 +18,8 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | GET | `/api/v1/admin/drivers` | Admin | List driver accounts and access counts |
 | POST | `/api/v1/admin/drivers` | Admin + CSRF | Create an active driver account using a bcrypt-hashed password and audit the action |
 | PATCH | `/api/v1/admin/drivers/:id/status` | Admin + CSRF | Disable or restore driver access; append audit event |
+| GET | `/api/v1/admin/documents` | Admin | List statutory documents with pending, approved, changes-requested, expired, expiring or all filters |
+| PATCH | `/api/v1/admin/documents/:id/review` | Admin + CSRF | Approve a document or request changes with a required note; append audit event |
 | GET | `/api/v1/admin/profile-requests` | Admin | List pending Form 1 profile requests |
 | PATCH | `/api/v1/admin/profile-requests/:requestId` | Admin + CSRF | Approve or return a client profile request; audit the decision |
 | GET | `/api/v1/admin/audit-log` | Admin | Read the latest account audit events |
@@ -25,6 +27,9 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | PUT | `/api/v1/clients/me/profile` | Active client + CSRF | Save initial draft, submit initial profile, or request a reviewed change |
 | GET | `/api/v1/clients/me/daily-waste-logs` | Active client | Read own immutable Form 3 daily measurements |
 | POST | `/api/v1/clients/me/daily-waste-logs` | Active client + CSRF | Record a measured entry against an approved waste stream |
+| GET | `/api/v1/clients/me/statutory-documents` | Active client | List own Form 4 document versions and review status |
+| POST | `/api/v1/clients/me/statutory-documents` | Active client + CSRF | Upload a PDF/image with validity metadata for administrator review; development storage only |
+| GET | `/api/v1/document-files/:id` | Owning client or admin | Download private evidence after an ownership check |
 | GET | `/api/v1/admin/daily-waste-logs` | Admin | Read the latest measured client records |
 | GET | `/api/v1/clients/me/pickups` | Active client | Read own approved-stream logs with unallocated measured weight and pickup history |
 | POST | `/api/v1/clients/me/pickups` | Active client + CSRF | Request pickup for partial/full quantities from own measured logs; reject over-allocation |
@@ -40,6 +45,8 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | GET | `/api/v1/pickup-evidence/:pickupId/photo` | Pickup client, assigned driver or admin | Stream photo after authorization; response is private/no-store and access is audited |
 
 Form 1 currently supports the company/facility fields, three contacts with verification kept explicitly separate, optional complete geofence bounds, initial submissions, versioned edit requests, admin approval/return remarks and audit events. Dynamic administrator-defined fields and evidence-based contact verification are not implemented yet.
+
+Form 4 has a first document-register slice. Clients can submit versioned statutory documents with validity dates and renewal-applied status. Admins can approve or request changes, and authorized users can download evidence. Migration `009_statutory_documents.sql` is required. Local files are supported only in development; durable production private storage, OCR/extraction, configurable alert schedules, renewal reminders, and extended custom fields remain pending.
 
 Form 3 generation, pickup requests, driver submission, photo evidence and client confirmation are implemented: clients can append measurements and request pickup from their own approved streams; drivers can submit actual weights, consented one-time GPS and private photo evidence; admins review records; clients confirm receipt or dispute with a note. Accepted evidence only completes after client confirmation. Migrations `004_daily_waste_logs.sql` through `008_pickup_client_confirmation.sql` are required in order.
 

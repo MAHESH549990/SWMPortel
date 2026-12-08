@@ -19,6 +19,9 @@ import pickupRoutes from './routes/pickups.js';
 import adminPickupRoutes from './routes/admin-pickups.js';
 import driverPickupRoutes from './routes/driver-pickups.js';
 import pickupEvidenceRoutes from './routes/pickup-evidence.js';
+import statutoryDocumentRoutes from './routes/statutory-documents.js';
+import adminDocumentRoutes from './routes/admin-documents.js';
+import documentFileRoutes from './routes/document-files.js';
 
 export function createApp() {
   const app = express();
@@ -56,6 +59,7 @@ export function createApp() {
       await pool.query('SELECT 1 FROM pickup_driver_submissions LIMIT 1');
       await pool.query('SELECT 1 FROM pickup_photos LIMIT 1');
       await pool.query('SELECT client_confirmation_remarks, client_confirmed_at FROM pickup_driver_submissions LIMIT 1');
+      await pool.query('SELECT id FROM client_statutory_documents LIMIT 1');
       res.json({ status: 'ready' });
     } catch {
       res.status(503).json({ status: 'not_ready' });
@@ -87,6 +91,8 @@ export function createApp() {
   });
   app.use('/api/v1/auth', authLimiter, authRoutes);
   app.use('/api/v1/admin', adminRoutes);
+  app.use('/api/v1/admin/documents', adminDocumentRoutes);
+  app.use('/api/v1/document-files', documentFileRoutes);
   app.use('/api/v1/admin/pickups', adminPickupRoutes);
   app.use('/api/v1/driver/pickups', driverPickupRoutes);
   app.use('/api/v1/pickup-evidence', pickupEvidenceRoutes);
@@ -95,6 +101,7 @@ export function createApp() {
   app.use('/api/v1/clients', wasteDisclosureRoutes);
   app.use('/api/v1/clients', dailyWasteLogRoutes);
   app.use('/api/v1/clients', pickupRoutes);
+  app.use('/api/v1/clients', statutoryDocumentRoutes);
 
   app.use('/api', (req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'API route not found.', requestId: req.requestId } }));
   const frontendDist = resolve(fileURLToPath(new URL('../../frontend/dist', import.meta.url)));

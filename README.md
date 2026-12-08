@@ -16,7 +16,7 @@ Use Node.js `24.23.0` (pinned in `.nvmrc`) and npm 10 or newer. The project uses
    ```
 
 3. Configure the database and a long random `SESSION_SECRET` in `.env`. A new checkout can copy `.env.example`; in an existing checkout, merge the Node settings into the current `.env` instead of overwriting database credentials. `.env` is ignored by Git.
-4. Apply the additive SQL migrations `database/migrations/001_node_sessions_and_audit.sql`, `database/migrations/002_client_onboarding.sql`, `database/migrations/003_waste_disclosures.sql`, and `database/migrations/004_daily_waste_logs.sql` to a disposable development database after confirming that it is the intended database. These migrations are not run automatically. Do not apply them to production as part of local setup.
+4. Apply additive SQL migrations `001` through `009` in numeric order to the intended development database. Migrations are not run automatically; confirm the selected database before applying them. See [Form 4 migration instructions](docs/migration/form4-documents.md). Do not apply local-development instructions to production.
 5. Start the API in one terminal:
 
    ```sh
@@ -53,7 +53,7 @@ This command refuses to create another bootstrap admin if an active admin alread
 
 ## Current scope
 
-The Node application includes login, pending client signup, admin access decisions, a live admin overview, searchable client details, Form 1 onboarding with reviewed edits, and a client dashboard. Form 2 supports per-category estimates, disposal and agency details, configurable categories and fields, versioned edits, and admin review. Form 3 supports immutable daily measurements, pickup requests, driver assignments, actual-weight/GPS/photo evidence, admin review, and client confirmation or dispute. Admins provision driver accounts through the Driver accounts page. Migrations 001–008 are required in numeric order. Production private object storage, verified-recipient OTP, supervisor facility scopes, threshold reminders, and broader analytics remain tracked in [the migration baseline and plan](docs/migration/baseline-and-plan.md).
+The Node application includes login, pending client signup, admin access decisions, a live admin overview, searchable client details, Form 1 onboarding with reviewed edits, and a client dashboard. Form 2 supports per-category estimates, disposal and agency details, configurable categories and fields, versioned edits, and admin review. Form 3 supports immutable daily measurements, pickup requests, driver assignments, actual-weight/GPS/photo evidence, admin review, and client confirmation or dispute. Form 4 supports versioned statutory-document uploads, validity dates, private authorized downloads, admin review, and expiry queues. Admins provision driver accounts through the Driver accounts page. Migrations 001–009 are required in numeric order. Production private object storage, verified-recipient OTP, supervisor facility scopes, durable expiry reminders, OCR, MRF, evidence search, and reconciled analytics remain tracked in [the migration baseline and plan](docs/migration/baseline-and-plan.md).
 
 ## Checks
 
