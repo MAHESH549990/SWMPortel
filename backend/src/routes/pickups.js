@@ -30,10 +30,13 @@ router.get('/me/pickups', requireUser, requireRole('client'), async (req, res, n
     );
     const [pickups] = await pool.execute(
       `SELECT p.id, p.status, p.desired_date, p.vehicle_number, p.scheduled_at, p.requested_at,
-        u.name AS driver_name, COUNT(a.id) AS log_count, COALESCE(SUM(a.requested_weight_kg),0) AS requested_weight_kg
+        u.name AS driver_name, COUNT(a.id) AS log_count, COALESCE(SUM(a.requested_weight_kg),0) AS requested_weight_kg,
+        s.actual_weight_kg, s.gps_check, s.client_confirmation_status, s.photo_status, s.review_status
        FROM pickups p LEFT JOIN users u ON u.id=p.driver_user_id
        LEFT JOIN pickup_log_allocations a ON a.pickup_id=p.id
+       LEFT JOIN pickup_driver_submissions s ON s.pickup_id=p.id
        WHERE p.client_user_id=? GROUP BY p.id, p.status, p.desired_date, p.vehicle_number, p.scheduled_at, p.requested_at, u.name
+         , s.actual_weight_kg, s.gps_check, s.client_confirmation_status, s.photo_status, s.review_status
        ORDER BY p.id DESC LIMIT 50`,
       [req.user.id],
     );
@@ -43,7 +46,7 @@ router.get('/me/pickups', requireUser, requireRole('client'), async (req, res, n
         const allocated = Number(row.allocated_kg);
         return { id: Number(row.id), disclosureId: Number(row.disclosure_id), measuredOn: row.measured_on, categoryName: row.category_name, measuredWeightKg: measured, availableWeightKg: Math.max(0, measured - allocated) };
       }),
-      pickups: pickups.map((row) => ({ ...row, id: Number(row.id), logCount: Number(row.log_count), requestedWeightKg: Number(row.requested_weight_kg) })),
+      pickups: pickups.map((row) => ({ ...row, id: Number(row.id), logCount: Number(row.log_count), requestedWeightKg: Number(row.requested_weight_kg), actualWeightKg: row.actual_weight_kg == null ? null : Number(row.actual_weight_kg) })),
     } });
   } catch (error) { next(error); }
 });

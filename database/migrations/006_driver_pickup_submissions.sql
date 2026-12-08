@@ -1,0 +1,27 @@
+-- Driver's first field-submission slice. Apply after 005.
+CREATE TABLE pickup_driver_submissions (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  pickup_id BIGINT UNSIGNED NOT NULL UNIQUE,
+  driver_user_id BIGINT UNSIGNED NOT NULL,
+  actual_weight_kg DECIMAL(16,3) NOT NULL,
+  moisture_percent DECIMAL(5,2) NULL,
+  vendor_name VARCHAR(190) NULL,
+  gps_lat DECIMAL(10,7) NOT NULL,
+  gps_lng DECIMAL(10,7) NOT NULL,
+  gps_accuracy_m DECIMAL(8,2) NOT NULL,
+  gps_captured_at DATETIME NOT NULL,
+  gps_check VARCHAR(24) NOT NULL,
+  client_confirmation_status VARCHAR(24) NOT NULL DEFAULT 'pending',
+  photo_status VARCHAR(24) NOT NULL DEFAULT 'not_configured',
+  notes VARCHAR(1000) NULL,
+  review_status VARCHAR(24) NOT NULL DEFAULT 'pending',
+  reviewer_user_id BIGINT UNSIGNED NULL,
+  reviewed_at TIMESTAMP NULL,
+  review_remarks VARCHAR(1000) NULL,
+  submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_pickup_submission_driver (driver_user_id, submitted_at),
+  INDEX idx_pickup_submission_review (review_status, submitted_at),
+  CONSTRAINT fk_pickup_submission_pickup FOREIGN KEY (pickup_id) REFERENCES pickups(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_pickup_submission_driver FOREIGN KEY (driver_user_id) REFERENCES users(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_pickup_submission_reviewer FOREIGN KEY (reviewer_user_id) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

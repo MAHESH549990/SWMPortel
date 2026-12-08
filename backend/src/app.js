@@ -52,6 +52,7 @@ export function createApp() {
       await pool.query('SELECT 1 FROM client_daily_waste_logs LIMIT 1');
       await pool.query('SELECT 1 FROM pickups LIMIT 1');
       await pool.query('SELECT 1 FROM pickup_log_allocations LIMIT 1');
+      await pool.query('SELECT 1 FROM pickup_driver_submissions LIMIT 1');
       res.json({ status: 'ready' });
     } catch {
       res.status(503).json({ status: 'not_ready' });

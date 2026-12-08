@@ -12,6 +12,8 @@
 | Request/cancel an unassigned pickup for own measured logs | No | Yes | No | No | No |
 | Assign pickup to an active driver, vehicle and time | Yes | No | No | No | Not implemented |
 | Read own assigned pickup worklist | No | No | No | Yes | No |
+| Submit actual pickup weights and consented one-time GPS for own assignment | No | No | No | Yes | No |
+| Review pickup measurement or flag an exception | Yes | No | No | No | Pending scoped facility review |
 | Pickup completion evidence, client confirmation and exception review | Pending | Pending | Pending | Pending | Pending |
 | Facility-scoped workflow | Pending | No | Pending | Pending | Pending |
 
