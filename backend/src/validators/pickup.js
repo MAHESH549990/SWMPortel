@@ -1,0 +1,43 @@
+import { z } from 'zod';
+
+export const pickupRequestSchema = z.object({
+  desiredDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  allocations: z.array(z.object({
+    dailyLogId: z.number().int().positive(),
+    requestedWeightKg: z.number().finite().positive().max(1_000_000_000),
+  })).min(1).max(20),
+}).strict().superRefine((value, context) => {
+  const ids = value.allocations.map((row) => row.dailyLogId);
+  if (new Set(ids).size !== ids.length) context.addIssue({ code: 'custom', path: ['allocations'], message: 'A daily record can only appear once in a pickup request.' });
+});
+
+export const pickupAssignmentSchema = z.object({
+  driverUserId: z.number().int().positive(),
+  vehicleNumber: z.string().trim().min(2).max(32),
+  scheduledAt: z.string().datetime({ offset: true }),
+}).strict();
+
+export const driverPickupSubmissionSchema = z.object({
+  allocations: z.array(z.object({
+    dailyLogId: z.number().int().positive(),
+    collectedWeightKg: z.number().finite().nonnegative().max(1_000_000_000),
+  }).strict()).min(1).max(20),
+  moisturePercent: z.number().finite().min(0).max(100).nullable().optional(),
+  vendorName: z.string().trim().max(190).default(''),
+  gpsLat: z.number().finite().min(-90).max(90),
+  gpsLng: z.number().finite().min(-180).max(180),
+  gpsAccuracyM: z.number().finite().positive().max(50_000),
+  gpsCapturedAt: z.string().datetime({ offset: true }),
+  notes: z.string().trim().max(1000).default(''),
+}).strict().superRefine((value, context) => {
+  const ids = value.allocations.map((row) => row.dailyLogId);
+  if (new Set(ids).size !== ids.length) context.addIssue({ code: 'custom', path: ['allocations'], message: 'A pickup source can only be submitted once.' });
+  if (value.allocations.every((row) => row.collectedWeightKg === 0)) context.addIssue({ code: 'custom', path: ['allocations'], message: 'Enter a collected quantity for at least one source.' });
+});
+
+export const pickupReviewSchema = z.object({
+  decision: z.enum(['reviewed', 'exception']),
+  remarks: z.string().trim().max(1000).default(''),
+}).strict().superRefine((value, context) => {
+  if (value.decision === 'exception' && !value.remarks) context.addIssue({ code: 'custom', path: ['remarks'], message: 'Explain why this pickup is being flagged.' });
+});

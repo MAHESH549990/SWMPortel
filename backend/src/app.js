@@ -15,6 +15,10 @@ import profileRoutes from './routes/profiles.js';
 import wasteDisclosureRoutes from './routes/waste-disclosures.js';
 import adminWasteRoutes from './routes/admin-waste.js';
 import dailyWasteLogRoutes from './routes/daily-waste-logs.js';
+import pickupRoutes from './routes/pickups.js';
+import adminPickupRoutes from './routes/admin-pickups.js';
+import driverPickupRoutes from './routes/driver-pickups.js';
+import pickupEvidenceRoutes from './routes/pickup-evidence.js';
 
 export function createApp() {
   const app = express();
@@ -47,6 +51,10 @@ export function createApp() {
       await pool.query('SELECT 1 FROM waste_categories LIMIT 1');
       await pool.query('SELECT 1 FROM dynamic_field_definitions LIMIT 1');
       await pool.query('SELECT 1 FROM client_daily_waste_logs LIMIT 1');
+      await pool.query('SELECT 1 FROM pickups LIMIT 1');
+      await pool.query('SELECT 1 FROM pickup_log_allocations LIMIT 1');
+      await pool.query('SELECT 1 FROM pickup_driver_submissions LIMIT 1');
+      await pool.query('SELECT 1 FROM pickup_photos LIMIT 1');
       res.json({ status: 'ready' });
     } catch {
       res.status(503).json({ status: 'not_ready' });
@@ -78,10 +86,14 @@ export function createApp() {
   });
   app.use('/api/v1/auth', authLimiter, authRoutes);
   app.use('/api/v1/admin', adminRoutes);
+  app.use('/api/v1/admin/pickups', adminPickupRoutes);
+  app.use('/api/v1/driver/pickups', driverPickupRoutes);
+  app.use('/api/v1/pickup-evidence', pickupEvidenceRoutes);
   app.use('/api/v1/admin/waste', adminWasteRoutes);
   app.use('/api/v1/clients', profileRoutes);
   app.use('/api/v1/clients', wasteDisclosureRoutes);
   app.use('/api/v1/clients', dailyWasteLogRoutes);
+  app.use('/api/v1/clients', pickupRoutes);
 
   app.use('/api', (req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'API route not found.', requestId: req.requestId } }));
   const frontendDist = resolve(fileURLToPath(new URL('../../frontend/dist', import.meta.url)));

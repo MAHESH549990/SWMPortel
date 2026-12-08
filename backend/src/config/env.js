@@ -16,6 +16,8 @@ const schema = z.object({
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(8),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
   APP_TIMEZONE: z.string().default('Asia/Kolkata'),
+  STORAGE_PROVIDER: z.string().trim().default('local'),
+  STORAGE_LOCAL_PATH: z.string().trim().min(1).default('var/private-uploads'),
 }).superRefine((values, context) => {
   if (values.NODE_ENV === 'production') {
     if (new URL(values.APP_URL).protocol !== 'https:') {
@@ -70,4 +72,8 @@ export const env = Object.freeze({
     ttlMs: values.SESSION_TTL_HOURS * 60 * 60 * 1000,
   }),
   trustProxy: values.TRUST_PROXY,
+  storage: Object.freeze({
+    provider: values.STORAGE_PROVIDER,
+    localPath: (await import('node:path')).resolve(process.cwd(), values.STORAGE_LOCAL_PATH),
+  }),
 });
