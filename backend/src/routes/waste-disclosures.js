@@ -72,7 +72,11 @@ router.get('/me/waste-disclosures', async (req, res, next) => {
         r.id AS request_id, r.request_type, r.status AS request_status, r.reason AS request_reason,
         r.review_remarks AS request_review_remarks, r.proposed_snapshot, r.created_at AS request_created_at
        FROM client_waste_disclosures d JOIN waste_categories c ON c.id=d.category_id
-       LEFT JOIN waste_disclosure_requests r ON r.id=(SELECT MAX(r2.id) FROM waste_disclosure_requests r2 WHERE r2.disclosure_id=d.id)
+       LEFT JOIN (
+         SELECT disclosure_id, MAX(id) AS latest_request_id
+         FROM waste_disclosure_requests GROUP BY disclosure_id
+       ) latest ON latest.disclosure_id=d.id
+       LEFT JOIN waste_disclosure_requests r ON r.id=latest.latest_request_id
        WHERE d.client_user_id=? ORDER BY d.created_at DESC, d.id DESC`, [req.user.id],
       ),
       getDefinitions(),

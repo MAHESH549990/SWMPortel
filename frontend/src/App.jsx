@@ -267,12 +267,12 @@ function AdminDashboard() {
     {error && <div className="overview-error"><span>{error}</span><button className="text-button" onClick={load}>Retry</button></div>}
     <div className="overview-metrics">
       {[
-        { label: 'TOTAL CLIENTS', value: counts.total, hint: 'Registered client accounts', to: '/admin/clients?status=all', tone: 'forest' },
-        { label: 'ACTIVE', value: counts.active, hint: 'Can sign in', to: '/admin/clients?status=active', tone: 'green' },
-        { label: 'PENDING ACCESS', value: counts.pending, hint: 'Awaiting account approval', to: '/admin/clients?status=pending', tone: 'amber' },
-        { label: 'PROFILE REVIEWS', value: summary?.profileReviewsPending || 0, hint: 'Form 1 requests to review', to: '#profile-reviews', tone: 'blue' },
-        { label: 'WASTE REVIEWS', value: summary?.wasteReviewsPending || 0, hint: 'Form 2 requests to review', to: '/admin/waste/reviews', tone: 'amber' },
-        { label: 'DISABLED', value: counts.disabled, hint: 'Access paused', to: '/admin/clients?status=disabled', tone: 'gray' },
+        { label: 'TOTAL CLIENTS', value: counts.total, hint: counts.total ? 'Registered client accounts' : 'No client accounts registered', to: '/admin/clients?status=all', tone: 'forest' },
+        { label: 'ACTIVE', value: counts.active, hint: counts.active ? 'Accounts can sign in' : 'No active accounts', to: '/admin/clients?status=active', tone: 'green' },
+        { label: 'PENDING ACCESS', value: counts.pending, hint: counts.pending ? 'Awaiting account approval' : 'No requests await approval', to: '/admin/clients?status=pending', tone: 'amber' },
+        { label: 'PROFILE REVIEWS', value: summary?.profileReviewsPending || 0, hint: summary?.profileReviewsPending ? 'Form 1 requests awaiting review' : 'No Form 1 requests to review', to: '#profile-reviews', tone: 'blue' },
+        { label: 'WASTE REVIEWS', value: summary?.wasteReviewsPending || 0, hint: summary?.wasteReviewsPending ? 'Form 2 requests awaiting review' : 'No Form 2 requests to review', to: '/admin/waste/reviews', tone: 'amber' },
+        { label: 'DISABLED', value: counts.disabled, hint: counts.disabled ? 'Access is paused' : 'No paused accounts', to: '/admin/clients?status=disabled', tone: 'gray' },
       ].map((item) => <Link key={item.label} className={`overview-metric tone-${item.tone}`} to={item.to}><span>{item.label}</span><strong>{loading || !summary ? '—' : item.value}</strong><small>{item.hint}</small><i aria-hidden="true">↗</i></Link>)}
     </div>
     <div className="overview-columns">

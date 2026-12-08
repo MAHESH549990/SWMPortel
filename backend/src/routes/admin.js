@@ -41,7 +41,7 @@ router.get('/overview', async (_req, res, next) => {
       ),
       pool.execute("SELECT id, name, email, status, created_at FROM users WHERE role='client' ORDER BY created_at DESC, id DESC LIMIT 6"),
     ]);
-    const [counts] = totalsRows;
+    const [[counts]] = totalsRows;
     const [pendingAccounts] = pendingAccountRows;
     const [pendingProfiles] = pendingProfileRows;
     const [pendingWaste] = pendingWasteRows;
