@@ -31,7 +31,7 @@ router.get('/', async (_req, res, next) => {
          LEFT JOIN pickup_photos ph ON ph.pickup_id=p.id
          ORDER BY p.id DESC, a.id ASC LIMIT 300`,
       ),
-      pool.execute("SELECT id, name FROM users WHERE role='driver' AND status='active' ORDER BY name ASC LIMIT 200"),
+      pool.execute("SELECT id, name, email FROM users WHERE role='driver' AND status='active' ORDER BY name ASC LIMIT 200"),
     ]);
     const [items] = rows;
     const [activeDrivers] = drivers;
@@ -44,7 +44,7 @@ router.get('/', async (_req, res, next) => {
       }
       pickup.allocations.push({ dailyLogId: Number(row.daily_waste_log_id), measuredOn: row.measured_on, categoryName: row.category_name, requestedWeightKg: Number(row.requested_weight_kg), collectedWeightKg: row.collected_weight_kg == null ? null : Number(row.collected_weight_kg) });
     }
-    res.json({ data: { pickups: [...byId.values()], drivers: activeDrivers.map((d) => ({ id: Number(d.id), name: d.name })) } });
+    res.json({ data: { pickups: [...byId.values()], drivers: activeDrivers.map((d) => ({ id: Number(d.id), name: d.name, email: d.email })) } });
   } catch (error) { next(error); }
 });
 

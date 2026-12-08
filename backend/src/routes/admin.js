@@ -90,6 +90,8 @@ router.get('/overview', async (_req, res, next) => {
           COALESCE(SUM(status='active'),0) AS active,
           COALESCE(SUM(status='pending'),0) AS pending,
           COALESCE(SUM(status='disabled'),0) AS disabled,
+          (SELECT COUNT(*) FROM users WHERE role='driver') AS drivers_total,
+          (SELECT COUNT(*) FROM users WHERE role='driver' AND status='active') AS drivers_active,
           (SELECT COUNT(*) FROM client_profile_requests WHERE status='pending') AS profile_reviews_pending,
           (SELECT COUNT(*) FROM waste_disclosure_requests WHERE status='pending') AS waste_reviews_pending
          FROM users WHERE role='client'`,
