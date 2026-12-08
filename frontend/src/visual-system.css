@@ -78,17 +78,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .brand { gap:11px; }
 .brand-mark { width:36px; height:36px; }
 .brand-name { font-size:14px; }
-.sidebar-caption { color:#d1e0d5; margin-top:25px; }
-.side-search { height:44px; margin:0 0 14px; border:1px solid rgba(232,243,235,.34); border-radius:7px; background:rgba(255,255,255,.08); color:#f5faf6; font-size:14px; }
-.side-search:hover, .side-search:focus-visible { background:rgba(255,255,255,.13); border-color:rgba(255,255,255,.55); }
-.side-search svg, .side-reference svg { color:#d0e5d6; }
-.side-nav { gap:5px; }
+.sidebar-caption { color:#d1e0d5; margin-top:24px; }
+.side-nav { gap:5px; margin-top:14px; }
 .nav-link { min-height:46px; height:auto; border-radius:7px; gap:12px; padding:0 12px; color:#d5e4da; font-size:14px; transition:background-color .14s,color .14s; }
 .nav-link:hover { background:rgba(255,255,255,.1); color:#fff; }
 .nav-link.nav-active { background:#285744; color:#fff; box-shadow:inset 3px 0 #a9d1b3; }
 .nav-chevron { font-size:17px; }
-.side-reference { display:flex; align-items:center; gap:10px; width:100%; min-height:46px; margin:14px 0 0; padding:10px 12px; border:1px solid rgba(226,241,230,.2); border-radius:8px; background:#1b4939; color:#f1f7f2; text-align:left; font-size:13px; font-weight:600; }
-.side-reference:hover { background:#245741; border-color:rgba(226,241,230,.38); }
+.guide-nav-link { display:flex; width:100%; border:0; background:transparent; color:#d5e4da; text-align:left; font:inherit; font-size:14px; font-weight:500; }
+.guide-nav-link svg { color:#d0e5d6; flex:none; }
+.guide-nav-link:hover { background:rgba(255,255,255,.1); color:#fff; }
 .sidebar-bottom { color:#eef5ef; }
 .sidebar-user { margin:0 -5px 10px; padding:12px 10px 14px; border:1px solid rgba(226,241,230,.16); border-radius:8px; background:#1b4939; }
 .sidebar-user b { color:#fff; font-size:13px; }
@@ -277,8 +275,7 @@ a, button { transition:color .14s ease, background-color .14s ease, border-color
   .sidebar { position:relative; height:auto; min-height:0; padding:0 18px; }
   .sidebar-brand { height:62px; min-height:62px; border:0; }
   .sidebar-caption, .sidebar-bottom { display:none; }
-  .side-search { display:none; }
-  .side-nav { display:flex; gap:6px; padding:0 0 11px; overflow-x:auto; scrollbar-width:thin; }
+  .side-nav { display:flex; gap:6px; margin-top:0; padding:0 0 11px; overflow-x:auto; scrollbar-width:thin; }
   .nav-link { min-height:42px; white-space:nowrap; padding:0 12px; }
   .nav-chevron { display:none; }
   .portal-main { min-height:calc(100vh - 112px); }

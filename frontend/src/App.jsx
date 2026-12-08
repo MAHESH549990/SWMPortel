@@ -198,11 +198,10 @@ function PortalLayout({ children }) {
     <aside className="sidebar">
       <div className="sidebar-brand"><Brand inverse/></div>
       <div className="sidebar-caption">WORKSPACE</div>
-      <button className="side-search" onClick={() => { setQuery(''); setPaletteOpen(true); }}><Icon name="search" size={16}/><span>Find a page</span></button>
       <nav className="side-nav" aria-label="Main navigation">
         {navItems.map((item) => { const active = item.to === '/admin' ? location.pathname === '/admin' : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`); return <Link key={item.to} to={item.to} className={`nav-link ${active ? 'nav-active' : ''}`}><Icon name={item.icon}/><span>{item.label}</span><span className="nav-chevron">›</span></Link>; })}
+        <button className="nav-link guide-nav-link" onClick={() => setGuideOpen(true)}><Icon name="leaf"/><span>Waste handling reference</span><span className="nav-chevron">›</span></button>
       </nav>
-      <button className="side-reference" onClick={() => setGuideOpen(true)}><Icon name="file" size={15}/><span>Waste handling reference</span></button>
       <div className="sidebar-bottom">
         <div className="sidebar-rule"/>
         <div className="sidebar-user"><Avatar name={user?.name}/><span><b>{user?.name}</b><small>{(user?.role || '').replaceAll('_', ' ')}</small></span></div>
@@ -222,7 +221,7 @@ function PortalLayout({ children }) {
       <div className="dialog-foot"><span>Only pages available to your role are shown.</span><span>CTRL + K</span></div>
     </dialog>
     <dialog ref={guideRef} className="workspace-dialog waste-reference-dialog" onClose={() => setGuideOpen(false)} aria-labelledby="guide-title">
-      <div className="dialog-heading"><div><span className="eyebrow">FIELD REFERENCE</span><h2 id="guide-title">Waste handling</h2></div><button className="dialog-close" onClick={() => setGuideOpen(false)} aria-label="Close waste handling reference">×</button></div>
+      <div className="dialog-heading"><div><span className="eyebrow">FIELD REFERENCE</span><h2 id="guide-title">Waste handling reference</h2></div><button className="dialog-close" onClick={() => setGuideOpen(false)} aria-label="Close waste handling reference">×</button></div>
       <p className="guide-intro">Keep material streams identifiable from the point they arise through collection and handoff.</p>
       <div className="reference-list">
         <article><span>ORGANIC</span><p>Keep food and biodegradable residues separate from dry recyclables. Follow the facility’s collection or composting route.</p></article>
