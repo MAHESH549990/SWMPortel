@@ -16,7 +16,7 @@ Use Node.js `24.23.0` (pinned in `.nvmrc`) and npm 10 or newer. The project uses
    ```
 
 3. Configure the database and a long random `SESSION_SECRET` in `.env`. A new checkout can copy `.env.example`; in an existing checkout, merge the Node settings into the current `.env` instead of overwriting database credentials. `.env` is ignored by Git.
-4. Apply the additive SQL migrations `database/migrations/001_node_sessions_and_audit.sql`, `database/migrations/002_client_onboarding.sql`, and `database/migrations/003_waste_disclosures.sql` to a disposable development database after confirming that it is the intended database. These migrations are not run automatically. Do not apply them to production as part of local setup.
+4. Apply the additive SQL migrations `database/migrations/001_node_sessions_and_audit.sql`, `database/migrations/002_client_onboarding.sql`, `database/migrations/003_waste_disclosures.sql`, and `database/migrations/004_daily_waste_logs.sql` to a disposable development database after confirming that it is the intended database. These migrations are not run automatically. Do not apply them to production as part of local setup.
 5. Start the API in one terminal:
 
    ```sh
@@ -53,7 +53,7 @@ This command refuses to create another bootstrap admin if an active admin alread
 
 ## Current scope
 
-The Node application includes login, pending client signup, admin access decisions, a live admin overview (total/active/pending/disabled clients, Form 1 and Form 2 review queues, and recent registrations), searchable client details, Form 1 onboarding with reviewed edits, and a client dashboard with its own profile completion and review state. Form 2 includes per-category estimated waste generation, disposal and agency fields, configurable categories and text/number/date/select/textarea organization fields, versioned edit requests, and admin review. Authorization document references are currently text only; secure uploads and automatic threshold reminders need the private file-storage and measured pickup-log phases. Pickup, driver, evidence, MRF, reporting, and integrations remain tracked in [the migration baseline and plan](docs/migration/baseline-and-plan.md).
+The Node application includes login, pending client signup, admin access decisions, a live admin overview (total/active/pending/disabled clients, Form 1 and Form 2 review queues, and recent registrations), searchable client details, Form 1 onboarding with reviewed edits, and a client dashboard with its own profile completion and review state. Form 2 includes per-category estimated waste generation, disposal and agency fields, configurable categories and text/number/date/select/textarea organization fields, versioned edit requests, and admin review. Phase 3's first slice adds immutable Form 3 daily measured waste logs and an admin read-only activity page. Migration 004 is required to enable the feature. Authorization document references are currently text only; secure uploads, pickup assignments, driver evidence, and automatic threshold reminders remain tracked in [the migration baseline and plan](docs/migration/baseline-and-plan.md).
 
 ## Checks
 
