@@ -113,7 +113,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .today-card > span { color:#50665a; font-size:11px; }
 .record-label { color:#50665a; font-size:11px; }
 .overview-metrics { gap:14px; margin:24px 0; }
-.admin-overview .overview-metrics { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.admin-overview .overview-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .overview-metric, .metric-card { min-height:140px; padding:20px; border:1px solid #d2ddd5; border-radius:9px; background:#fff; color:#21372b; }
 .overview-metric { transition:border-color .14s,background-color .14s; }
 .overview-metric:hover { transform:none; box-shadow:none; border-color:#91ad99; background:#fbfdfb; }

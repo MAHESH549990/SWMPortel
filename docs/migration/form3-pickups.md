@@ -36,8 +36,18 @@ SOURCE C:/Users/admin/OneDrive/AI_AND_ML/archive/Industry_Project/database/migra
 SHOW TABLES LIKE 'pickup_photos';
 ```
 
+After migration 007, add client receipt confirmation:
+
+Migration 008 uses separate `ALTER TABLE` statements without column-position clauses so TiDB can apply each new column independently.
+
+```sql
+SOURCE C:/Users/admin/OneDrive/AI_AND_ML/archive/Industry_Project/database/migrations/008_pickup_client_confirmation.sql;
+SHOW COLUMNS FROM pickup_driver_submissions LIKE 'client_confirmation_remarks';
+SHOW COLUMNS FROM pickup_driver_submissions LIKE 'client_confirmed_at';
+```
+
 For local development, set `STORAGE_PROVIDER=local` and keep `STORAGE_LOCAL_PATH` outside the public web root. This mode is deliberately disabled when `NODE_ENV=production`; Render's local filesystem is not durable storage. Production photo uploads require a selected and implemented private object-storage provider.
 
-Restart `npm run dev` if needed and check `http://localhost:8080/ready`. This release supports client pickup requests, cancellation before assignment, admin assignment, driver actual-weight capture, consented foreground GPS checked against the approved profile geofence, and private local-development photo uploads. Outside/stale/inaccurate location or a weight variance is flagged as an exception. Admin can review the measurement or flag an exception with a reason; this does not close the pickup. Verified-recipient OTP and supervisor facility scopes remain pending.
+Restart `npm run dev` if needed and check `http://localhost:8080/ready`. This release supports client pickup requests, cancellation before assignment, admin assignment, driver actual-weight capture, consented foreground GPS checked against the approved profile geofence, private local-development photo uploads, admin evidence review, and client receipt confirmation or dispute. A pickup completes only after the admin accepts the evidence and the client confirms receipt. Outside/stale/inaccurate location or a weight variance is flagged for exception follow-up. Verified-recipient OTP and supervisor facility scopes remain pending.
 
 For a second installation, apply the full migration sequence once, in numeric order, against that installation's own database. Migrations create schema only; they do not copy another organization's records.

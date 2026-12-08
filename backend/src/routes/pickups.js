@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { pool } from '../db/pool.js';
 import { requireCsrf } from '../middleware/csrf.js';
 import { requireUser } from '../middleware/auth.js';
@@ -6,6 +7,12 @@ import { requireRole } from '../middleware/authorization.js';
 import { pickupRequestSchema } from '../validators/pickup.js';
 
 const router = Router();
+const pickupConfirmationSchema = z.object({
+  decision: z.enum(['confirmed', 'disputed']),
+  remarks: z.string().trim().max(1000).default(''),
+}).strict().superRefine((value, context) => {
+  if (value.decision === 'disputed' && !value.remarks) context.addIssue({ code: 'custom', path: ['remarks'], message: 'Explain what needs to be reviewed.' });
+});
 
 function todayInIndia() {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -31,13 +38,15 @@ router.get('/me/pickups', requireUser, requireRole('client'), async (req, res, n
     const [pickups] = await pool.execute(
       `SELECT p.id, p.status, p.desired_date, p.vehicle_number, p.scheduled_at, p.requested_at,
         u.name AS driver_name, COUNT(a.id) AS log_count, COALESCE(SUM(a.requested_weight_kg),0) AS requested_weight_kg,
-        s.actual_weight_kg, s.gps_check, s.client_confirmation_status, s.photo_status, s.review_status, ph.id AS photo_id
+        s.actual_weight_kg, s.gps_check, s.client_confirmation_status, s.client_confirmation_remarks, s.client_confirmed_at,
+        s.photo_status, s.review_status, ph.id AS photo_id
        FROM pickups p LEFT JOIN users u ON u.id=p.driver_user_id
        LEFT JOIN pickup_log_allocations a ON a.pickup_id=p.id
        LEFT JOIN pickup_driver_submissions s ON s.pickup_id=p.id
        LEFT JOIN pickup_photos ph ON ph.pickup_id=p.id
        WHERE p.client_user_id=? GROUP BY p.id, p.status, p.desired_date, p.vehicle_number, p.scheduled_at, p.requested_at, u.name
-         , s.actual_weight_kg, s.gps_check, s.client_confirmation_status, s.photo_status, s.review_status, ph.id
+         , s.actual_weight_kg, s.gps_check, s.client_confirmation_status, s.client_confirmation_remarks, s.client_confirmed_at,
+         s.photo_status, s.review_status, ph.id
        ORDER BY p.id DESC LIMIT 50`,
       [req.user.id],
     );
@@ -50,6 +59,43 @@ router.get('/me/pickups', requireUser, requireRole('client'), async (req, res, n
       pickups: pickups.map((row) => ({ ...row, id: Number(row.id), logCount: Number(row.log_count), requestedWeightKg: Number(row.requested_weight_kg), actualWeightKg: row.actual_weight_kg == null ? null : Number(row.actual_weight_kg), photoUploaded: row.photo_id != null })),
     } });
   } catch (error) { next(error); }
+});
+
+router.patch('/me/pickups/:pickupId/confirm', requireUser, requireRole('client'), requireCsrf, async (req, res, next) => {
+  const pickupId = Number(req.params.pickupId);
+  const parsed = pickupConfirmationSchema.safeParse(req.body);
+  if (!Number.isSafeInteger(pickupId) || pickupId < 1 || !parsed.success) {
+    return res.status(422).json({ error: { code: 'VALIDATION_ERROR', message: parsed.success ? 'Invalid pickup identifier.' : parsed.error.issues[0]?.message || 'Check the confirmation.' } });
+  }
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [[pickup]] = await connection.execute(
+      `SELECT p.id, p.status, s.client_confirmation_status, s.review_status, s.photo_status
+       FROM pickups p JOIN pickup_driver_submissions s ON s.pickup_id=p.id
+       WHERE p.id=? AND p.client_user_id=? FOR UPDATE`,
+      [pickupId, req.user.id],
+    );
+    if (!pickup) { await connection.rollback(); return res.status(404).json({ error: { code: 'PICKUP_NOT_FOUND', message: 'Pickup report was not found for your organization.' } }); }
+    if (pickup.status !== 'supervisor_reviewed' || pickup.review_status !== 'accepted' || pickup.client_confirmation_status !== 'pending' || pickup.photo_status !== 'uploaded') {
+      await connection.rollback();
+      return res.status(409).json({ error: { code: 'PICKUP_NOT_CONFIRMABLE', message: 'This pickup is not ready for client confirmation. An administrator must first review the collection evidence.' } });
+    }
+    const { decision, remarks } = parsed.data;
+    const nextStatus = decision === 'confirmed' ? 'completed' : 'exception';
+    await connection.execute(
+      'UPDATE pickup_driver_submissions SET client_confirmation_status=?, client_confirmation_remarks=?, client_confirmed_at=UTC_TIMESTAMP() WHERE pickup_id=?',
+      [decision, remarks || null, pickupId],
+    );
+    await connection.execute('UPDATE pickups SET status=? WHERE id=?', [nextStatus, pickupId]);
+    await connection.execute(
+      'INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)',
+      [req.user.id, req.user.id, decision === 'confirmed' ? 'pickup.client_confirmed' : 'pickup.client_disputed', JSON.stringify({ pickupId, remarks: remarks || null }), req.requestId],
+    );
+    await connection.commit();
+    res.json({ data: { id: pickupId, status: nextStatus, confirmationStatus: decision }, message: decision === 'confirmed' ? 'Pickup confirmed and marked complete.' : 'Pickup reported for follow-up. The administrator can review your note.' });
+  } catch (error) { await connection.rollback(); next(error); }
+  finally { connection.release(); }
 });
 
 router.post('/me/pickups', requireUser, requireRole('client'), requireCsrf, async (req, res, next) => {
