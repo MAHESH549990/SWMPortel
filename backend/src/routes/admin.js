@@ -4,11 +4,81 @@ import { pool } from '../db/pool.js';
 import { requireCsrf } from '../middleware/csrf.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
+import { hashPassword } from '../auth/passwords.js';
 
 const router = Router();
 const statusSchema = z.object({ status: z.enum(['active', 'disabled']) });
 const profileReviewSchema = z.object({ decision: z.enum(['approved', 'rejected']), remarks: z.string().trim().max(1000).default('') });
+const driverCreateSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().email().max(190).transform((value) => value.toLowerCase()),
+  password: z.string().min(12).max(128).refine((value) => Buffer.byteLength(value, 'utf8') <= 72),
+});
 router.use(requireUser, requireRole('admin'));
+
+router.get('/drivers', async (_req, res, next) => {
+  try {
+    const [[drivers], [counts]] = await Promise.all([
+      pool.execute("SELECT id, name, email, status, created_at FROM users WHERE role='driver' ORDER BY created_at DESC, id DESC LIMIT 200"),
+      pool.execute("SELECT COUNT(*) AS total, COALESCE(SUM(status='active'),0) AS active, COALESCE(SUM(status='disabled'),0) AS disabled FROM users WHERE role='driver'"),
+    ]);
+    res.json({ data: {
+      drivers: drivers.map((driver) => ({ ...driver, id: Number(driver.id) })),
+      counts: Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, Number(value || 0)])),
+    } });
+  } catch (error) { next(error); }
+});
+
+router.post('/drivers', requireCsrf, async (req, res, next) => {
+  const parsed = driverCreateSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(422).json({ error: { code: 'VALIDATION_ERROR', message: 'Enter a name, valid work email, and password of at least 12 characters (maximum 72 UTF-8 bytes).' } });
+  try {
+    const passwordHash = await hashPassword(parsed.data.password);
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [result] = await connection.execute(
+        "INSERT INTO users (name, email, password_hash, role, status) VALUES (?, ?, ?, 'driver', 'active')",
+        [parsed.data.name, parsed.data.email, passwordHash],
+      );
+      const id = Number(result.insertId);
+      await connection.execute(
+        'INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)',
+        [req.user.id, id, 'driver.created', JSON.stringify({ email: parsed.data.email }), req.requestId],
+      );
+      await connection.commit();
+      res.status(201).json({ data: { driver: { id, name: parsed.data.name, email: parsed.data.email, status: 'active' } }, message: 'Driver account created and activated.' });
+    } catch (error) {
+      await connection.rollback();
+      if (error.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: { code: 'ACCOUNT_EXISTS', message: 'An account already uses this email address.' } });
+      throw error;
+    } finally { connection.release(); }
+  } catch (error) { next(error); }
+});
+
+router.patch('/drivers/:id/status', requireCsrf, async (req, res, next) => {
+  const id = Number(req.params.id);
+  const parsed = statusSchema.safeParse(req.body);
+  if (!Number.isSafeInteger(id) || id < 1 || !parsed.success || parsed.data.status === 'pending') {
+    return res.status(422).json({ error: { code: 'VALIDATION_ERROR', message: 'Choose a valid driver account and access status.' } });
+  }
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [[driver]] = await connection.execute("SELECT status FROM users WHERE id=? AND role='driver' FOR UPDATE", [id]);
+    if (!driver) { await connection.rollback(); return res.status(404).json({ error: { code: 'DRIVER_NOT_FOUND', message: 'Driver account was not found.' } }); }
+    if (driver.status !== parsed.data.status) {
+      await connection.execute('UPDATE users SET status=? WHERE id=?', [parsed.data.status, id]);
+      await connection.execute(
+        'INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)',
+        [req.user.id, id, 'driver.status_changed', JSON.stringify({ from: driver.status, to: parsed.data.status }), req.requestId],
+      );
+    }
+    await connection.commit();
+    res.json({ data: { id, status: parsed.data.status }, message: parsed.data.status === 'active' ? 'Driver access restored.' : 'Driver access disabled.' });
+  } catch (error) { await connection.rollback(); next(error); }
+  finally { connection.release(); }
+});
 
 router.get('/overview', async (_req, res, next) => {
   try {

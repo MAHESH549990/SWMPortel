@@ -82,12 +82,12 @@ function LoginPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(location.state?.flash || null);
   const [busy, setBusy] = useState(false);
-  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace/>;
+  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : user.role === 'driver' ? '/driver/pickups' : '/dashboard'} replace/>;
   async function submit(event) {
     event.preventDefault(); setError(''); setBusy(true);
     try {
       const signedIn = await login(email, password);
-      navigate(signedIn.role === 'admin' ? '/admin' : '/dashboard', { replace: true, state: { flash: { type: 'success', text: `Welcome back, ${signedIn.name}.` } } });
+      navigate(signedIn.role === 'admin' ? '/admin' : signedIn.role === 'driver' ? '/driver/pickups' : '/dashboard', { replace: true, state: { flash: { type: 'success', text: `Welcome back, ${signedIn.name}.` } } });
     } catch (caught) { setError(caught.message || 'Sign in could not be completed.'); }
     finally { setBusy(false); }
   }
@@ -165,7 +165,7 @@ function PortalLayout({ children }) {
   const quickLinks = driver
     ? [{ to: '/driver/pickups', label: 'My pickups', detail: 'View collection work assigned to you' }]
     : admin
-    ? [{ to: '/admin', label: 'Administration overview', detail: 'Client counts and pending work' }, { to: '/admin/clients', label: 'Client accounts', detail: 'Search and manage client access' }, { to: '/admin/waste/reviews', label: 'Waste reviews', detail: 'Review Form 2 disclosures' }, { to: '/admin/waste/settings', label: 'Waste setup', detail: 'Manage categories and custom fields' }, { to: '/admin/daily-waste-logs', label: 'Daily waste records', detail: 'Review measured client waste entries' }]
+    ? [{ to: '/admin', label: 'Administration overview', detail: 'Client counts and pending work' }, { to: '/admin/clients', label: 'Client accounts', detail: 'Search and manage client access' }, { to: '/admin/drivers', label: 'Driver accounts', detail: 'Create and manage pickup staff access' }, { to: '/admin/waste/reviews', label: 'Waste reviews', detail: 'Review Form 2 disclosures' }, { to: '/admin/waste/settings', label: 'Waste setup', detail: 'Manage categories and custom fields' }, { to: '/admin/daily-waste-logs', label: 'Daily waste records', detail: 'Review measured client waste entries' }]
     : [{ to: '/dashboard', label: 'Workspace overview', detail: 'View your account workspace' }, { to: '/client/profile', label: 'Company profile', detail: 'Complete industrial onboarding' }, { to: '/client/waste-disclosures', label: 'Waste disclosures', detail: 'Submit Form 2 waste streams' }, { to: '/client/daily-waste-logs', label: 'Daily waste log', detail: 'Record measured daily generation' }];
   useEffect(() => {
     const onShortcut = (event) => {
@@ -192,7 +192,7 @@ function PortalLayout({ children }) {
   const navItems = driver
     ? [{ to: '/driver/pickups', label: 'My pickups', icon: 'file' }]
     : admin
-    ? [{ to: '/admin', label: 'Overview', icon: 'grid' }, { to: '/admin/clients', label: 'Client accounts', icon: 'people' }, { to: '/admin/daily-waste-logs', label: 'Daily waste records', icon: 'file' }, { to: '/admin/waste/reviews', label: 'Waste reviews', icon: 'file' }, { to: '/admin/waste/settings', label: 'Waste setup', icon: 'settings' }]
+    ? [{ to: '/admin', label: 'Overview', icon: 'grid' }, { to: '/admin/clients', label: 'Client accounts', icon: 'people' }, { to: '/admin/drivers', label: 'Driver accounts', icon: 'people' }, { to: '/admin/daily-waste-logs', label: 'Daily waste records', icon: 'file' }, { to: '/admin/waste/reviews', label: 'Waste reviews', icon: 'file' }, { to: '/admin/waste/settings', label: 'Waste setup', icon: 'settings' }]
     : [{ to: '/dashboard', label: 'Overview', icon: 'grid' }, { to: '/client/profile', label: 'Company profile', icon: 'file' }, { to: '/client/waste-disclosures', label: 'Waste disclosures', icon: 'file' }, { to: '/client/daily-waste-logs', label: 'Daily waste log', icon: 'file' }];
   return <div className="portal-shell">
     <aside className="sidebar">
@@ -798,6 +798,56 @@ function AdminWasteSettingsPage() {
 const statusLabel = { pending: 'Awaiting review', active: 'Active', disabled: 'Access paused' };
 const statusClass = { pending: 'pending', active: 'active', disabled: 'disabled' };
 
+function AdminDriversPage() {
+  const [payload, setPayload] = useState(null);
+  const [error, setError] = useState('');
+  const [flash, setFlash] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  async function load() {
+    setError('');
+    try { setPayload(await apiGet('/api/v1/admin/drivers')); }
+    catch (caught) { setError(caught.message || 'Driver accounts could not be loaded.'); }
+  }
+  useEffect(() => { load(); }, []);
+  async function createDriver(event) {
+    event.preventDefault(); setBusy(true); setError(''); setFlash(null);
+    try {
+      const response = await apiMutate('/api/v1/admin/drivers', 'POST', { name, email, password });
+      setName(''); setEmail(''); setPassword(''); setFlash({ type: 'success', text: response.message || 'Driver account created.' }); await load();
+    } catch (caught) { setError(caught.message || 'Driver account could not be created.'); }
+    finally { setBusy(false); }
+  }
+  async function changeStatus(driver, status) {
+    setBusy(true); setError(''); setFlash(null);
+    try {
+      const response = await apiMutate(`/api/v1/admin/drivers/${driver.id}/status`, 'PATCH', { status });
+      setFlash({ type: 'success', text: response.message }); await load();
+    } catch (caught) { setError(caught.message || 'Driver access could not be changed.'); }
+    finally { setBusy(false); }
+  }
+  const counts = payload?.data?.counts || { total: 0, active: 0, disabled: 0 };
+  const drivers = payload?.data?.drivers || [];
+  return <section className="drivers-page">
+    <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / STAFF ACCESS</div><h1>Driver accounts<span className="title-period">.</span></h1><p>Create driver access for collection assignments and manage existing accounts.</p></div><span className="record-label">PICKUP OPERATIONS · STAFF</span></div>
+    {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>}{error && <Flash flash={{ type: 'error', text: error }}/>}
+    <div className="metric-strip drivers-metrics">{[['TOTAL DRIVERS',counts.total,'All driver accounts'],['ACTIVE',counts.active,'Eligible for pickup assignment'],['DISABLED',counts.disabled,'Access currently paused']].map(([label,value,note],index)=><article className={`metric-card metric-${index}`} key={label}><span>{label}</span><strong>{payload ? value : '—'}</strong><small>{note}</small></article>)}</div>
+    <section className="driver-account-panel"><div className="waste-toolbar"><div><span className="eyebrow">PROVISION STAFF ACCESS</span><h2>Create a driver account</h2><p>Driver access is created by an administrator. Public sign-up cannot create staff roles.</p></div></div>
+      <form className="driver-account-form" onSubmit={createDriver}>
+        <label className="profile-field"><span>Driver name <b>*</b></span><input required autoComplete="name" maxLength={120} value={name} onChange={(event)=>setName(event.target.value)} placeholder="Full name"/></label>
+        <label className="profile-field"><span>Work email <b>*</b></span><input required type="email" autoComplete="email" maxLength={190} value={email} onChange={(event)=>setEmail(event.target.value)} placeholder="name@organization.com"/></label>
+        <label className="profile-field"><span>Initial password <b>*</b></span><input required type="password" autoComplete="new-password" minLength={12} maxLength={128} value={password} onChange={(event)=>setPassword(event.target.value)} placeholder="At least 12 characters"/><small>Share this password securely with the driver. It is stored as a one-way hash.</small></label>
+        <button className="button button-green" disabled={busy}>{busy ? 'Creating account…' : 'Create driver account'} <Icon name="arrow" size={15}/></button>
+      </form>
+    </section>
+    <section className="driver-directory-panel"><div className="directory-toolbar"><div><h2>Driver directory</h2><span>{drivers.length} {drivers.length === 1 ? 'account' : 'accounts'} shown</span></div><span className="record-label">MAXIMUM 200 RECORDS</span></div>
+      {error && !payload ? <div className="table-state table-error">Driver records could not be loaded.</div> : !payload ? <div className="table-state"><span className="spinner spinner-dark"/> Loading driver accounts…</div> : drivers.length ? <div className="directory-table-wrap"><table className="client-table"><thead><tr><th>DRIVER</th><th>ACCESS STATUS</th><th>CREATED</th><th className="table-action-head">ACCOUNT</th></tr></thead><tbody>{drivers.map((driver)=><tr key={driver.id}><td><span className="client-identity"><Avatar name={driver.name}/><span><b>{driver.name}</b><small>{driver.email}</small></span></span></td><td><span className={`status-pill status-${statusClass[driver.status]}`}><i/>{statusLabel[driver.status] || driver.status}</span></td><td className="date-cell">{new Intl.DateTimeFormat('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).format(new Date(driver.created_at))}</td><td className="table-action">{driver.status === 'active' ? <button className="text-button" disabled={busy} onClick={()=>changeStatus(driver,'disabled')}>Disable access</button> : <button className="text-button" disabled={busy} onClick={()=>changeStatus(driver,'active')}>Restore access</button>}</td></tr>)}</tbody></table></div> : <div className="table-state empty-table"><div className="empty-table-icon"><Icon name="people" size={22}/></div><h3>No driver accounts yet</h3><p>Create an account above to make staff eligible for pickup assignments.</p></div>}
+    </section>
+  </section>;
+}
+
 function ClientDirectory() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get('search') || '');
@@ -919,6 +969,7 @@ export default function App() {
     <Route path="/" element={loading ? <div className="page-loading"><span className="spinner spinner-dark"/> Opening your workspace…</div> : user ? <Navigate to={user.role === 'admin' ? '/admin' : user.role === 'driver' ? '/driver/pickups' : '/dashboard'} replace/> : <Navigate to="/login" replace/>}/>
     <Route path="/admin" element={<Protected admin><AdminDashboard/></Protected>}/>
     <Route path="/admin/clients" element={<Protected admin><ClientDirectory/></Protected>}/>
+    <Route path="/admin/drivers" element={<Protected admin><AdminDriversPage/></Protected>}/>
     <Route path="/admin/clients/:id" element={<Protected admin><ClientDetail/></Protected>}/>
     <Route path="/admin/daily-waste-logs" element={<Protected admin><AdminDailyWasteLogsPage/></Protected>}/>
     <Route path="/driver/pickups" element={<Protected role="driver"><DriverPickupsPage/></Protected>}/>
