@@ -232,7 +232,6 @@ router.get('/daily-waste-logs', async (req, res, next) => {
     const params = [];
     const cursorClause = Number.isSafeInteger(before) && before > 0 ? 'WHERE l.id < ?' : '';
     if (cursorClause) params.push(before);
-    params.push(limit);
     const [logs] = await pool.execute(
       `SELECT l.id, l.client_user_id, l.disclosure_id, l.measured_on, l.measured_weight_kg,
         l.moisture_percent, l.notes, l.created_at, u.name AS client_name, u.email, c.name AS category_name
@@ -241,7 +240,7 @@ router.get('/daily-waste-logs', async (req, res, next) => {
        JOIN client_waste_disclosures d ON d.id=l.disclosure_id
        JOIN waste_categories c ON c.id=d.category_id
        ${cursorClause}
-       ORDER BY l.id DESC LIMIT ?`,
+       ORDER BY l.id DESC LIMIT ${limit}`,
       params,
     );
     res.json({ data: { logs: logs.map((row) => ({
