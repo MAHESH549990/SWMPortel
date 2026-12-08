@@ -38,6 +38,8 @@ SHOW TABLES LIKE 'pickup_photos';
 
 After migration 007, add client receipt confirmation:
 
+Migration 008 uses separate `ALTER TABLE` statements without column-position clauses so TiDB can apply each new column independently.
+
 ```sql
 SOURCE C:/Users/admin/OneDrive/AI_AND_ML/archive/Industry_Project/database/migrations/008_pickup_client_confirmation.sql;
 SHOW COLUMNS FROM pickup_driver_submissions LIKE 'client_confirmation_remarks';
