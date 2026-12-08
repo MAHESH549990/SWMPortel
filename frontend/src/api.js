@@ -42,12 +42,14 @@ export async function apiMutate(path, method, body) {
   return payload;
 }
 
-export async function apiUpload(path, file) {
+export async function apiUpload(path, file, metadata) {
   const token = await getCsrfToken();
+  const headers = { 'Content-Type': file.type, Accept: 'application/json', 'X-CSRF-Token': token };
+  if (metadata) headers['X-Document-Metadata'] = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(metadata))));
   return decode(await fetch(path, {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { 'Content-Type': file.type, Accept: 'application/json', 'X-CSRF-Token': token },
+    headers,
     body: file,
   }));
 }
