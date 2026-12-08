@@ -18,7 +18,7 @@ router.get('/', async (_req, res, next) => {
           a.daily_waste_log_id, a.requested_weight_kg, a.collected_weight_kg, l.measured_on,
           s.actual_weight_kg, s.moisture_percent AS actual_moisture_percent, s.gps_lat, s.gps_lng,
           s.gps_accuracy_m, s.gps_captured_at, s.gps_check, s.client_confirmation_status,
-          s.photo_status, s.review_status, s.review_remarks, s.notes AS driver_notes,
+          s.photo_status, s.review_status, s.review_remarks, s.client_confirmation_status, s.client_confirmation_remarks, s.notes AS driver_notes,
           ph.id AS photo_id, ph.mime_type AS photo_mime_type,
           wc.name AS category_name
          FROM pickups p JOIN users c ON c.id=p.client_user_id
@@ -39,7 +39,7 @@ router.get('/', async (_req, res, next) => {
     for (const row of items) {
       let pickup = byId.get(Number(row.id));
       if (!pickup) {
-        pickup = { id: Number(row.id), status: row.status, desiredDate: row.desired_date, scheduledAt: row.scheduled_at, vehicleNumber: row.vehicle_number, requestedAt: row.requested_at, assignedAt: row.assigned_at, clientUserId: Number(row.client_user_id), clientName: row.client_name, driverUserId: row.driver_user_id == null ? null : Number(row.driver_user_id), driverName: row.driver_name, photoUploaded: row.photo_id != null, allocations: [], submission: row.actual_weight_kg == null ? null : { actualWeightKg: Number(row.actual_weight_kg), moisturePercent: row.actual_moisture_percent == null ? null : Number(row.actual_moisture_percent), gpsLat: Number(row.gps_lat), gpsLng: Number(row.gps_lng), gpsAccuracyM: Number(row.gps_accuracy_m), gpsCapturedAt: row.gps_captured_at, gpsCheck: row.gps_check, clientConfirmationStatus: row.client_confirmation_status, photoStatus: row.photo_status, reviewStatus: row.review_status, reviewRemarks: row.review_remarks, notes: row.driver_notes } };
+        pickup = { id: Number(row.id), status: row.status, desiredDate: row.desired_date, scheduledAt: row.scheduled_at, vehicleNumber: row.vehicle_number, requestedAt: row.requested_at, assignedAt: row.assigned_at, clientUserId: Number(row.client_user_id), clientName: row.client_name, driverUserId: row.driver_user_id == null ? null : Number(row.driver_user_id), driverName: row.driver_name, photoUploaded: row.photo_id != null, allocations: [], submission: row.actual_weight_kg == null ? null : { actualWeightKg: Number(row.actual_weight_kg), moisturePercent: row.actual_moisture_percent == null ? null : Number(row.actual_moisture_percent), gpsLat: Number(row.gps_lat), gpsLng: Number(row.gps_lng), gpsAccuracyM: Number(row.gps_accuracy_m), gpsCapturedAt: row.gps_captured_at, gpsCheck: row.gps_check, clientConfirmationStatus: row.client_confirmation_status, clientConfirmationRemarks: row.client_confirmation_remarks, photoStatus: row.photo_status, reviewStatus: row.review_status, reviewRemarks: row.review_remarks, notes: row.driver_notes } };
         byId.set(pickup.id, pickup);
       }
       pickup.allocations.push({ dailyLogId: Number(row.daily_waste_log_id), measuredOn: row.measured_on, categoryName: row.category_name, requestedWeightKg: Number(row.requested_weight_kg), collectedWeightKg: row.collected_weight_kg == null ? null : Number(row.collected_weight_kg) });
@@ -110,6 +110,12 @@ router.patch('/:pickupId/review', requireCsrf, async (req, res, next) => {
       'UPDATE pickup_driver_submissions SET review_status=?, reviewer_user_id=?, reviewed_at=UTC_TIMESTAMP(), review_remarks=? WHERE pickup_id=?',
       [reviewStatus, req.user.id, parsed.data.remarks || null, pickupId],
     );
+    if (parsed.data.decision === 'reviewed') {
+      await connection.execute(
+        "UPDATE pickup_driver_submissions SET client_confirmation_status='pending', client_confirmed_at=NULL WHERE pickup_id=?",
+        [pickupId],
+      );
+    }
     await connection.execute(
       'INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)',
       [req.user.id, pickup.client_user_id, parsed.data.decision === 'reviewed' ? 'pickup.reviewed' : 'pickup.exception_flagged', JSON.stringify({ pickupId, reviewStatus, reviewRemarks: parsed.data.remarks || null, confirmationStatus: pickup.client_confirmation_status, photoStatus: pickup.photo_status }), req.requestId],
