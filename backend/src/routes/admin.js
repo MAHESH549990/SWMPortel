@@ -225,4 +225,33 @@ router.get('/audit-log', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+router.get('/daily-waste-logs', async (req, res, next) => {
+  const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
+  const before = Number.parseInt(req.query.before, 10);
+  try {
+    const params = [];
+    const cursorClause = Number.isSafeInteger(before) && before > 0 ? 'WHERE l.id < ?' : '';
+    if (cursorClause) params.push(before);
+    const [logs] = await pool.execute(
+      `SELECT l.id, l.client_user_id, l.disclosure_id, l.measured_on, l.measured_weight_kg,
+        l.moisture_percent, l.notes, l.created_at, u.name AS client_name, u.email, c.name AS category_name
+       FROM client_daily_waste_logs l
+       JOIN users u ON u.id=l.client_user_id
+       JOIN client_waste_disclosures d ON d.id=l.disclosure_id
+       JOIN waste_categories c ON c.id=d.category_id
+       ${cursorClause}
+       ORDER BY l.id DESC LIMIT ${limit}`,
+      params,
+    );
+    res.json({ data: { logs: logs.map((row) => ({
+      ...row,
+      id: Number(row.id),
+      clientUserId: Number(row.client_user_id),
+      disclosureId: Number(row.disclosure_id),
+      measuredWeightKg: Number(row.measured_weight_kg),
+      moisturePercent: row.moisture_percent == null ? null : Number(row.moisture_percent),
+    })) } });
+  } catch (error) { next(error); }
+});
+
 export default router;
