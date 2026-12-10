@@ -1377,6 +1377,308 @@
           "receivedOn",
           "receivedKg"
         ]
+      },
+      "PortalUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "status",
+          "emailVerified"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "client",
+              "driver",
+              "supervisor",
+              "nagar_nigam"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "disabled"
+            ]
+          },
+          "emailVerified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          }
+        }
+      },
+      "ReadyResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ready"
+          }
+        }
+      },
+      "CsrfTokenResponse": {
+        "type": "object",
+        "required": [
+          "csrfToken"
+        ],
+        "properties": {
+          "csrfToken": {
+            "type": "string",
+            "minLength": 32
+          }
+        }
+      },
+      "SignupResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "const": "pending"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "user",
+              "csrfToken"
+            ],
+            "properties": {
+              "user": {
+                "$ref": "#/components/schemas/PortalUser"
+              },
+              "csrfToken": {
+                "type": "string",
+                "minLength": 32
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "LogoutResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "null"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "CurrentUserResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "user"
+            ],
+            "properties": {
+              "user": {
+                "$ref": "#/components/schemas/PortalUser"
+              }
+            }
+          }
+        }
+      },
+      "Notification": {
+        "type": "object",
+        "required": [
+          "id",
+          "event_key",
+          "severity",
+          "title",
+          "message",
+          "href",
+          "read_at",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "event_key": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "success",
+              "warning",
+              "error"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "href": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NotificationInboxResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "notifications",
+              "unread"
+            ],
+            "properties": {
+              "notifications": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "$ref": "#/components/schemas/Notification"
+                }
+              },
+              "unread": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "NotificationReadResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "NotificationReadAllResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "updated"
+            ],
+            "properties": {
+              "updated": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
       }
     }
   },
@@ -1385,7 +1687,7 @@
       "get": {
         "operationId": "get_health",
         "summary": "Process liveness; no database check",
-        "description": "Access: Public. Responses use the standard SWM Portal envelope.",
+        "description": "Public process liveness check. Returns status ok without querying the database.",
         "tags": [
           "System"
         ],
@@ -1395,7 +1697,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/HealthResponse"
                 }
               }
             }
@@ -1419,7 +1721,7 @@
       "get": {
         "operationId": "get_ready",
         "summary": "Database and required-schema readiness",
-        "description": "Access: Public. Responses use the standard SWM Portal envelope.",
+        "description": "Public database and required-schema readiness check. Returns status ready only when connectivity and required tables are available.",
         "tags": [
           "System"
         ],
@@ -1429,7 +1731,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ReadyResponse"
                 }
               }
             }
@@ -1453,7 +1755,7 @@
       "get": {
         "operationId": "get_api_v1_auth_csrf",
         "summary": "Issue the session CSRF token",
-        "description": "Access: Public session. Responses use the standard SWM Portal envelope.",
+        "description": "Creates or reuses the session CSRF token and returns it at the top level.",
         "tags": [
           "Authentication"
         ],
@@ -1463,7 +1765,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/CsrfTokenResponse"
                 }
               }
             }
@@ -1513,12 +1815,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
+          "201": {
+            "description": "Pending client access request created.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignupResponse"
                 }
               }
             }
@@ -1573,7 +1875,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/LoginResponse"
                 }
               }
             }
@@ -1623,7 +1925,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/LogoutResponse"
                 }
               }
             }
@@ -1662,7 +1964,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/CurrentUserResponse"
                 }
               }
             }
@@ -1701,7 +2003,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/NotificationInboxResponse"
                 }
               }
             }
@@ -1759,7 +2061,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/NotificationReadResponse"
                 }
               }
             }
@@ -1809,7 +2111,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/NotificationReadAllResponse"
                 }
               }
             }
