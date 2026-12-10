@@ -5014,6 +5014,958 @@
             "type": "string"
           }
         }
+      },
+      "ClientFormDynamicField": {
+        "type": "object",
+        "properties": {
+          "field_key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "field_type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "select",
+              "textarea",
+              "file"
+            ]
+          },
+          "is_required": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "schema_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "field_key",
+          "label",
+          "field_type",
+          "is_required",
+          "options",
+          "schema_version",
+          "isRequired",
+          "schemaVersion"
+        ]
+      },
+      "WasteDisclosureFormField": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "select",
+              "textarea",
+              "file"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "type",
+          "required",
+          "options"
+        ]
+      },
+      "ClientProfileContact": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "designation": {
+            "type": "string"
+          },
+          "mobile": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "mobileVerified": {
+            "type": "boolean"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "designation",
+          "mobile",
+          "email",
+          "mobileVerified",
+          "emailVerified"
+        ]
+      },
+      "ClientProfileRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "geofence": {
+            "type": "object",
+            "properties": {
+              "minLat": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "minLng": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "maxLat": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "maxLng": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "minLat",
+              "minLng",
+              "maxLat",
+              "maxLng"
+            ]
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientProfileContact"
+            },
+            "maxItems": 3,
+            "minItems": 3
+          },
+          "productsManufactured": {
+            "type": "string"
+          },
+          "productionCapacity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productionCapacityUnit": {
+            "type": "string"
+          },
+          "cpcbPortalId": {
+            "type": "string"
+          },
+          "manpower": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "otherDetails": {
+            "type": "string"
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "customFieldsVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "onboardingStatus": {
+            "type": "string"
+          },
+          "reviewRemarks": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "companyName",
+          "address",
+          "geofence",
+          "contacts",
+          "productsManufactured",
+          "productionCapacity",
+          "productionCapacityUnit",
+          "cpcbPortalId",
+          "manpower",
+          "otherDetails",
+          "customFields",
+          "customFieldsVersion",
+          "onboardingStatus",
+          "reviewRemarks",
+          "version",
+          "updatedAt"
+        ]
+      },
+      "ClientProfilePendingRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "request_type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "request_type",
+          "status",
+          "reason",
+          "created_at"
+        ]
+      },
+      "ClientProfileLastReview": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "request_type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposed_profile": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "request_type",
+          "status",
+          "reason",
+          "review_remarks",
+          "proposed_profile",
+          "reviewed_at"
+        ]
+      },
+      "ClientProfileReadResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClientFormDynamicField"
+                },
+                "maxItems": 40
+              },
+              "profile": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ClientProfileRecord"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pendingRequest": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ClientProfilePendingRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastReview": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ClientProfileLastReview"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "fields",
+              "profile",
+              "pendingRequest"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ClientDailyWasteLogRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "disclosure_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "disclosureId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "measured_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "measured_weight_kg": {
+            "type": "number"
+          },
+          "measuredWeightKg": {
+            "type": "number"
+          },
+          "moisture_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moisturePercent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "custom_fields_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "customFieldsVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "category_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "disclosure_id",
+          "disclosureId",
+          "measured_on",
+          "measured_weight_kg",
+          "measuredWeightKg",
+          "moisture_percent",
+          "moisturePercent",
+          "notes",
+          "custom_fields",
+          "customFields",
+          "custom_fields_version",
+          "customFieldsVersion",
+          "created_at",
+          "category_name"
+        ]
+      },
+      "ClientDailyWasteLogReadResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClientFormDynamicField"
+                },
+                "maxItems": 40
+              },
+              "logs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClientDailyWasteLogRecord"
+                },
+                "maxItems": 100
+              }
+            },
+            "required": [
+              "fields",
+              "logs"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ClientWasteDisclosureRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "categoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "estimatedGenerationKgDay": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disposalMode": {
+            "type": "string"
+          },
+          "agencyName": {
+            "type": "string"
+          },
+          "ukpcbAuthorizationNumber": {
+            "type": "string"
+          },
+          "cpcbAuthorizationNumber": {
+            "type": "string"
+          },
+          "authorizationDocumentReference": {
+            "type": "string"
+          },
+          "disposalFrequency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customIntervalDays": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weightThresholdKg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agencySelection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "biddingFrequency": {
+            "type": "string"
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "customFieldsVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reviewRemarks": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "latestRequest": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "requestType": {
+                    "type": "string"
+                  },
+                  "requestStatus": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "reviewRemarks": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "proposedSnapshot": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": true
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "requestType",
+                  "requestStatus",
+                  "reason",
+                  "reviewRemarks",
+                  "createdAt",
+                  "proposedSnapshot"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "categoryId",
+          "estimatedGenerationKgDay",
+          "disposalMode",
+          "agencyName",
+          "ukpcbAuthorizationNumber",
+          "cpcbAuthorizationNumber",
+          "authorizationDocumentReference",
+          "disposalFrequency",
+          "customIntervalDays",
+          "weightThresholdKg",
+          "agencySelection",
+          "biddingFrequency",
+          "customFields",
+          "version",
+          "status",
+          "categoryName",
+          "customFieldsVersion",
+          "reviewRemarks",
+          "updatedAt",
+          "latestRequest"
+        ]
+      },
+      "ClientWasteDisclosureReadResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "category_code": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "category_code",
+                    "name",
+                    "description"
+                  ]
+                }
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WasteDisclosureFormField"
+                },
+                "maxItems": 40
+              },
+              "disclosures": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClientWasteDisclosureRecord"
+                }
+              }
+            },
+            "required": [
+              "categories",
+              "fields",
+              "disclosures"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ClientStatutoryDocumentRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "document_type": {
+            "type": "string"
+          },
+          "document_name": {
+            "type": "string"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "renewal_applied": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "renewalApplied": {
+            "type": "boolean"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "byte_size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "review_remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "custom_fields_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "document_type",
+          "document_name",
+          "valid_from",
+          "valid_until",
+          "renewal_applied",
+          "renewalApplied",
+          "mime_type",
+          "byte_size",
+          "byteSize",
+          "version",
+          "status",
+          "review_remarks",
+          "created_at",
+          "reviewed_at",
+          "custom_fields",
+          "customFields",
+          "custom_fields_version"
+        ]
+      },
+      "ClientStatutoryDocumentReadResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClientFormDynamicField"
+                },
+                "maxItems": 40
+              },
+              "documents": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClientStatutoryDocumentRecord"
+                },
+                "maxItems": 200
+              }
+            },
+            "required": [
+              "fields",
+              "documents"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
       }
     }
   },
@@ -6197,7 +7149,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ClientProfileReadResponse"
                 }
               }
             }
@@ -6304,7 +7256,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ClientDailyWasteLogReadResponse"
                 }
               }
             }
@@ -6401,7 +7353,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ClientStatutoryDocumentReadResponse"
                 }
               }
             }
@@ -9171,7 +10123,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ClientWasteDisclosureReadResponse"
                 }
               }
             }
