@@ -2318,6 +2318,546 @@
             "type": "string"
           }
         }
+      },
+      "EntityIdMessageResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "StatutoryDocumentCreatedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "version",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "const": "pending_review"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "PickupCodeIssuedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "pickupId",
+              "expiresInSeconds"
+            ],
+            "properties": {
+              "pickupId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "expiresInSeconds": {
+                "type": "integer",
+                "const": 600
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "PickupConfirmationResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "status",
+              "confirmationStatus"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "completed",
+                  "exception"
+                ]
+              },
+              "confirmationStatus": {
+                "type": "string",
+                "enum": [
+                  "confirmed",
+                  "disputed"
+                ]
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "DriverPhotoCreatedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "mimeType",
+              "byteSize"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "mimeType": {
+                "type": "string",
+                "enum": [
+                  "image/jpeg",
+                  "image/png",
+                  "image/webp"
+                ]
+              },
+              "byteSize": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "DriverPickupSubmissionResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "status",
+              "gpsCheck",
+              "clientConfirmationStatus",
+              "photoStatus"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "driver_picked",
+                  "exception"
+                ]
+              },
+              "gpsCheck": {
+                "type": "string",
+                "enum": [
+                  "inside",
+                  "stale",
+                  "inaccurate",
+                  "no_geofence",
+                  "outside"
+                ]
+              },
+              "clientConfirmationStatus": {
+                "type": "string",
+                "const": "pending"
+              },
+              "photoStatus": {
+                "type": "string",
+                "const": "uploaded"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Form5DraftCreatedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "const": "draft"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Form5DraftUpdatedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "changes_requested"
+                ]
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Form5AttachmentCreatedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "documentType",
+              "version"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "documentType": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Form5SubmittedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "version",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "const": "pending_review"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminPickupReviewResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "status",
+              "reviewStatus",
+              "confirmationStatus",
+              "photoStatus"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "supervisor_reviewed",
+                  "exception"
+                ]
+              },
+              "reviewStatus": {
+                "type": "string",
+                "enum": [
+                  "accepted",
+                  "exception"
+                ]
+              },
+              "confirmationStatus": {
+                "type": "string"
+              },
+              "photoStatus": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "SupervisorPickupReviewResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "status",
+              "reviewStatus"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "supervisor_reviewed",
+                  "exception"
+                ]
+              },
+              "reviewStatus": {
+                "type": "string",
+                "enum": [
+                  "accepted",
+                  "exception"
+                ]
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ProfileDraftSavedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "draft"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ProfileReviewSubmittedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "pending_review"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "WasteDisclosureDraftSavedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "const": "draft"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "WasteDisclosureReviewSubmittedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "const": "pending_review"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
       }
     }
   },
@@ -3559,7 +4099,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ProfileDraftSavedResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Request accepted for review or asynchronous processing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileReviewSubmittedResponse"
                 }
               }
             }
@@ -3651,12 +4201,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
+          "201": {
+            "description": "Resource created.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/EntityIdMessageResponse"
                 }
               }
             }
@@ -3786,12 +4336,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
+          "201": {
+            "description": "Resource created.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/StatutoryDocumentCreatedResponse"
                 }
               }
             }
@@ -4013,12 +4563,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
+          "201": {
+            "description": "Resource created.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/EntityIdMessageResponse"
                 }
               }
             }
@@ -4076,7 +4626,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/EntityIdMessageResponse"
                 }
               }
             }
@@ -4144,7 +4694,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/PickupConfirmationResponse"
                 }
               }
             }
@@ -4251,7 +4801,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/EntityIdMessageResponse"
                 }
               }
             }
@@ -4319,7 +4869,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminPickupReviewResponse"
                 }
               }
             }
@@ -4728,7 +5278,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/SupervisorPickupReviewResponse"
                 }
               }
             }
@@ -4830,12 +5380,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
+          "201": {
+            "description": "Resource created.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/DriverPickupSubmissionResponse"
                 }
               }
             }
@@ -4912,12 +5462,12 @@
           "description": "Raw JPEG/PNG/WebP image bytes; maximum 5 MiB."
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
+          "201": {
+            "description": "Resource created.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/DriverPhotoCreatedResponse"
                 }
               }
             }
@@ -4970,12 +5520,12 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Successful response.",
+          "202": {
+            "description": "Request accepted for review or asynchronous processing.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/PickupCodeIssuedResponse"
                 }
               }
             }
@@ -6604,7 +7154,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WasteDisclosureDraftSavedResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Request accepted for review or asynchronous processing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WasteDisclosureReviewSubmittedResponse"
                 }
               }
             }
@@ -6691,7 +7251,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WasteDisclosureDraftSavedResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Request accepted for review or asynchronous processing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WasteDisclosureReviewSubmittedResponse"
                 }
               }
             }
@@ -6825,7 +7395,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Form5DraftCreatedResponse"
                 }
               }
             }
@@ -6912,7 +7482,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Form5DraftUpdatedResponse"
                 }
               }
             }
@@ -7008,7 +7578,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Form5AttachmentCreatedResponse"
                 }
               }
             }
@@ -7110,12 +7680,12 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Operation completed.",
+          "202": {
+            "description": "Request accepted for review or asynchronous processing.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Form5SubmittedResponse"
                 }
               }
             }
