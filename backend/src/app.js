@@ -214,6 +214,13 @@ export function createApp() {
     if (!env.production && error.code === 'ER_BAD_FIELD_ERROR' && typeof error.sqlMessage === 'string') {
       diagnostic.databaseMessage = error.sqlMessage.slice(0, 240);
     }
+    // The live-location admin read has no request parameters or user-supplied
+    // SQL values. Keep TiDB's otherwise opaque 1105 diagnostic available in
+    // local development so a failed tracking query can be corrected safely.
+    if (!env.production && req.path === '/api/v1/admin/pickups/tracking' && error.code === 'ER_UNKNOWN_ERROR') {
+      const databaseMessage = error.sqlMessage || error.message;
+      if (typeof databaseMessage === 'string') diagnostic.databaseMessage = databaseMessage.slice(0, 240);
+    }
     console.error(JSON.stringify(diagnostic));
     if (res.headersSent) return;
     if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR', 'ER_BAD_DB_ERROR'].includes(error.code)) {
