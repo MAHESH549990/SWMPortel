@@ -26,7 +26,7 @@ router.get('/me/access', async (req, res, next) => {
       pool.execute('SELECT client_user_id FROM user_client_scopes WHERE user_id=? ORDER BY client_user_id', [req.user.id]),
       pool.execute('SELECT facility_id FROM user_facility_scopes WHERE user_id=? ORDER BY facility_id', [req.user.id]),
     ]);
-    res.json({ data: { tabKeys: permissions.map((row) => row.tab_key), clientUserIds: clients.map((row) => Number(row.client_user_id)), facilityIds: facilities.map((row) => Number(row.facility_id)) } });
+    res.json({ data: { role: req.user.role, tabKeys: permissions.map((row) => row.tab_key), clientUserIds: clients.map((row) => Number(row.client_user_id)), facilityIds: facilities.map((row) => Number(row.facility_id)) } });
   } catch (error) { next(error); }
 });
 

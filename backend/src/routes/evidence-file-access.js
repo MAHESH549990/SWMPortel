@@ -23,8 +23,23 @@ router.get('/:id', async (req, res, next) => {
            OR (f.entity_type='mrf_recycler_receipt' AND EXISTS (SELECT 1 FROM mrf_recycler_receipts r WHERE r.id=f.entity_id))) LIMIT 1`, [id],
       );
     }
-    const mrfRecord = file?.status === 'admin_mrf_record';
-    if (!file || (mrfRecord ? req.user.role !== 'admin' : req.user.role !== 'admin' && (req.user.role !== 'client' || Number(file.owner_user_id) !== Number(req.user.id)))) {
+    if (!file && req.user.role === 'supervisor') {
+      [[file]] = await pool.execute(
+        `SELECT f.id,f.owner_user_id,f.entity_id,f.storage_key,f.original_name,f.mime_type,f.byte_size,'supervisor_mrf_record' AS status
+         FROM private_evidence_files f
+         WHERE f.id=? AND EXISTS (SELECT 1 FROM user_tab_permissions p WHERE p.user_id=? AND p.tab_key='mrf_operations')
+           AND ((f.entity_type='mrf_quality_assessment' AND EXISTS (
+             SELECT 1 FROM mrf_quality_assessments q JOIN user_facility_scopes s ON s.facility_id=q.facility_id
+             WHERE q.id=f.entity_id AND s.user_id=?))
+             OR (f.entity_type='mrf_recycler_receipt' AND EXISTS (
+               SELECT 1 FROM mrf_recycler_receipts r JOIN mrf_inventory_movements m ON m.id=r.dispatch_movement_id
+               JOIN user_facility_scopes s ON s.facility_id=m.facility_id
+               WHERE r.id=f.entity_id AND s.user_id=?))) LIMIT 1`,
+        [id, req.user.id, req.user.id, req.user.id],
+      );
+    }
+    const mrfRecord = ['admin_mrf_record', 'supervisor_mrf_record'].includes(file?.status);
+    if (!file || (mrfRecord ? !['admin', 'supervisor'].includes(req.user.role) : req.user.role !== 'admin' && (req.user.role !== 'client' || Number(file.owner_user_id) !== Number(req.user.id)))) {
       return res.status(404).json({ error: { code: 'EVIDENCE_FILE_NOT_FOUND', message: 'Evidence attachment was not found.' } });
     }
     const buffer = await readPrivateDocument(file.storage_key);
