@@ -54,7 +54,7 @@ Remaining project work includes facility-scoped supervisor MRF mutations; comple
 
 ## Current migration readiness — 2026-12-10
 
-The owner applied the remaining schema updates, including migration 013, to the database configured in the local Node environment. The local app's read-only `/ready` endpoint returned HTTP 200 with `{"status":"ready"}`. This demonstrates that the app's current schema probes passed; it does not prove every migration was applied cleanly or that write workflows passed. Do not create test records or retry migrations against this live organization database. End-to-end acceptance still requires isolated staging.
+Earlier on 2026-12-10, the local app's read-only `/ready` endpoint returned HTTP 200 with `{"status":"ready"}` after migration 013 was reported applied. The owner's later `/ready` response reported HTTP 503 `MIGRATION_REQUIRED` with `requiredMigration: 013_mrf_quality_and_recycler_receipts.sql`; this newer result supersedes the earlier readiness observation. The running backend does not currently see both migration 013 tables in its selected database. No schema change was made here. Verify the backend's actual database target and inspect both tables before deciding whether migration 013 is missing or the backend is pointed at another database. Do not create test records or apply schema changes to the live organization database without the separately approved backup and release process. End-to-end acceptance still requires isolated staging.
 
 ## Login readiness error — 2026-12-09
 
