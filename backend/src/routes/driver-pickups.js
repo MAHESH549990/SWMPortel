@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import express from 'express';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { env } from '../config/env.js';
 import { pool } from '../db/pool.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
 import { requireCsrf } from '../middleware/csrf.js';
-import { driverPickupSubmissionSchema } from '../validators/pickup.js';
+import { driverPickupSubmissionSchema, driverTrackingStartSchema } from '../validators/pickup.js';
+import { hashTrackingToken } from '../services/driver-location.js';
 import { detectPrivateImage } from '../storage/image-validation.js';
 import { removePrivatePhoto, savePrivatePhoto } from '../storage/private-photos.js';
 
@@ -17,13 +19,15 @@ router.get('/', async (req, res, next) => {
     const [rows] = await pool.execute(
       `SELECT p.id, p.status, p.desired_date, p.vehicle_number, p.scheduled_at,
         u.name AS client_name, a.daily_waste_log_id, a.requested_weight_kg, wc.name AS category_name, l.measured_on,
-        s.id AS submission_id, ph.id AS photo_id
+        s.id AS submission_id, ph.id AS photo_id,
+        ts.status AS tracking_status, ts.last_location_at AS tracking_last_location_at
        FROM pickups p JOIN users u ON u.id=p.client_user_id
        JOIN pickup_log_allocations a ON a.pickup_id=p.id
        JOIN client_daily_waste_logs l ON l.id=a.daily_waste_log_id
        JOIN client_waste_disclosures wd ON wd.id=l.disclosure_id
        JOIN waste_categories wc ON wc.id=wd.category_id
        LEFT JOIN pickup_driver_submissions s ON s.pickup_id=p.id
+       LEFT JOIN pickup_location_tracking_sessions ts ON ts.pickup_id=p.id AND ts.driver_user_id=p.driver_user_id
        LEFT JOIN pickup_photos ph ON ph.pickup_id=p.id
        WHERE p.driver_user_id=? AND p.status IN ('assigned','driver_picked','exception','supervisor_reviewed')
        ORDER BY p.scheduled_at ASC, p.id ASC, a.id ASC LIMIT 200`,
@@ -33,13 +37,81 @@ router.get('/', async (req, res, next) => {
     for (const row of rows) {
       let item = pickups.get(Number(row.id));
       if (!item) {
-        item = { id: Number(row.id), status: row.status, desiredDate: row.desired_date, vehicleNumber: row.vehicle_number, scheduledAt: row.scheduled_at, clientName: row.client_name, submitted: row.submission_id != null, photoUploaded: row.photo_id != null, allocations: [] };
+        item = { id: Number(row.id), status: row.status, desiredDate: row.desired_date, vehicleNumber: row.vehicle_number, scheduledAt: row.scheduled_at, clientName: row.client_name, submitted: row.submission_id != null, photoUploaded: row.photo_id != null, trackingStatus: row.tracking_status || 'not_started', trackingLastLocationAt: row.tracking_last_location_at, allocations: [] };
         pickups.set(item.id, item);
       }
       item.allocations.push({ dailyLogId: Number(row.daily_waste_log_id), categoryName: row.category_name, measuredOn: row.measured_on, requestedWeightKg: Number(row.requested_weight_kg) });
     }
     res.json({ data: { pickups: [...pickups.values()] } });
   } catch (error) { next(error); }
+});
+
+router.post('/:pickupId/tracking/start', requireCsrf, async (req, res, next) => {
+  const pickupId = Number(req.params.pickupId);
+  const parsed = driverTrackingStartSchema.safeParse(req.body);
+  if (!Number.isSafeInteger(pickupId) || pickupId < 1 || !parsed.success) return res.status(422).json({ error: { code: 'TRACKING_CONSENT_REQUIRED', message: 'Confirm the tracking notice before starting location sharing.' } });
+  const token = randomBytes(32).toString('base64url');
+  const tokenHash = hashTrackingToken(token);
+  const connection = await pool.getConnection();
+  let sessionId;
+  try {
+    await connection.beginTransaction();
+    const [[pickup]] = await connection.execute(
+      `SELECT p.id,p.client_user_id,p.status FROM pickups p JOIN users d ON d.id=p.driver_user_id
+       WHERE p.id=? AND p.driver_user_id=? AND d.status='active' FOR UPDATE`, [pickupId, req.user.id],
+    );
+    if (!pickup || !['assigned','driver_picked','exception','supervisor_reviewed'].includes(pickup.status)) {
+      await connection.rollback();
+      return res.status(404).json({ error: { code: 'PICKUP_NOT_TRACKABLE', message: 'This active pickup is not assigned to your account.' } });
+    }
+    const [[existing]] = await connection.execute('SELECT id,driver_user_id,status FROM pickup_location_tracking_sessions WHERE pickup_id=? FOR UPDATE', [pickupId]);
+    if (existing && (Number(existing.driver_user_id) !== Number(req.user.id) || existing.status === 'completed')) {
+      await connection.rollback();
+      return res.status(409).json({ error: { code: 'TRACKING_SESSION_CLOSED', message: 'This pickup tracking session cannot be restarted.' } });
+    }
+    if (existing) {
+      sessionId = Number(existing.id);
+      await connection.execute(
+        `UPDATE pickup_location_tracking_sessions SET status='active',token_hash=?,consented_at=UTC_TIMESTAMP(),
+         started_at=COALESCE(started_at,UTC_TIMESTAMP()),ended_at=NULL WHERE id=?`, [tokenHash, sessionId],
+      );
+    } else {
+      const [created] = await connection.execute(
+        `INSERT INTO pickup_location_tracking_sessions (pickup_id,driver_user_id,status,token_hash,consented_at,started_at)
+         VALUES (?,?,'active',?,UTC_TIMESTAMP(),UTC_TIMESTAMP())`, [pickupId, req.user.id, tokenHash],
+      );
+      sessionId = Number(created.insertId);
+    }
+    await connection.execute(
+      'INSERT INTO audit_events (actor_user_id,target_user_id,event_type,details,request_id) VALUES (?,?,?,?,?)',
+      [req.user.id, pickup.client_user_id, 'pickup.location_tracking_started', JSON.stringify({ pickupId, sessionId, consented: true }), req.requestId],
+    );
+    await connection.commit();
+    res.status(existing ? 200 : 201).json({ data: { sessionId, uploadToken: token, uploadUrl: new URL(`/api/v1/location-ingest/${sessionId}`, env.appUrl).toString(), updateIntervalSeconds: 15 }, message: 'Live pickup location sharing started.' });
+  } catch (error) { await connection.rollback(); next(error); }
+  finally { connection.release(); }
+});
+
+router.post('/:pickupId/tracking/stop', requireCsrf, async (req, res, next) => {
+  const pickupId = Number(req.params.pickupId);
+  if (!Number.isSafeInteger(pickupId) || pickupId < 1) return res.status(422).json({ error: { code: 'INVALID_PICKUP', message: 'Pickup identifier is invalid.' } });
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [[session]] = await connection.execute(
+      `SELECT s.id,p.client_user_id FROM pickup_location_tracking_sessions s JOIN pickups p ON p.id=s.pickup_id
+       WHERE s.pickup_id=? AND s.driver_user_id=? AND s.status='active' FOR UPDATE`, [pickupId, req.user.id],
+    );
+    if (!session) { await connection.rollback(); return res.status(404).json({ error: { code: 'TRACKING_NOT_ACTIVE', message: 'There is no active tracking session for this pickup.' } }); }
+    await connection.execute("UPDATE pickup_location_tracking_sessions SET status='paused',token_hash=NULL WHERE id=?", [session.id]);
+    await connection.execute(
+      'INSERT INTO audit_events (actor_user_id,target_user_id,event_type,details,request_id) VALUES (?,?,?,?,?)',
+      [req.user.id, session.client_user_id, 'pickup.location_tracking_paused', JSON.stringify({ pickupId, sessionId: Number(session.id) }), req.requestId],
+    );
+    await connection.commit();
+    res.json({ data: { pickupId, trackingStatus: 'paused' }, message: 'Location sharing paused for this pickup.' });
+  } catch (error) { await connection.rollback(); next(error); }
+  finally { connection.release(); }
 });
 
 router.post('/:pickupId/photo', requireCsrf, express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' }), async (req, res, next) => {

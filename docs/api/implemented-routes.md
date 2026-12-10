@@ -36,6 +36,7 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | POST | `/api/v1/admin/mrf/rejections/pre-acceptance` | Admin + CSRF | Record rejection before receipt |
 | GET | `/api/v1/admin/overview` | Admin | Read live client totals, account-approval queue, Form 1 reviews, and recent registrations |
 | GET | `/api/v1/admin/pickups` | Admin | Read pickup queue and active driver choices |
+| GET | `/api/v1/admin/pickups/tracking` | Admin | Read the latest consented driver locations and pickup geofence status |
 | PATCH | `/api/v1/admin/pickups/{pickupId}/assign` | Admin + CSRF | Assign one active driver, vehicle and future schedule to a new request |
 | PATCH | `/api/v1/admin/pickups/{pickupId}/review` | Admin + CSRF | Review exact-weight, in-geofence driver submissions or record a reasoned exception; acceptance sends it to the client for confirmation |
 | GET | `/api/v1/admin/profile-requests` | Admin | List pending Form 1 profile requests |
@@ -84,6 +85,9 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | PUT | `/api/v1/clients/me/waste-disclosures/{id}` | Active client + CSRF | Request a change to a Form 2 disclosure |
 | GET | `/api/v1/document-files/{id}` | Owning client or admin | Download private evidence after an ownership check |
 | GET | `/api/v1/driver/pickups` | Active driver | Read only pickups assigned to the signed-in driver |
+| POST | `/api/v1/driver/pickups/{pickupId}/tracking/start` | Assigned driver + consent + CSRF | Start or resume a pickup-scoped location session; returns a short-lived upload token once |
+| POST | `/api/v1/driver/pickups/{pickupId}/tracking/stop` | Assigned driver + CSRF | Pause location sharing and revoke the current upload token |
+| POST | `/api/v1/location-ingest/{sessionId}` | Native location capability | Receive validated, rate-limited coordinates without a user session; capability is pickup-specific and stored as a hash |
 | POST | `/api/v1/driver/pickups/{pickupId}/photo` | Assigned driver + CSRF | Upload one JPEG, PNG or WebP pickup photo (5 MB max); development-only private local storage with signature validation and SHA-256 |
 | POST | `/api/v1/driver/pickups/{pickupId}/submit` | Assigned driver + CSRF | Submit actual per-source weights and one-time foreground GPS; stale, inaccurate, out-of-geofence and weight-variance cases are marked for exception review |
 | GET | `/api/v1/evidence-files/{id}` | Admin or scoped MRF supervisor | Download authorized private MRF evidence |
@@ -97,6 +101,7 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | GET | `/api/v1/staff/me/access` | Supervisor or municipal staff | Read assigned client/facility IDs and tab permissions |
 | GET | `/api/v1/staff/municipal-summary` | Municipal staff + `municipal_reports` tab | Read Form 3 totals for assigned clients and stock for assigned facilities |
 | GET | `/api/v1/staff/pickup-assignments` | Supervisor + `pickup_assignments` tab + client scope | List new pickup requests from assigned clients and active drivers |
+| GET | `/api/v1/staff/pickup-tracking` | Supervisor + `pickup_assignments` tab + client scope | Read consented location sessions for assigned clients |
 | PATCH | `/api/v1/staff/pickup-assignments/{pickupId}` | Supervisor + `pickup_assignments` tab + client scope + CSRF | Assign an active driver and future collection time to a scoped pickup |
 | GET | `/api/v1/staff/pickup-reviews` | Supervisor + `pickup_review` tab + client scope | List only assigned pickups awaiting supervisor review |
 | PATCH | `/api/v1/staff/pickup-reviews/{pickupId}` | Supervisor + `pickup_review` tab + client scope + CSRF | Accept valid evidence or flag an exception with an audit event |
@@ -116,5 +121,6 @@ Driver submissions record actual weights, a consented one-time GPS reading and o
 - Form 5 endpoints are `GET/POST /api/v1/clients/me/documentary-evidence`, `PUT /api/v1/clients/me/documentary-evidence/:id`, `POST /api/v1/clients/me/documentary-evidence/:id/attachments`, `POST /api/v1/clients/me/documentary-evidence/:id/submit`, `GET /api/v1/admin/documentary-evidence`, `PATCH /api/v1/admin/documentary-evidence/:id/review`, and `POST /api/v1/admin/documentary-evidence/export.csv`. Attachments use private storage and ownership checks.
 - Scoped supervisors can review assigned pickups and inspect their private photos. Municipal staff have a read-only Form 3 and facility stock summary. Both features require explicit tab permission plus server-checked client/facility scopes.
 - The notification inbox and durable email outbox have an API and client header UI. The email worker requires configured Resend credentials and migration `011`; reminder processing can be scheduled by setting `ENABLE_COMPLIANCE_REMINDERS=true`.
-- MRF quality assessment, private evidence, and recycler receipt reconciliation use migration `013_mrf_quality_and_recycler_receipts.sql`. Database-backed end-to-end workflows have passed on disposable MySQL 9.3; production object storage and TiDB acceptance remain. The user guide and cost-planning worksheet are in `docs/operations/`. OpenAPI now inventories all 98 route operations and documents request bodies against their validators. Detailed response data shapes and some filter parameters still need a separate contract pass.
+- MRF quality assessment, private evidence, and recycler receipt reconciliation use migration `013_mrf_quality_and_recycler_receipts.sql`. Database-backed end-to-end workflows have passed on disposable MySQL 9.3; production object storage and TiDB acceptance remain. The user guide and cost-planning worksheet are in `docs/operations/`. OpenAPI currently inventories 89 paths / 98 operations; the five GPS operations listed above still need to be added to that contract. Detailed response data shapes and some filter parameters also need a separate contract pass.
+- GPS tracking tables use migration `014_driver_live_location.sql`. The admin page reads the latest consented position every 15 seconds. Browser GPS is foreground-only; native background tracking and locked-phone testing remain unimplemented.
 - API presence and local tests do not establish that a migration is applied or that a cloud database is safe for test writes. Apply migration `011` only to confirmed staging with a verified backup and restore plan.

@@ -48,6 +48,29 @@ router.get('/', async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
+router.get('/tracking', async (_req, res, next) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT s.id AS session_id,s.pickup_id,s.status AS tracking_status,s.started_at,s.last_location_at,
+        s.origin_geofence_status,p.status AS pickup_status,p.vehicle_number,c.name AS client_name,d.name AS driver_name,
+        point.latitude,point.longitude,point.accuracy_m,point.captured_at,point.geofence_status
+       FROM pickup_location_tracking_sessions s JOIN pickups p ON p.id=s.pickup_id
+       JOIN users c ON c.id=p.client_user_id JOIN users d ON d.id=s.driver_user_id
+       LEFT JOIN pickup_location_points point ON point.id=(SELECT lp.id FROM pickup_location_points lp WHERE lp.tracking_session_id=s.id ORDER BY lp.captured_at DESC,lp.id DESC LIMIT 1)
+       WHERE s.status IN ('active','paused')
+       ORDER BY CASE WHEN s.status='active' THEN 0 ELSE 1 END,s.last_location_at DESC,s.id DESC LIMIT 200`,
+    );
+    res.json({ data: { sessions: rows.map((row) => ({
+      sessionId: Number(row.session_id), pickupId: Number(row.pickup_id), trackingStatus: row.tracking_status,
+      pickupStatus: row.pickup_status, startedAt: row.started_at, lastLocationAt: row.last_location_at,
+      originGeofenceStatus: row.origin_geofence_status, clientName: row.client_name, driverName: row.driver_name,
+      vehicleNumber: row.vehicle_number, latitude: row.latitude == null ? null : Number(row.latitude),
+      longitude: row.longitude == null ? null : Number(row.longitude), accuracyM: row.accuracy_m == null ? null : Number(row.accuracy_m),
+      capturedAt: row.captured_at, geofenceStatus: row.geofence_status,
+    })) } });
+  } catch (error) { next(error); }
+});
+
 router.patch('/:pickupId/assign', requireCsrf, async (req, res, next) => {
   const pickupId = Number(req.params.pickupId);
   const parsed = pickupAssignmentSchema.safeParse(req.body);

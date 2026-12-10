@@ -190,6 +190,12 @@ router.patch('/me/pickups/:pickupId/confirm', requireUser, requireRole('client')
       [decision, remarks || null, pickupId],
     );
     await connection.execute('UPDATE pickups SET status=? WHERE id=?', [nextStatus, pickupId]);
+    if (nextStatus === 'completed') {
+      await connection.execute(
+        "UPDATE pickup_location_tracking_sessions SET status='completed',token_hash=NULL,ended_at=UTC_TIMESTAMP() WHERE pickup_id=? AND status IN ('active','paused')",
+        [pickupId],
+      );
+    }
     await connection.execute(
       'INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)',
       [req.user.id, req.user.id, decision === 'confirmed' ? 'pickup.client_confirmed' : 'pickup.client_disputed', JSON.stringify({ pickupId, remarks: remarks || null }), req.requestId],

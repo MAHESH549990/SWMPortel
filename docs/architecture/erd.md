@@ -46,4 +46,4 @@ erDiagram
 - Private file metadata stores opaque storage keys, not public file paths. Downloads perform a separate ownership/scope check and audit the access.
 - Audit events preserve workflow actors and request IDs. Corrections should be represented as compensating records, not silent history deletion.
 
-For authoritative column definitions, read `database/schema.sql` and migrations `001` through `013` in order, then verify the exact target schema with read-only catalog queries.
+For authoritative column definitions, read `database/schema.sql` and migrations `001` through `014` in order, then verify the exact target schema with read-only catalog queries.
