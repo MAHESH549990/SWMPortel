@@ -3,7 +3,7 @@
   "info": {
     "title": "SWM Compliance & EBWGR Portal API",
     "version": "1.0.0",
-    "description": "OpenAPI inventory generated from docs/api/implemented-routes.md. Shared validators remain authoritative for detailed JSON payload constraints. Raw file transfers, common filters, session cookie and CSRF headers are described."
+    "description": "OpenAPI contract for the documented SWM Portal API. Request body schemas follow the route validators; provider-backed workflows and TiDB staging acceptance are tracked separately."
   },
   "servers": [
     {
@@ -16,6 +16,1367 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "swm.sid"
+      }
+    },
+    "schemas": {
+      "EmptyRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "SignupRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 190
+          },
+          "password": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128,
+            "description": "Must also be at most 72 UTF-8 bytes."
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "password"
+        ]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 190
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "UserStatusRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "DriverCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 190
+          },
+          "password": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128,
+            "description": "At most 72 UTF-8 bytes."
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "password"
+        ]
+      },
+      "DocumentDecisionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "changes_requested"
+            ]
+          },
+          "remarks": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Required when requesting changes."
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "AdminDecisionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          },
+          "remarks": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Required when rejecting."
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "ClientProfileRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "companyName": {
+            "type": "string",
+            "maxLength": 190
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "geofence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "minLat": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": -90,
+                "maximum": 90
+              },
+              "minLng": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": -180,
+                "maximum": 180
+              },
+              "maxLat": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": -90,
+                "maximum": 90
+              },
+              "maxLng": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "minLat",
+              "minLng",
+              "maxLat",
+              "maxLng"
+            ]
+          },
+          "contacts": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "designation": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "mobile": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "email": {
+                  "type": "string",
+                  "format": "email",
+                  "maxLength": 190
+                }
+              },
+              "required": []
+            }
+          },
+          "productsManufactured": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "productionCapacity": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "productionCapacityUnit": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "cpcbPortalId": {
+            "type": "string",
+            "maxLength": 190
+          },
+          "manpower": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "otherDetails": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          }
+        },
+        "required": [
+          "geofence",
+          "contacts",
+          "productionCapacity",
+          "manpower"
+        ]
+      },
+      "DailyWasteLogRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "disclosureId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "measuredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "measuredWeightKg": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000
+          },
+          "moisturePercent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "required": [
+          "disclosureId",
+          "measuredOn",
+          "measuredWeightKg"
+        ]
+      },
+      "PickupRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "desiredDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "allocations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "dailyLogId": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "requestedWeightKg": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1000000000
+                }
+              },
+              "required": [
+                "dailyLogId",
+                "requestedWeightKg"
+              ]
+            }
+          }
+        },
+        "required": [
+          "allocations"
+        ]
+      },
+      "PickupAssignmentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "driverUserId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "vehicleNumber": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 32
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Must be a future timestamp with timezone offset."
+          }
+        },
+        "required": [
+          "driverUserId",
+          "vehicleNumber",
+          "scheduledAt"
+        ]
+      },
+      "PickupReviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "reviewed",
+              "exception"
+            ]
+          },
+          "remarks": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Required for exception."
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "PickupConfirmationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "disputed"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "description": "Required for production confirmation when recipient OTP is enabled."
+          },
+          "remarks": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Required when disputed."
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "DriverPickupSubmissionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "allocations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "dailyLogId": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "collectedWeightKg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000000
+                }
+              },
+              "required": [
+                "dailyLogId",
+                "collectedWeightKg"
+              ]
+            }
+          },
+          "moisturePercent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "vendorName": {
+            "type": "string",
+            "maxLength": 190
+          },
+          "gpsLat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "gpsLng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "gpsAccuracyM": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 50000
+          },
+          "gpsCapturedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "allocations",
+          "gpsLat",
+          "gpsLng",
+          "gpsAccuracyM",
+          "gpsCapturedAt"
+        ]
+      },
+      "MRFCreateFacilityRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "facilityName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 190
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "facilityName"
+        ]
+      },
+      "MRFReceiptRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "facilityId": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "facilityId"
+        ]
+      },
+      "MRFPreAcceptanceRejectionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "facilityId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pickupId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "categoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quantityKg": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,12})(?:\\.\\d{1,3})?$",
+            "description": "Must be greater than zero."
+          },
+          "destination": {
+            "type": "string",
+            "enum": [
+              "return_to_source",
+              "transfer_elsewhere",
+              "authorized_disposal"
+            ]
+          },
+          "counterparty": {
+            "type": "string",
+            "maxLength": 190
+          },
+          "recipientAddress": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "weighbridgeSlipNumber": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "facilityId",
+          "pickupId",
+          "categoryId",
+          "quantityKg",
+          "destination",
+          "reason"
+        ]
+      },
+      "MRFPostAcceptanceRejectionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "facilityId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "categoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quantityKg": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,12})(?:\\.\\d{1,3})?$",
+            "description": "Must be greater than zero."
+          },
+          "destination": {
+            "type": "string",
+            "enum": [
+              "return_to_source",
+              "transfer_elsewhere",
+              "authorized_disposal"
+            ]
+          },
+          "counterparty": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 190
+          },
+          "recipientAddress": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "weighbridgeSlipNumber": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "facilityId",
+          "categoryId",
+          "quantityKg",
+          "destination",
+          "counterparty",
+          "reason"
+        ]
+      },
+      "MRFProcessingRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "facilityId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "inputCategoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "outputCategoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "inputKg": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,12})(?:\\.\\d{1,3})?$",
+            "description": "Must be greater than zero."
+          },
+          "recoveredKg": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,12})(?:\\.\\d{1,3})?$"
+          },
+          "lossKg": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,12})(?:\\.\\d{1,3})?$"
+          },
+          "counterparty": {
+            "type": "string",
+            "maxLength": 190
+          },
+          "referenceNumber": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "remarks": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "facilityId",
+          "inputCategoryId",
+          "outputCategoryId",
+          "inputKg",
+          "recoveredKg",
+          "lossKg"
+        ]
+      },
+      "MRFDispatchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "facilityId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "categoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quantityKg": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,12})(?:\\.\\d{1,3})?$",
+            "description": "Must be greater than zero."
+          },
+          "counterparty": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 190
+          },
+          "referenceNumber": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "remarks": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "facilityId",
+          "categoryId",
+          "quantityKg",
+          "counterparty"
+        ]
+      },
+      "MRFCorrectionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "PasswordChangeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128,
+            "description": "At most 72 UTF-8 bytes."
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
+      },
+      "EmailRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 190
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "PasswordResetCompleteRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 200
+          },
+          "password": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128,
+            "description": "At most 72 UTF-8 bytes."
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ]
+      },
+      "TokenRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 24,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "WasteDisclosureRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "categoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "estimatedGenerationKgDay": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "disposalMode": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "agencyName": {
+            "type": "string",
+            "maxLength": 190
+          },
+          "ukpcbAuthorizationNumber": {
+            "type": "string",
+            "maxLength": 190
+          },
+          "cpcbAuthorizationNumber": {
+            "type": "string",
+            "maxLength": 190
+          },
+          "authorizationDocumentReference": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "disposalFrequency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "weekly",
+              "monthly",
+              "quarterly",
+              "half_yearly",
+              "yearly",
+              "custom_days",
+              null
+            ]
+          },
+          "customIntervalDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 365
+          },
+          "weightThresholdKg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "agencySelection": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "bid",
+              "direct",
+              "other",
+              null
+            ]
+          },
+          "biddingFrequency": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            }
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          }
+        },
+        "required": [
+          "categoryId",
+          "estimatedGenerationKgDay",
+          "disposalFrequency",
+          "customIntervalDays",
+          "weightThresholdKg",
+          "agencySelection"
+        ]
+      },
+      "Form5EvidenceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "evidenceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "categoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quantityKg": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,12})(?:\\.\\d{1,3})?$",
+            "description": "Must be greater than zero."
+          },
+          "dailyWasteLogId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "pickupId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "mrfMovementId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "weighbridgeSlipNumber": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "recyclerName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 190
+          },
+          "pcbRegistration": {
+            "type": "string",
+            "maxLength": 190
+          },
+          "gstInvoiceNumber": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "ewayBillNumber": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "required": [
+          "evidenceDate",
+          "categoryId",
+          "quantityKg",
+          "recyclerName"
+        ]
+      },
+      "StaffCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 190
+          },
+          "password": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128,
+            "description": "At most 72 UTF-8 bytes."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "supervisor",
+              "nagar_nigam"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "password",
+          "role"
+        ]
+      },
+      "StaffScopeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "clientUserIds": {
+            "type": "array",
+            "maxItems": 500,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "facilityIds": {
+            "type": "array",
+            "maxItems": 500,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "tabKeys": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "client_records",
+                "mrf_operations",
+                "pickup_assignments",
+                "pickup_review",
+                "municipal_reports"
+              ]
+            }
+          }
+        },
+        "required": []
+      },
+      "WasteCategoryCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "WasteCategoryStatusRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "DynamicFieldCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "formKey": {
+            "type": "string",
+            "enum": [
+              "form1",
+              "form2",
+              "form3",
+              "form4",
+              "form5"
+            ]
+          },
+          "fieldKey": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "fieldType": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "select",
+              "textarea",
+              "file"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "fieldKey",
+          "label",
+          "fieldType"
+        ]
+      },
+      "DynamicFieldArchiveRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "const": false
+          }
+        },
+        "required": [
+          "active"
+        ]
+      },
+      "WasteDisclosureReviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          },
+          "remarks": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Required when rejecting."
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "ComplianceRuleRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ruleKey": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{2,63}$"
+          },
+          "ruleType": {
+            "type": "string",
+            "enum": [
+              "document_expiry",
+              "waste_threshold"
+            ]
+          },
+          "subjectType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "daysBefore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          },
+          "repeatEveryDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 365
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ruleKey",
+          "ruleType",
+          "subjectType",
+          "daysBefore",
+          "enabled"
+        ]
+      },
+      "MRFQualityAssessmentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceMovementId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "grade": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "nonconforming"
+            ]
+          },
+          "sampledKg": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,12})(?:\\.\\d{1,3})?$",
+            "description": "Must be greater than zero."
+          },
+          "contaminatedKg": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,12})(?:\\.\\d{1,3})?$",
+            "default": "0"
+          },
+          "moisturePercent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "sampleMethod": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "findings": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "sourceMovementId",
+          "grade",
+          "sampledKg"
+        ]
+      },
+      "MRFRecyclerReceiptRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dispatchMovementId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "recyclerName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 190
+          },
+          "recyclerAuthorization": {
+            "type": "string",
+            "maxLength": 190
+          },
+          "receiptReference": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "receivedKg": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,12})(?:\\.\\d{1,3})?$"
+          },
+          "varianceReason": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Required when received weight differs from dispatched weight."
+          },
+          "remarks": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "dispatchMovementId",
+          "recyclerName",
+          "receiptReference",
+          "receivedOn",
+          "receivedKg"
+        ]
       }
     }
   },
@@ -146,8 +1507,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/SignupRequest"
               }
             }
           }
@@ -202,8 +1562,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/LoginRequest"
               }
             }
           }
@@ -258,17 +1617,6 @@
             "description": "Obtain from GET /api/v1/auth/csrf or login response."
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": true
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Successful response.",
@@ -405,17 +1753,6 @@
             "description": "Obtain from GET /api/v1/auth/csrf or login response."
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": true
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Successful response.",
@@ -466,17 +1803,6 @@
             "description": "Obtain from GET /api/v1/auth/csrf or login response."
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": true
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Successful response.",
@@ -584,16 +1910,25 @@
             "name": "search",
             "in": "query",
             "required": false,
+            "description": "Case-insensitive name or email substring, maximum 120 characters.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 120
             }
           },
           {
             "name": "status",
             "in": "query",
             "required": false,
+            "description": "Account state filter; defaults to all.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "all",
+                "pending",
+                "active",
+                "disabled"
+              ]
             }
           }
         ]
@@ -685,8 +2020,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/UserStatusRequest"
               }
             }
           }
@@ -783,8 +2117,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/DriverCreateRequest"
               }
             }
           }
@@ -852,8 +2185,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/UserStatusRequest"
               }
             }
           }
@@ -926,8 +2258,17 @@
             "name": "status",
             "in": "query",
             "required": false,
+            "description": "Document review/validity filter.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "all",
+                "pending",
+                "approved",
+                "changes_requested",
+                "expired",
+                "expiring"
+              ]
             }
           }
         ]
@@ -970,8 +2311,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/DocumentDecisionRequest"
               }
             }
           }
@@ -1078,8 +2418,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/AdminDecisionRequest"
               }
             }
           }
@@ -1149,43 +2488,54 @@
         },
         "parameters": [
           {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum records; defaults to 50.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
             "name": "before",
             "in": "query",
             "required": false,
+            "description": "Return events older than this numeric event ID.",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 1
             }
           },
           {
             "name": "type",
             "in": "query",
             "required": false,
+            "description": "Event type substring, maximum 80 characters.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 80
             }
           },
           {
             "name": "dateFrom",
             "in": "query",
             "required": false,
+            "description": "Inclusive IST calendar date.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "date"
             }
           },
           {
             "name": "dateTo",
             "in": "query",
             "required": false,
+            "description": "Inclusive IST calendar date.",
             "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "date"
             }
           }
         ]
@@ -1257,8 +2607,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/ClientProfileRequest"
               }
             }
           }
@@ -1355,8 +2704,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/DailyWasteLogRequest"
               }
             }
           }
@@ -1455,11 +2803,20 @@
               "type": "string"
             },
             "description": "Base64-encoded document metadata JSON."
+          },
+          {
+            "name": "X-Document-Metadata",
+            "in": "header",
+            "required": true,
+            "description": "Base64-encoded UTF-8 JSON matching StatutoryDocumentMetadata. Body contains raw file bytes.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
           "required": true,
-          "description": "Send file bytes as the raw request body. Document metadata is base64-encoded JSON in X-Document-Metadata.",
+          "description": "Raw PDF/JPEG/PNG/WebP bytes; maximum 10 MiB.",
           "content": {
             "application/pdf": {
               "schema": {
@@ -1617,7 +2974,30 @@
           "500": {
             "description": "Request failed; include requestId when contacting support."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum records; defaults to 50.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "Return records older than this numeric log ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
       }
     },
     "/api/v1/clients/me/pickups": {
@@ -1686,8 +3066,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/PickupRequest"
               }
             }
           }
@@ -1750,17 +3129,6 @@
             "description": "Obtain from GET /api/v1/auth/csrf or login response."
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": true
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Successful response.",
@@ -1824,8 +3192,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/PickupConfirmationRequest"
               }
             }
           }
@@ -1932,8 +3299,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/PickupAssignmentRequest"
               }
             }
           }
@@ -2001,8 +3367,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/PickupReviewRequest"
               }
             }
           }
@@ -2243,13 +3608,27 @@
         "operationId": "get_api_v1_staff_pickup_assignments",
         "summary": "List new pickup requests from assigned clients and active drivers",
         "description": "Access: Supervisor + `pickup_assignments` tab + client scope. Only requested pickups from assigned clients are returned.",
-        "tags": ["Scoped staff"],
-        "security": [{"sessionCookie": []}],
+        "tags": [
+          "Scoped staff"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "responses": {
-          "200": {"description": "Pickups and active driver names in the supervisor's client scope."},
-          "401": {"description": "Authentication required."},
-          "403": {"description": "Supervisor role or explicit permission denied."},
-          "500": {"description": "Request failed; include requestId when contacting support."}
+          "200": {
+            "description": "Pickups and active driver names in the supervisor's client scope."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Supervisor role or explicit permission denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
         }
       }
     },
@@ -2258,37 +3637,66 @@
         "operationId": "patch_api_v1_staff_pickup_assignments_pickupId",
         "summary": "Assign an active driver and future collection time to a scoped pickup",
         "description": "Access: Supervisor + `pickup_assignments` tab + client scope + CSRF. `scheduledAt` must include an offset; the staff UI submits IST (+05:30). Only requests in `requested` state can be assigned.",
-        "tags": ["Scoped staff"],
-        "security": [{"sessionCookie": []}],
+        "tags": [
+          "Scoped staff"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "parameters": [
-          {"name": "pickupId", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
-          {"name": "X-CSRF-Token", "in": "header", "required": true, "schema": {"type": "string"}, "description": "Obtain from GET /api/v1/auth/csrf or login response."}
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
         ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["driverUserId", "vehicleNumber", "scheduledAt"],
-                "properties": {
-                  "driverUserId": {"type": "integer", "minimum": 1},
-                  "vehicleNumber": {"type": "string", "minLength": 2, "maxLength": 32},
-                  "scheduledAt": {"type": "string", "format": "date-time"}
-                }
+                "$ref": "#/components/schemas/PickupAssignmentRequest"
               }
             }
           }
         },
         "responses": {
-          "200": {"description": "Driver and collection schedule assigned."},
-          "401": {"description": "Authentication required."},
-          "403": {"description": "Role, client scope, explicit permission or CSRF denied."},
-          "404": {"description": "Pickup is absent or outside the assigned client scope."},
-          "409": {"description": "Pickup is no longer in the requested state."},
-          "422": {"description": "Invalid driver, vehicle, date or payload."},
-          "500": {"description": "Request failed; include requestId when contacting support."}
+          "200": {
+            "description": "Driver and collection schedule assigned."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, client scope, explicit permission or CSRF denied."
+          },
+          "404": {
+            "description": "Pickup is absent or outside the assigned client scope."
+          },
+          "409": {
+            "description": "Pickup is no longer in the requested state."
+          },
+          "422": {
+            "description": "Invalid driver, vehicle, date or payload."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
         }
       }
     },
@@ -2368,8 +3776,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/PickupReviewRequest"
               }
             }
           }
@@ -2476,8 +3883,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/DriverPickupSubmissionRequest"
               }
             }
           }
@@ -2561,7 +3967,8 @@
                 "format": "binary"
               }
             }
-          }
+          },
+          "description": "Raw JPEG/PNG/WebP image bytes; maximum 5 MiB."
         },
         "responses": {
           "200": {
@@ -2621,17 +4028,6 @@
             "description": "Obtain from GET /api/v1/auth/csrf or login response."
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": true
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Successful response.",
@@ -2794,8 +4190,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/MRFCreateFacilityRequest"
               }
             }
           }
@@ -2879,8 +4274,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/MRFReceiptRequest"
               }
             }
           }
@@ -2956,8 +4350,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/MRFPreAcceptanceRejectionRequest"
               }
             }
           }
@@ -3033,8 +4426,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/MRFPostAcceptanceRejectionRequest"
               }
             }
           }
@@ -3110,8 +4502,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/MRFProcessingRequest"
               }
             }
           }
@@ -3187,8 +4578,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/MRFDispatchRequest"
               }
             }
           }
@@ -3272,8 +4662,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/MRFCorrectionRequest"
               }
             }
           }
@@ -3434,7 +4823,59 @@
           "500": {
             "description": "Request failed; include requestId when contacting support."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive business date in Asia/Kolkata.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive business date in Asia/Kolkata.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by client user ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "facilityId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by facility ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by waste category ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
       }
     },
     "/api/v1/admin/insights/evidence": {
@@ -3473,7 +4914,110 @@
           "500": {
             "description": "Request failed; include requestId when contacting support."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive business date in Asia/Kolkata.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive business date in Asia/Kolkata.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by client user ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "facilityId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by facility ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by waste category ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "required": false,
+            "description": "Evidence section; defaults to all.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "daily-log",
+                "pickup",
+                "statutory-document",
+                "documentary-evidence",
+                "mrf-movement"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Search client, category, record references, or record ID; maximum 120 characters.",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "documentDateMode",
+            "in": "query",
+            "required": false,
+            "description": "For statutory documents, filter by validity overlap or upload date.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "validity",
+                "uploaded"
+              ]
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Evidence search offset, maximum 5,000.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5000
+            }
+          }
+        ]
       }
     },
     "/api/v1/admin/insights/evidence/export.csv": {
@@ -3498,15 +5042,116 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive business date in Asia/Kolkata.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive business date in Asia/Kolkata.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by client user ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "facilityId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by facility ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by waste category ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "required": false,
+            "description": "Evidence section; defaults to all.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "daily-log",
+                "pickup",
+                "statutory-document",
+                "documentary-evidence",
+                "mrf-movement"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Search client, category, record references, or record ID; maximum 120 characters.",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "documentDateMode",
+            "in": "query",
+            "required": false,
+            "description": "For statutory documents, filter by validity overlap or upload date.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "validity",
+                "uploaded"
+              ]
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Evidence search offset, maximum 5,000.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5000
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful response.",
+            "description": "UTF-8 CSV attachment.",
             "content": {
-              "application/json": {
+              "text/csv": {
                 "schema": {
-                  "type": "object"
+                  "type": "string"
                 }
               }
             }
@@ -3538,6 +5183,2704 @@
           },
           "500": {
             "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/change": {
+      "post": {
+        "operationId": "post_api_v1_auth_password_change",
+        "summary": "Change the signed-in account password",
+        "description": "Access: Signed in + CSRF. ",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChangeRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password-reset/request": {
+      "post": {
+        "operationId": "post_api_v1_auth_password_reset_request",
+        "summary": "Request a password reset email",
+        "description": "Access: Public + CSRF. ",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password-reset/complete": {
+      "post": {
+        "operationId": "post_api_v1_auth_password_reset_complete",
+        "summary": "Complete a password reset",
+        "description": "Access: Public + CSRF. ",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetCompleteRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/email-verification/request": {
+      "post": {
+        "operationId": "post_api_v1_auth_email_verification_request",
+        "summary": "Request an email verification link",
+        "description": "Access: Public + CSRF. ",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/email-verification/complete": {
+      "post": {
+        "operationId": "post_api_v1_auth_email_verification_complete",
+        "summary": "Complete email verification",
+        "description": "Access: Public + CSRF. ",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/me/waste-disclosures": {
+      "get": {
+        "operationId": "get_api_v1_clients_me_waste_disclosures",
+        "summary": "List own Form 2 disclosures",
+        "description": "Access: Active client. ",
+        "tags": [
+          "Client operations"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_clients_me_waste_disclosures",
+        "summary": "Submit a Form 2 disclosure or edit request",
+        "description": "Access: Active client + CSRF. ",
+        "tags": [
+          "Client operations"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WasteDisclosureRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/me/waste-disclosures/{id}": {
+      "put": {
+        "operationId": "put_api_v1_clients_me_waste_disclosures_id",
+        "summary": "Request a change to a Form 2 disclosure",
+        "description": "Access: Active client + CSRF. ",
+        "tags": [
+          "Client operations"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WasteDisclosureRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/me/documentary-evidence": {
+      "get": {
+        "operationId": "get_api_v1_clients_me_documentary_evidence",
+        "summary": "List own Form 5 evidence",
+        "description": "Access: Active client. ",
+        "tags": [
+          "Evidence"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_clients_me_documentary_evidence",
+        "summary": "Create a Form 5 evidence draft",
+        "description": "Access: Active client + CSRF. ",
+        "tags": [
+          "Evidence"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Form5EvidenceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/me/documentary-evidence/{id}": {
+      "put": {
+        "operationId": "put_api_v1_clients_me_documentary_evidence_id",
+        "summary": "Update a Form 5 evidence draft",
+        "description": "Access: Active client + CSRF. ",
+        "tags": [
+          "Evidence"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Form5EvidenceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/me/documentary-evidence/{id}/attachments": {
+      "post": {
+        "operationId": "post_api_v1_clients_me_documentary_evidence_id_attachments",
+        "summary": "Attach a private file to a Form 5 draft",
+        "description": "Access: Active client + CSRF. ",
+        "tags": [
+          "Evidence"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Document-Metadata",
+            "in": "header",
+            "required": true,
+            "description": "Base64-encoded UTF-8 JSON metadata for the uploaded private file.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "Raw file bytes; maximum 10 MiB. This is not multipart form data.",
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/me/documentary-evidence/{id}/submit": {
+      "post": {
+        "operationId": "post_api_v1_clients_me_documentary_evidence_id_submit",
+        "summary": "Submit Form 5 evidence for review",
+        "description": "Access: Active client + CSRF. ",
+        "tags": [
+          "Evidence"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/documentary-evidence": {
+      "get": {
+        "operationId": "get_api_v1_admin_documentary_evidence",
+        "summary": "Search Form 5 evidence records",
+        "description": "Access: Admin. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Form 5 review state; defaults to all.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "draft",
+                "pending_review",
+                "approved",
+                "changes_requested"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Search client, waste stream, document references, recycler, or record ID; maximum 120 characters.",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by client user ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive Form 5 evidence date.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive Form 5 evidence date.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "One-based page number; fixed page size is 50.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/documentary-evidence/{id}/review": {
+      "patch": {
+        "operationId": "patch_api_v1_admin_documentary_evidence_id_review",
+        "summary": "Approve or return Form 5 evidence",
+        "description": "Access: Admin + CSRF. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentDecisionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/documentary-evidence/export.csv": {
+      "post": {
+        "operationId": "post_api_v1_admin_documentary_evidence_export_csv",
+        "summary": "Export filtered Form 5 evidence",
+        "description": "Access: Admin + CSRF. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "UTF-8 CSV attachment.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/waste/settings": {
+      "get": {
+        "operationId": "get_api_v1_admin_waste_settings",
+        "summary": "Read waste categories and dynamic fields",
+        "description": "Access: Admin. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "formKey",
+            "in": "query",
+            "required": false,
+            "description": "Dynamic-field form key; defaults to form2.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "form1",
+                "form2",
+                "form3",
+                "form4",
+                "form5"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/waste/categories": {
+      "post": {
+        "operationId": "post_api_v1_admin_waste_categories",
+        "summary": "Create a waste category",
+        "description": "Access: Admin + CSRF. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WasteCategoryCreateRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/waste/categories/{id}": {
+      "patch": {
+        "operationId": "patch_api_v1_admin_waste_categories_id",
+        "summary": "Enable or archive a waste category",
+        "description": "Access: Admin + CSRF. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WasteCategoryStatusRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/waste/fields": {
+      "post": {
+        "operationId": "post_api_v1_admin_waste_fields",
+        "summary": "Create a versioned dynamic field",
+        "description": "Access: Admin + CSRF. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DynamicFieldCreateRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/waste/fields/{id}": {
+      "patch": {
+        "operationId": "patch_api_v1_admin_waste_fields_id",
+        "summary": "Archive a dynamic field without deleting history",
+        "description": "Access: Admin + CSRF. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DynamicFieldArchiveRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/waste/disclosure-requests": {
+      "get": {
+        "operationId": "get_api_v1_admin_waste_disclosure_requests",
+        "summary": "List Form 2 review requests",
+        "description": "Access: Admin. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/waste/disclosure-requests/{requestId}/review": {
+      "patch": {
+        "operationId": "patch_api_v1_admin_waste_disclosure_requests_requestId_review",
+        "summary": "Approve or reject a Form 2 request",
+        "description": "Access: Admin + CSRF. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "description": "Record identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WasteDisclosureReviewRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/staff-access": {
+      "get": {
+        "operationId": "get_api_v1_admin_staff_access",
+        "summary": "List scoped supervisor and municipal accounts",
+        "description": "Access: Admin. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_admin_staff_access",
+        "summary": "Create a scoped staff account",
+        "description": "Access: Admin + CSRF. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCreateRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/staff-access/{userId}": {
+      "put": {
+        "operationId": "put_api_v1_admin_staff_access_userId",
+        "summary": "Replace a staff account scope and tab grants",
+        "description": "Access: Admin + CSRF. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "Record identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffScopeRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/compliance/rules": {
+      "get": {
+        "operationId": "get_api_v1_admin_compliance_rules",
+        "summary": "List compliance alert rules",
+        "description": "Access: Admin. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_admin_compliance_rules",
+        "summary": "Save a compliance alert rule",
+        "description": "Access: Admin + CSRF. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplianceRuleRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/compliance/findings": {
+      "get": {
+        "operationId": "get_api_v1_admin_compliance_findings",
+        "summary": "List current compliance findings",
+        "description": "Access: Admin. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum findings; defaults to 200.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/compliance/run": {
+      "post": {
+        "operationId": "post_api_v1_admin_compliance_run",
+        "summary": "Run the idempotent compliance reminder job",
+        "description": "Access: Admin + CSRF. ",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mrf/quality-assessments": {
+      "post": {
+        "operationId": "post_api_v1_admin_mrf_quality_assessments",
+        "summary": "Record a quality assessment for an inbound movement",
+        "description": "Access: Admin or scoped MRF supervisor + CSRF. ",
+        "tags": [
+          "MRF"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MRFQualityAssessmentRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mrf/recycler-receipts": {
+      "post": {
+        "operationId": "post_api_v1_admin_mrf_recycler_receipts",
+        "summary": "Reconcile a recycler receipt to a dispatch",
+        "description": "Access: Admin or scoped MRF supervisor + CSRF. ",
+        "tags": [
+          "MRF"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MRFRecyclerReceiptRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mrf/evidence/{entityType}/{entityId}": {
+      "post": {
+        "operationId": "post_api_v1_admin_mrf_evidence_entityType_entityId",
+        "summary": "Upload private MRF quality or recycler evidence",
+        "description": "Access: Admin or scoped MRF supervisor + CSRF. ",
+        "tags": [
+          "MRF"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entityType",
+            "in": "path",
+            "required": true,
+            "description": "Record identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "path",
+            "required": true,
+            "description": "Record identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Document-Metadata",
+            "in": "header",
+            "required": true,
+            "description": "Base64-encoded UTF-8 JSON metadata for the uploaded private file.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "Raw file bytes; maximum 10 MiB. This is not multipart form data.",
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evidence-files/{id}": {
+      "get": {
+        "operationId": "get_api_v1_evidence_files_id",
+        "summary": "Download authorized private MRF evidence",
+        "description": "Access: Admin or scoped MRF supervisor. ",
+        "tags": [
+          "Evidence"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record identifier.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private evidence file stream.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope, or CSRF denied."
+          },
+          "404": {
+            "description": "Record not found in the permitted scope."
+          },
+          "409": {
+            "description": "Workflow conflict or duplicate operation."
+          },
+          "413": {
+            "description": "Upload exceeds the configured size limit."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "422": {
+            "description": "Request failed validation."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          },
+          "500": {
+            "description": "Request failed; include the requestId when contacting support."
           }
         }
       }

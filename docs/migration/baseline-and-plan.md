@@ -50,7 +50,7 @@ Updated: 09 December 2026. Work branch: `codex/node-migration`.
 
 ## Remaining phases
 
-Remaining project work includes complete OpenAPI payload coverage; full workflow/authorization tests; staging deployment, migration/cutover/rollback verification and handover. Supervisor MRF operations, quality grading/evidence and recycler receipts are implemented in the current branch with migration 013, but still need staging acceptance. Regulatory settings and retention rules require domain-owner verification. Staging credentials remain unavailable.
+Remaining project work includes more complete OpenAPI payload schemas; TiDB staging deployment, migration/cutover/rollback verification and handover; external-provider and backup/restore checks; and browser acceptance. Main authenticated workflows, including supervisor/municipal scopes and MRF processing/corrections, have now passed against fresh disposable MySQL 9.3 databases, but TiDB-specific acceptance is still required. Regulatory settings and retention rules require domain-owner verification. The role-based user guide and cost-planning worksheet are available under `docs/operations/`.
 
 ## Current migration readiness — 2026-12-10
 

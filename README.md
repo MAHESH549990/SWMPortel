@@ -53,7 +53,7 @@ This command refuses to create another bootstrap admin if an active admin alread
 
 ## Current scope
 
-The Node application includes login, pending client signup, admin access decisions, client onboarding and review workflows, Forms 1–5, pickup assignment/evidence/client confirmation, staff scopes, reports, audit history, compliance alerts, and MRF inventory operations. Migrations `010–013` add MRF ledger, workflow, correction, quality-assessment, and recycler-receipt schema. Code availability and a successful `/ready` response do not replace staging acceptance. Remaining acceptance work includes full database-backed role workflows, facility-scoped supervisor MRF mutations, operational email/object-storage and recovery checks, OCR, and complete OpenAPI payload documentation; see [the migration baseline and plan](docs/migration/baseline-and-plan.md) and [the project completion audit](docs/project-completion-status.md).
+The Node application includes login, pending client signup, admin access decisions, client onboarding and review workflows, Forms 1–5, pickup assignment/evidence/client confirmation, staff scopes, reports, audit history, compliance alerts, and MRF inventory operations. Migrations `010–013` add MRF ledger, workflow, correction, quality-assessment, and recycler-receipt schema. Fresh isolated MySQL 9.3 HTTP journeys now cover the main account, client, driver, supervisor, municipal, evidence, reporting, and MRF flows. Those results do not replace TiDB staging acceptance. Live-provider email/object-storage/OTP, backup and restore, concurrent-stock acceptance, and responsive browser acceptance remain unverified. See the [migration baseline and plan](docs/migration/baseline-and-plan.md) and [project completion audit](docs/project-completion-status.md).
 
 ## Checks
 
@@ -62,7 +62,15 @@ npm test
 npm run build
 ```
 
-The test suite covers liveness, readiness migration gates, CSRF and role middleware, production TLS/proxy configuration, workflow validators, ledger calculations and synthetic PHP-style bcrypt compatibility. Full database-backed end-to-end workflow, TiDB authorization-scope, upload, concurrency, backup/restore, and deployment acceptance remains pending. See the [project completion audit](docs/project-completion-status.md) for the latest command results and staging gates.
+The automated suite covers liveness, readiness migration gates, CSRF and role middleware, production TLS/proxy configuration, workflow validators, ledger calculations and synthetic PHP-style bcrypt compatibility. Database-backed journeys were run on a disposable MySQL 9.3 server and removed after each run. TiDB staging, live provider, browser, concurrency, backup/restore, and deployment acceptance remains pending. See the [project completion audit](docs/project-completion-status.md) for the latest command results and gates.
+
+## Operator documentation
+
+- [Role-based user guide](docs/operations/user-guide.md)
+- [Hosting and service cost planning](docs/operations/cost-planning.md)
+- [Operations runbook](docs/operations/runbook.md)
+- [Implemented API routes](docs/api/implemented-routes.md)
+- [OpenAPI contract](docs/api/openapi.json)
 
 ## Production cautions
 
