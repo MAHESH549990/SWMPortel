@@ -45,5 +45,5 @@ The Node service serves `frontend/dist` when present. Build command: `npm ci && 
 ## Known gates
 
 - Staging database and storage acceptance has not been recorded in `project-completion-status.md`.
-- Migrations 011 and 012 were reported as partially applied / manually repaired against the live TiDB target. On 2026-12-10 the local Node service returned HTTP 200 `{"status":"ready"}` after migration 013 was applied; this confirms the readiness probes only. Keep all inspection of that target read-only and do not use this guide to retry or alter it.
+- Migrations 011 and 012 were reported as partially applied / manually repaired against the live TiDB target. A later owner report showed migration 013 required, while the latest local read-only probe returned `DATABASE_UNAVAILABLE` and the configured pool reported DNS `ENOTFOUND`; readiness and migration state are currently unconfirmed. Keep inspection read-only and do not apply migrations or create test data on that live target.
 - No production deployment, migration, secret rotation, domain switch or test data creation is authorized by this runbook.
