@@ -15,12 +15,14 @@ const categorySchema = z.object({
 }).strict();
 const categoryPatchSchema = z.object({ enabled: z.boolean() }).strict();
 const fieldSchema = z.object({
+  formKey: z.enum(['form1','form2','form3','form4','form5']).default('form2'),
   fieldKey: z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_]{1,63}$/),
   label: z.string().trim().min(2).max(120),
-  fieldType: z.enum(['text','number','date','select','textarea']),
+  fieldType: z.enum(['text','number','date','select','textarea','file']),
   required: z.boolean().default(false),
   options: z.array(z.string().trim().min(1).max(100)).max(40).default([]),
 }).strict().superRefine((field, context) => {
+  if (field.fieldType === 'file' && field.formKey !== 'form5') context.addIssue({ code: 'custom', path: ['fieldType'], message: 'Private file fields are currently supported only by Form 5.' });
   if (field.fieldType === 'select' && field.options.length < 2) context.addIssue({ code: 'custom', path: ['options'], message: 'A select field needs at least two options.' });
   if (field.fieldType !== 'select' && field.options.length) context.addIssue({ code: 'custom', path: ['options'], message: 'Options are only valid for select fields.' });
   if (new Set(field.options).size !== field.options.length) context.addIssue({ code: 'custom', path: ['options'], message: 'Select options must be unique.' });
@@ -28,14 +30,16 @@ const fieldSchema = z.object({
 const reviewSchema = z.object({ decision: z.enum(['approved','rejected']), remarks: z.string().trim().max(1000).default('') }).strict();
 
 router.get('/settings', async (_req, res, next) => {
+  const formKey = _req.query.formKey || 'form2';
+  if (!['form1','form2','form3','form4','form5'].includes(formKey)) return res.status(422).json({ error: { code: 'INVALID_FORM_KEY', message: 'Choose a supported form.' } });
   try {
     const [[categories], [fields]] = await Promise.all([
       pool.execute('SELECT id, category_code, name, description, enabled, created_at FROM waste_categories ORDER BY name'),
-      pool.execute("SELECT id, field_key, schema_version, label, field_type, is_required, options, sort_order, active, created_at FROM dynamic_field_definitions WHERE form_key='form2' ORDER BY active DESC, sort_order, id"),
+      pool.execute('SELECT id, field_key, schema_version, label, field_type, is_required, options, sort_order, active, created_at FROM dynamic_field_definitions WHERE form_key=? ORDER BY active DESC, sort_order, id', [formKey]),
     ]);
     res.json({ data: {
       categories: categories.map((row) => ({ ...row, id: Number(row.id), enabled: Boolean(row.enabled) })),
-      fields: fields.map((row) => ({ ...row, id: Number(row.id), schemaVersion: Number(row.schema_version), isRequired: Boolean(row.is_required), active: Boolean(row.active), options: typeof row.options === 'string' ? JSON.parse(row.options) : row.options || [] })),
+      fields: fields.map((row) => ({ ...row, id: Number(row.id), schemaVersion: Number(row.schema_version), isRequired: Boolean(row.is_required), active: Boolean(row.active), options: typeof row.options === 'string' ? JSON.parse(row.options) : row.options || [] })), formKey,
     } });
   } catch (error) { next(error); }
 });
@@ -65,21 +69,21 @@ router.patch('/categories/:id', requireCsrf, async (req, res, next) => {
 router.post('/fields', requireCsrf, async (req, res, next) => {
   const parsed = fieldSchema.safeParse(req.body);
   if (!parsed.success) return res.status(422).json({ error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message || 'Check the custom field settings.' } });
-  const { fieldKey, label, fieldType, required, options } = parsed.data;
+  const { formKey, fieldKey, label, fieldType, required, options } = parsed.data;
   try {
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      const [[active]] = await connection.execute("SELECT id FROM dynamic_field_definitions WHERE form_key='form2' AND field_key=? AND active=1 FOR UPDATE", [fieldKey]);
+      const [[active]] = await connection.execute('SELECT id FROM dynamic_field_definitions WHERE form_key=? AND field_key=? AND active=1 FOR UPDATE', [formKey, fieldKey]);
       if (active) { await connection.rollback(); return res.status(409).json({ error: { code: 'FIELD_ALREADY_ACTIVE', message: 'That custom field key is already active. Archive it before creating a new version.' } }); }
-      const [[version]] = await connection.execute("SELECT COALESCE(MAX(schema_version),0)+1 AS next_version FROM dynamic_field_definitions WHERE form_key='form2' AND field_key=?", [fieldKey]);
+      const [[version]] = await connection.execute('SELECT COALESCE(MAX(schema_version),0)+1 AS next_version FROM dynamic_field_definitions WHERE form_key=? AND field_key=?', [formKey, fieldKey]);
       const [result] = await connection.execute(
-        "INSERT INTO dynamic_field_definitions (form_key, field_key, schema_version, label, field_type, is_required, options, created_by) VALUES ('form2', ?, ?, ?, ?, ?, ?, ?)",
-        [fieldKey, Number(version.next_version), label, fieldType, required ? 1 : 0, options.length ? JSON.stringify(options) : null, req.user.id],
+        'INSERT INTO dynamic_field_definitions (form_key, field_key, schema_version, label, field_type, is_required, options, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [formKey, fieldKey, Number(version.next_version), label, fieldType, required ? 1 : 0, options.length ? JSON.stringify(options) : null, req.user.id],
       );
-      await connection.execute('INSERT INTO audit_events (actor_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?)', [req.user.id, 'waste.field_created', JSON.stringify({ form: 'form2', key: fieldKey, schemaVersion: Number(version.next_version), type: fieldType }), req.requestId]);
+      await connection.execute('INSERT INTO audit_events (actor_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?)', [req.user.id, 'waste.field_created', JSON.stringify({ form: formKey, key: fieldKey, schemaVersion: Number(version.next_version), type: fieldType }), req.requestId]);
       await connection.commit();
-      res.status(201).json({ data: { id: Number(result.insertId), schemaVersion: Number(version.next_version) }, message: 'Form 2 custom field added.' });
+      res.status(201).json({ data: { id: Number(result.insertId), formKey, schemaVersion: Number(version.next_version) }, message: `Form ${formKey.slice(-1)} custom field added.` });
     } catch (error) { await connection.rollback(); throw error; }
     finally { connection.release(); }
   } catch (error) { next(error); }
@@ -93,10 +97,10 @@ router.patch('/fields/:id', requireCsrf, async (req, res, next) => {
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      const [[field]] = await connection.execute("SELECT field_key FROM dynamic_field_definitions WHERE id=? AND form_key='form2' AND active=1 FOR UPDATE", [id]);
+      const [[field]] = await connection.execute('SELECT form_key,field_key FROM dynamic_field_definitions WHERE id=? AND active=1 FOR UPDATE', [id]);
       if (!field) { await connection.rollback(); return res.status(404).json({ error: { code: 'FIELD_NOT_FOUND', message: 'Active custom field not found.' } }); }
       await connection.execute('UPDATE dynamic_field_definitions SET active=0, archived_at=UTC_TIMESTAMP() WHERE id=?', [id]);
-      await connection.execute('INSERT INTO audit_events (actor_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?)', [req.user.id, 'waste.field_archived', JSON.stringify({ form: 'form2', key: field.field_key }), req.requestId]);
+      await connection.execute('INSERT INTO audit_events (actor_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?)', [req.user.id, 'waste.field_archived', JSON.stringify({ form: field.form_key, key: field.field_key }), req.requestId]);
       await connection.commit();
       res.json({ data: { id, active: false }, message: 'Custom field archived; saved disclosure history is retained.' });
     } catch (error) { await connection.rollback(); throw error; }

@@ -1,0 +1,71 @@
+# SWM Portal completion audit
+
+This document tracks implementation of the owner-supplied master requirements. A feature is not called accepted until its runtime and database-dependent paths have been exercised against an isolated staging database.
+
+## Implemented in the current Node application
+
+- Node/Express API, React/Vite client, session authentication, CSRF checks, role middleware, rate limits, secure headers and health/readiness endpoints.
+- Client signup, admin approval, profile/edit approval, Form 2 disclosure review, Form 3 measured daily logs, pickup allocation/cancellation, driver submissions with GPS/photo, pickup review and client confirmation.
+- Form 4 statutory documents and administrator review; Form 5 transfer evidence, private attachments, review, search and CSV export.
+- Administrator client/driver/staff directory, operational overview, pickup scheduling, document and evidence review, MRF inventory, reports and audit history.
+- Supervisor/municipal staff account provisioning with client/facility scopes and tab-level permissions. Current staff workspace supports assigned client/facility reads, supervisor pickup review and private photo access for assigned pickups, plus a municipal read-only summary.
+- Role-aware notification inbox, database outbox and email adapter; private local/S3-compatible file adapters; versioned dynamic-field services; MRF ledger and lot allocation foundations.
+- Administrator-configurable versioned dynamic field definitions and server-side validation are implemented for Forms 1–5; Form 5 private file fields use the private attachment flow.
+- MRF operations now include pre-acceptance rejection, post-acceptance stock outflow, balanced processing input/output/loss, FIFO outflow allocation, and append-only compensating corrections. The admin page has these forms and an operation register; migration 012 extends operation/allocation enums. Reconciliation and reports include signed ledger movements and processing/rejection totals.
+- Production startup requires secure URL, DB TLS CA, trusted proxy, private S3-compatible storage, transactional email and pickup OTP. Development OTP can be disabled only outside production.
+- Admin compliance rules and findings cover statutory document expiry and Form 3 readings over an approved Form 2 threshold. Daily reminder runs are idempotent, auditable and opt-in (`ENABLE_COMPLIANCE_REMINDERS=true`); notification and email-outbox work is handled through the existing durable services.
+- MRF quality assessments record a grade, sample size, contaminated weight, optional moisture and private supporting evidence against an inbound ledger lot. Recycler receipt records reconcile received weight to an existing dispatch and require a reason for any variance; neither record silently changes inventory.
+- Recent request error handling now logs safe development route/stack details for database errors. Pool reads without bound values use plain queries rather than TiDB prepared execution with an empty argument list; statements with values remain parameter-bound. Auth challenge expiry uses a bounded interval literal.
+
+## Still required before project handover
+
+- [ ] Run the complete authenticated workflow against a separate staging database and storage bucket: signup/approval/login; client Forms 1–5; driver pickup; supervisor review; municipal read-only views; admin MRF receipt, rejection, processing, correction and dispatch; exports and audit.
+- [ ] Exercise all negative/authorization cases against live routes, including cross-client and cross-facility IDOR, disabled sessions, invalid CSRF, expired/replayed OTP, concurrent stock dispatch and unauthorized file access.
+- [ ] Validate migrations 011–013 and every schema-dependent route on an isolated staging database. The owner previously reported partial migration errors and manual SQL changes. On 2026-12-10 the local app's configured database returned HTTP 200 `{"status":"ready"}` after migration 013 was applied; this confirms the app's readiness probes, not a clean replay of migration history or staging acceptance.
+- [ ] Confirm verified email delivery, private object upload/download across redeploy, opt-in reminder scheduling/retries, backup and restore, and service readiness on staging.
+- [ ] Complete requirements still listed as foundations or partial: facility-scoped supervisor MRF operations and comprehensive report reconciliation under staging fixtures.
+- [ ] Finish the documentation set: OpenAPI currently covers 57 paths with generic payload schemas; ERD and operations runbook drafts exist. Complete schemas/filters for every route, rollback steps validated on TiDB staging, cost guide and role-based user guide remain.
+- [ ] Run browser acceptance at mobile and desktop sizes with real staged role accounts and no console/API errors; remove all staged users, rows, queued email and files afterward.
+- [x] Repeat the build and focused unit verification using required Node 24 runtime.
+- [x] Split frontend vendor chunks to remove the large main-chunk warning.
+- [ ] Production cutover, live migration, secret changes and DNS/deployment are separate owner-controlled activities; none are performed here.
+
+## Work recorded on 2026-12-09
+
+- Added supervisor-only, client-scope-limited pickup review endpoints and UI. Acceptance now requires an inside-geofence result, matching requested/collected quantity, and uploaded photo evidence. Exceptions require a reason and are audited.
+- Added municipal-only, read-only summary of assigned clients' Form 3 quantities and assigned facility stock. Summary does not accept client or facility IDs from the request.
+- Added role-specific permission choices and server-side denial between municipal reports and supervisor review. Supervisor photo downloads require both pickup client scope and the `pickup_review` permission; access is audited.
+- Pickup OTP behavior is controlled by `REQUIRE_PICKUP_OTP`; production configuration rejects disabling it, while local development can test the confirmation journey without a configured email provider.
+- Pool calls without bound values now use normal text queries to avoid TiDB `ER_WRONG_ARGUMENTS`; values remain bound for filtered statements. Authentication challenge expiry is a bounded numeric SQL interval. Development error logs include route/stack frames without SQL, request data or secrets.
+- No live database writes, schema changes, synthetic users, temporary records or uploaded test files were created. Database-backed acceptance remains unverified because the configured target has previously been identified as live organization data.
+- Added MRF rejection/processing/correction forms and an operation register; exact milli-kg and FIFO allocation unit tests; compensation allocations that consume reversed inbound lots; and report metrics for accepted receipts, recovered output, post-acceptance rejection and process loss.
+
+## Verification evidence
+
+- `node --check` passed for the changed backend routes, validators and app bootstrap.
+- Previous `npm test`: 33 passed, 0 failed. This older suite included role-specific supervisor/municipal denial, MySQL parameter execution, MRF decimal/FIFO allocation, validators and private-file checks. It is unit/integration-without-database coverage, not end-to-end workflow acceptance.
+- Previous `npm run build`: passed with a 586.28 kB chunk warning. The 2026-12-10 build uses vendor splitting and no longer reports that warning.
+- No authenticated browser or database-backed workflow was run in this verification pass. No test data exists to clean up.
+
+## Work recorded on 2026-12-10
+
+- Added the admin compliance rules/findings page and API for document expiry and Form 3 threshold alerts, with CSRF protection and audit events for rule changes and reminder runs.
+- Reminder execution is opt-in and idempotent by organization-local day; it writes client notifications and optional email-outbox entries. No reminder job was run against the live database.
+- Added precision-safe threshold/date/idempotency tests. Node 24 full suite passed (36 tests); the production frontend build passed without a bundle-size warning. Full end-to-end and database-backed acceptance remains pending isolated staging.
+
+## Work recorded on 2026-12-10 (continued)
+
+- Added migration 013, admin MRF quality assessment and recycler receipt workflows, private PDF/image evidence with admin-only downloads, audit events, and readiness reporting for the new schema.
+- No schema migration or data writes were run. Migration 013 and database-backed routes must be exercised on isolated TiDB staging before the feature is released.
+
+## Verification recorded on 2026-12-10 (current checkout)
+
+- The local Node service's configured database returned HTTP 200 from `/ready` with `{"status":"ready"}`; this is a read-only schema probe and includes the migration 013 tables. The admin MRF, compliance, reports, and overview pages rendered in the authenticated admin browser. The overview showed 3 clients (3 active), 1 active driver, and empty review queues; MRF operational sections were empty. No form was submitted and no database rows or files were created.
+- `npm test` passed 40/40 tests, including readiness responses for missing migrations 011, 012 and 013; `npm run build` passed. These commands ran under Node 22.23.2, while `.nvmrc` and `package.json` require Node 24; repeat both checks under the pinned Node 24 runtime before release.
+- Client, driver, supervisor, and municipal authenticated end-to-end workflows remain unverified. Do not use the live organization database for test submissions; use a separate staging database, storage bucket, and test accounts, then remove and verify all staging fixtures.
+
+## Environment handling
+
+- Never print `.env`, provider credentials, database passwords, OTPs, session IDs or private evidence into chat or logs.
+- Keep staging DB and private storage separate from the organization's live data. Do not run migrations on the live target without the owner's explicit cutover and verified backup/rollback plan.
+- New migrations must be reviewed and tested on TiDB staging, including interrupted/partial execution recovery, before live application.

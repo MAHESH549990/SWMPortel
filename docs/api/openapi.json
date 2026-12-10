@@ -1,0 +1,3492 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SWM Compliance & EBWGR Portal API",
+    "version": "1.0.0",
+    "description": "OpenAPI inventory generated from docs/api/implemented-routes.md. Shared validators remain authoritative for detailed JSON payload constraints. Raw file transfers, common filters, session cookie and CSRF headers are described."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "swm.sid"
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "get_health",
+        "summary": "Process liveness; no database check",
+        "description": "Access: Public. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "System"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "get_ready",
+        "summary": "Database and required-schema readiness",
+        "description": "Access: Public. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "System"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/auth/csrf": {
+      "get": {
+        "operationId": "get_api_v1_auth_csrf",
+        "summary": "Issue the session CSRF token",
+        "description": "Access: Public session. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Authentication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/auth/signup": {
+      "post": {
+        "operationId": "post_api_v1_auth_signup",
+        "summary": "Create a pending client request only",
+        "description": "Access: Public + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Authentication"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "post_api_v1_auth_login",
+        "summary": "Authenticate active account and rotate session",
+        "description": "Access: Public + CSRF + rate limits. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Authentication"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "post_api_v1_auth_logout",
+        "summary": "Revoke current session",
+        "description": "Access: Signed in + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "get_api_v1_auth_me",
+        "summary": "Return current active user",
+        "description": "Access: Signed in. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/me": {
+      "get": {
+        "operationId": "get_api_v1_notifications_me",
+        "summary": "Read the current user’s latest 50 notifications and unread count",
+        "description": "Access: Signed in. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/me/{id}/read": {
+      "patch": {
+        "operationId": "patch_api_v1_notifications_me_id_read",
+        "summary": "Mark one owned notification as read",
+        "description": "Access: Signed in + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/me/read-all": {
+      "patch": {
+        "operationId": "patch_api_v1_notifications_me_read_all",
+        "summary": "Mark the current user’s unread notifications as read",
+        "description": "Access: Signed in + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/overview": {
+      "get": {
+        "operationId": "get_api_v1_admin_overview",
+        "summary": "Read live client totals, account-approval queue, Form 1 reviews, and recent registrations",
+        "description": "Access: Admin. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "get_api_v1_admin_users",
+        "summary": "Search/filter client accounts and status counts",
+        "description": "Access: Admin. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        },
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}": {
+      "get": {
+        "operationId": "get_api_v1_admin_users_id",
+        "summary": "Read a client account detail",
+        "description": "Access: Admin. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/status": {
+      "patch": {
+        "operationId": "patch_api_v1_admin_users_id_status",
+        "summary": "Approve, disable, or restore a client; append audit event",
+        "description": "Access: Admin + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/drivers": {
+      "get": {
+        "operationId": "get_api_v1_admin_drivers",
+        "summary": "List driver accounts and access counts",
+        "description": "Access: Admin. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_admin_drivers",
+        "summary": "Create an active driver account using a bcrypt-hashed password and audit the action",
+        "description": "Access: Admin + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/drivers/{id}/status": {
+      "patch": {
+        "operationId": "patch_api_v1_admin_drivers_id_status",
+        "summary": "Disable or restore driver access; append audit event",
+        "description": "Access: Admin + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/documents": {
+      "get": {
+        "operationId": "get_api_v1_admin_documents",
+        "summary": "List statutory documents with pending, approved, changes-requested, expired, expiring or all filters",
+        "description": "Access: Admin. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/documents/{id}/review": {
+      "patch": {
+        "operationId": "patch_api_v1_admin_documents_id_review",
+        "summary": "Approve a document or request changes with a required note; append audit event",
+        "description": "Access: Admin + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/profile-requests": {
+      "get": {
+        "operationId": "get_api_v1_admin_profile_requests",
+        "summary": "List pending Form 1 profile requests",
+        "description": "Access: Admin. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/profile-requests/{requestId}": {
+      "patch": {
+        "operationId": "patch_api_v1_admin_profile_requests_requestId",
+        "summary": "Approve or return a client profile request; audit the decision",
+        "description": "Access: Admin + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-log": {
+      "get": {
+        "operationId": "get_api_v1_admin_audit_log",
+        "summary": "Read the latest account audit events",
+        "description": "Access: Admin. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        },
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/clients/me/profile": {
+      "get": {
+        "operationId": "get_api_v1_clients_me_profile",
+        "summary": "Read own Form 1 profile and pending review status",
+        "description": "Access: Active client. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_v1_clients_me_profile",
+        "summary": "Save initial draft, submit initial profile, or request a reviewed change",
+        "description": "Access: Active client + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/clients/me/daily-waste-logs": {
+      "get": {
+        "operationId": "get_api_v1_clients_me_daily_waste_logs",
+        "summary": "Read own immutable Form 3 daily measurements",
+        "description": "Access: Active client. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_clients_me_daily_waste_logs",
+        "summary": "Record a measured entry against an approved waste stream",
+        "description": "Access: Active client + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/clients/me/statutory-documents": {
+      "get": {
+        "operationId": "get_api_v1_clients_me_statutory_documents",
+        "summary": "List own Form 4 document versions and review status",
+        "description": "Access: Active client. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_clients_me_statutory_documents",
+        "summary": "Upload a PDF/image with validity metadata for administrator review; development storage only",
+        "description": "Access: Active client + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          },
+          {
+            "name": "X-Document-Metadata",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Base64-encoded document metadata JSON."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Send file bytes as the raw request body. Document metadata is base64-encoded JSON in X-Document-Metadata.",
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/document-files/{id}": {
+      "get": {
+        "operationId": "get_api_v1_document_files_id",
+        "summary": "Download private evidence after an ownership check",
+        "description": "Access: Owning client or admin. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private file; response uses no-store caching.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/daily-waste-logs": {
+      "get": {
+        "operationId": "get_api_v1_admin_daily_waste_logs",
+        "summary": "Read the latest measured client records",
+        "description": "Access: Admin. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/clients/me/pickups": {
+      "get": {
+        "operationId": "get_api_v1_clients_me_pickups",
+        "summary": "Read own approved-stream logs with unallocated measured weight and pickup history",
+        "description": "Access: Active client. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_clients_me_pickups",
+        "summary": "Request pickup for partial/full quantities from own measured logs; reject over-allocation",
+        "description": "Access: Active client + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/clients/me/pickups/{pickupId}/cancel": {
+      "patch": {
+        "operationId": "patch_api_v1_clients_me_pickups_pickupId_cancel",
+        "summary": "Cancel a request before driver assignment and release its allocation",
+        "description": "Access: Owning client + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/clients/me/pickups/{pickupId}/confirm": {
+      "patch": {
+        "operationId": "patch_api_v1_clients_me_pickups_pickupId_confirm",
+        "summary": "Confirm receipt after accepted review or dispute with a required note; production requires a verified-recipient OTP",
+        "description": "Access: Owning client + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pickups": {
+      "get": {
+        "operationId": "get_api_v1_admin_pickups",
+        "summary": "Read pickup queue and active driver choices",
+        "description": "Access: Admin. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pickups/{pickupId}/assign": {
+      "patch": {
+        "operationId": "patch_api_v1_admin_pickups_pickupId_assign",
+        "summary": "Assign one active driver, vehicle and future schedule to a new request",
+        "description": "Access: Admin + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pickups/{pickupId}/review": {
+      "patch": {
+        "operationId": "patch_api_v1_admin_pickups_pickupId_review",
+        "summary": "Review exact-weight, in-geofence driver submissions or record a reasoned exception; acceptance sends it to the client for confirmation",
+        "description": "Access: Admin + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/driver/pickups": {
+      "get": {
+        "operationId": "get_api_v1_driver_pickups",
+        "summary": "Read only pickups assigned to the signed-in driver",
+        "description": "Access: Active driver. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Driver"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/staff/me/access": {
+      "get": {
+        "operationId": "get_api_v1_staff_me_access",
+        "summary": "Read assigned client/facility IDs and tab permissions",
+        "description": "Access: Supervisor or municipal staff. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Scoped staff"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/staff/clients": {
+      "get": {
+        "operationId": "get_api_v1_staff_clients",
+        "summary": "Read assigned client directory entries only",
+        "description": "Access: Scoped supervisor/municipal staff. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Scoped staff"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/staff/facilities": {
+      "get": {
+        "operationId": "get_api_v1_staff_facilities",
+        "summary": "Read assigned MRF facility directory only",
+        "description": "Access: Scoped supervisor/municipal staff. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Scoped staff"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/staff/facilities/{facilityId}/movements": {
+      "get": {
+        "operationId": "get_api_v1_staff_facilities_facilityId_movements",
+        "summary": "Read assigned facility stock movements; out-of-scope facilities return not found",
+        "description": "Access: Facility-scoped supervisor/municipal staff. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Scoped staff"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/staff/pickup-reviews": {
+      "get": {
+        "operationId": "get_api_v1_staff_pickup_reviews",
+        "summary": "List only assigned pickups awaiting supervisor review",
+        "description": "Access: Supervisor + `pickup_review` tab + client scope. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Scoped staff"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/staff/pickup-reviews/{pickupId}": {
+      "patch": {
+        "operationId": "patch_api_v1_staff_pickup_reviews_pickupId",
+        "summary": "Accept valid evidence or flag an exception with an audit event",
+        "description": "Access: Supervisor + `pickup_review` tab + client scope + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Scoped staff"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/staff/municipal-summary": {
+      "get": {
+        "operationId": "get_api_v1_staff_municipal_summary",
+        "summary": "Read Form 3 totals for assigned clients and stock for assigned facilities",
+        "description": "Access: Municipal staff + `municipal_reports` tab. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Scoped staff"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/driver/pickups/{pickupId}/submit": {
+      "post": {
+        "operationId": "post_api_v1_driver_pickups_pickupId_submit",
+        "summary": "Submit actual per-source weights and one-time foreground GPS; stale, inaccurate, out-of-geofence and weight-variance cases are marked for exception review",
+        "description": "Access: Assigned driver + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Driver"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/driver/pickups/{pickupId}/photo": {
+      "post": {
+        "operationId": "post_api_v1_driver_pickups_pickupId_photo",
+        "summary": "Upload one JPEG, PNG or WebP pickup photo (5 MB max); development-only private local storage with signature validation and SHA-256",
+        "description": "Access: Assigned driver + CSRF. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Driver"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/clients/me/pickups/{pickupId}/confirmation-code": {
+      "post": {
+        "operationId": "post_api_v1_clients_me_pickups_pickupId_confirmation_code",
+        "summary": "Send a short-lived one-time receipt code to verified primary contact",
+        "description": "Access: Owning client + CSRF + production email OTP. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/pickup-evidence/{pickupId}/photo": {
+      "get": {
+        "operationId": "get_api_v1_pickup_evidence_pickupId_photo",
+        "summary": "Stream a private photo after an ownership/scope check; access is audited",
+        "description": "Access: Pickup client, assigned driver, admin, or scoped supervisor with `pickup_review`. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private file; response uses no-store caching.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mrf": {
+      "get": {
+        "operationId": "get_read_mrf_facilities_balances_movements_and_operations",
+        "summary": "Read MRF facilities, balances, movements and operations",
+        "description": "Access: Admin. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mrf/facilities": {
+      "post": {
+        "operationId": "post_create_an_mrf_facility",
+        "summary": "Create an MRF facility",
+        "description": "Access: Admin + CSRF. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Operation recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "409": {
+            "description": "Workflow conflict or insufficient stock."
+          },
+          "422": {
+            "description": "Invalid operation values."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mrf/receipts/{pickupId}": {
+      "post": {
+        "operationId": "post_receive_an_eligible_pickup_into_mrf_stock",
+        "summary": "Receive an eligible pickup into MRF stock",
+        "description": "Access: Admin + CSRF. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Operation recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "409": {
+            "description": "Workflow conflict or insufficient stock."
+          },
+          "422": {
+            "description": "Invalid operation values."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mrf/rejections/pre-acceptance": {
+      "post": {
+        "operationId": "post_record_rejection_before_receipt",
+        "summary": "Record rejection before receipt",
+        "description": "Access: Admin + CSRF. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Operation recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "409": {
+            "description": "Workflow conflict or insufficient stock."
+          },
+          "422": {
+            "description": "Invalid operation values."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mrf/rejections/post-acceptance": {
+      "post": {
+        "operationId": "post_record_post_acceptance_stock_rejection",
+        "summary": "Record post-acceptance stock rejection",
+        "description": "Access: Admin + CSRF. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Operation recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "409": {
+            "description": "Workflow conflict or insufficient stock."
+          },
+          "422": {
+            "description": "Invalid operation values."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mrf/processing": {
+      "post": {
+        "operationId": "post_record_processing_input_recovered_output_and_loss",
+        "summary": "Record processing input, recovered output and loss",
+        "description": "Access: Admin + CSRF. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Operation recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "409": {
+            "description": "Workflow conflict or insufficient stock."
+          },
+          "422": {
+            "description": "Invalid operation values."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mrf/dispatches": {
+      "post": {
+        "operationId": "post_dispatch_mrf_stock_with_fifo_source_allocation",
+        "summary": "Dispatch MRF stock with FIFO source allocation",
+        "description": "Access: Admin + CSRF. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Operation recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "409": {
+            "description": "Workflow conflict or insufficient stock."
+          },
+          "422": {
+            "description": "Invalid operation values."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mrf/operations/{operationId}/corrections": {
+      "post": {
+        "operationId": "post_append_a_compensating_mrf_correction",
+        "summary": "Append a compensating MRF correction",
+        "description": "Access: Admin + CSRF. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Operation recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "409": {
+            "description": "Workflow conflict or insufficient stock."
+          },
+          "422": {
+            "description": "Invalid operation values."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/insights/filters": {
+      "get": {
+        "operationId": "get_read_report_and_evidence_filter_options",
+        "summary": "Read report and evidence filter options",
+        "description": "Access: Admin. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/insights/reports/overview": {
+      "get": {
+        "operationId": "get_read_operational_overview_totals",
+        "summary": "Read operational overview totals",
+        "description": "Access: Admin. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/insights/reports/summary": {
+      "get": {
+        "operationId": "get_read_filtered_operational_totals_and_reconciliation",
+        "summary": "Read filtered operational totals and reconciliation",
+        "description": "Access: Admin. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/insights/evidence": {
+      "get": {
+        "operationId": "get_search_the_evidence_register",
+        "summary": "Search the evidence register",
+        "description": "Access: Admin. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/insights/evidence/export.csv": {
+      "post": {
+        "operationId": "post_export_filtered_evidence_records_as_csv",
+        "summary": "Export filtered evidence records as CSV",
+        "description": "Access: Admin + CSRF. Request values are validated server-side. Responses use the standard SWM Portal envelope.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Operation recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "409": {
+            "description": "Workflow conflict or insufficient stock."
+          },
+          "422": {
+            "description": "Invalid operation values."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    }
+  }
+}

@@ -22,6 +22,14 @@ import pickupEvidenceRoutes from './routes/pickup-evidence.js';
 import statutoryDocumentRoutes from './routes/statutory-documents.js';
 import adminDocumentRoutes from './routes/admin-documents.js';
 import documentFileRoutes from './routes/document-files.js';
+import adminMrfRoutes from './routes/admin-mrf.js';
+import adminInsightsRoutes from './routes/admin-insights.js';
+import notificationRoutes from './routes/notifications.js';
+import staffRoutes from './routes/staff.js';
+import adminAccessRoutes from './routes/admin-access.js';
+import adminComplianceRoutes from './routes/admin-compliance.js';
+import evidenceFileAccessRoutes from './routes/evidence-file-access.js';
+import { documentaryEvidenceAdminRoutes, documentaryEvidenceClientRoutes } from './routes/documentary-evidence.js';
 
 export function createApp() {
   const app = express();
@@ -60,10 +68,54 @@ export function createApp() {
       await pool.query('SELECT 1 FROM pickup_photos LIMIT 1');
       await pool.query('SELECT client_confirmation_remarks, client_confirmed_at FROM pickup_driver_submissions LIMIT 1');
       await pool.query('SELECT id FROM client_statutory_documents LIMIT 1');
-      res.json({ status: 'ready' });
+      await pool.query('SELECT id FROM mrf_facilities LIMIT 1');
+      await pool.query('SELECT id FROM mrf_inventory_movements LIMIT 1');
+      await pool.query('SELECT id FROM mrf_dispatch_allocations LIMIT 1');
     } catch {
-      res.status(503).json({ status: 'not_ready' });
+      return res.status(503).json({ status: 'not_ready' });
     }
+    try {
+      // Phase 7 schema is required by password recovery, email verification,
+      // scoped staff access, Form 5, durable reminders, and MRF operations.
+      await pool.query('SELECT email_verified_at FROM users LIMIT 1');
+      await pool.query('SELECT custom_fields_version FROM client_profiles LIMIT 1');
+      await pool.query('SELECT custom_fields, custom_fields_version FROM client_daily_waste_logs LIMIT 1');
+      await pool.query('SELECT custom_fields, custom_fields_version FROM client_statutory_documents LIMIT 1');
+      await pool.query('SELECT user_id FROM user_client_scopes LIMIT 1');
+      await pool.query('SELECT user_id FROM user_facility_scopes LIMIT 1');
+      await pool.query('SELECT user_id FROM user_tab_permissions LIMIT 1');
+      await pool.query('SELECT id FROM dynamic_field_values LIMIT 1');
+      await pool.query('SELECT id FROM client_documentary_evidence LIMIT 1');
+      await pool.query('SELECT stock_effect, operation_id FROM mrf_inventory_movements LIMIT 1');
+      await pool.query('SELECT allocation_type FROM mrf_dispatch_allocations LIMIT 1');
+      await pool.query('SELECT id FROM mrf_operations LIMIT 1');
+      await pool.query('SELECT document_type, version FROM private_evidence_files LIMIT 1');
+      await pool.query('SELECT id FROM auth_challenges LIMIT 1');
+      await pool.query('SELECT id FROM notifications LIMIT 1');
+      await pool.query('SELECT id FROM email_outbox LIMIT 1');
+      await pool.query('SELECT id FROM alert_rules LIMIT 1');
+      await pool.query('SELECT id FROM reminder_runs LIMIT 1');
+    } catch {
+      res.status(503).json({ status: 'not_ready', code: 'MIGRATION_REQUIRED', requiredMigration: '011_remaining_workflows.sql' });
+      return;
+    }
+    try {
+      const [columns] = await pool.query("SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND ((TABLE_NAME='mrf_operations' AND COLUMN_NAME='transaction_type') OR (TABLE_NAME='mrf_dispatch_allocations' AND COLUMN_NAME='allocation_type'))");
+      const operationType = columns.find((column) => column.TABLE_NAME === 'mrf_operations' && column.COLUMN_NAME === 'transaction_type')?.COLUMN_TYPE || '';
+      const allocationType = columns.find((column) => column.TABLE_NAME === 'mrf_dispatch_allocations' && column.COLUMN_NAME === 'allocation_type')?.COLUMN_TYPE || '';
+      if (!operationType.includes('dispatch') || !allocationType.includes('correction')) throw new Error('MIGRATION_REQUIRED');
+    } catch {
+      res.status(503).json({ status: 'not_ready', code: 'MIGRATION_REQUIRED', requiredMigration: '012_mrf_dispatch_corrections.sql' });
+      return;
+    }
+    try {
+      await pool.query('SELECT id FROM mrf_quality_assessments LIMIT 1');
+      await pool.query('SELECT id FROM mrf_recycler_receipts LIMIT 1');
+    } catch {
+      res.status(503).json({ status: 'not_ready', code: 'MIGRATION_REQUIRED', requiredMigration: '013_mrf_quality_and_recycler_receipts.sql' });
+      return;
+    }
+    res.json({ status: 'ready' });
   });
 
   app.use(session({
@@ -90,10 +142,18 @@ export function createApp() {
     message: { error: { code: 'RATE_LIMITED', message: 'Too many requests. Wait a few minutes and try again.' } },
   });
   app.use('/api/v1/auth', authLimiter, authRoutes);
+  app.use('/api/v1/notifications', notificationRoutes);
   app.use('/api/v1/admin', adminRoutes);
+  app.use('/api/v1/admin/insights', adminInsightsRoutes);
+  app.use('/api/v1/admin/staff-access', adminAccessRoutes);
+  app.use('/api/v1/admin/compliance', adminComplianceRoutes);
+  app.use('/api/v1/admin/documentary-evidence', documentaryEvidenceAdminRoutes);
+  app.use('/api/v1/evidence-files', evidenceFileAccessRoutes);
+  app.use('/api/v1/staff', staffRoutes);
   app.use('/api/v1/admin/documents', adminDocumentRoutes);
   app.use('/api/v1/document-files', documentFileRoutes);
   app.use('/api/v1/admin/pickups', adminPickupRoutes);
+  app.use('/api/v1/admin/mrf', adminMrfRoutes);
   app.use('/api/v1/driver/pickups', driverPickupRoutes);
   app.use('/api/v1/pickup-evidence', pickupEvidenceRoutes);
   app.use('/api/v1/admin/waste', adminWasteRoutes);
@@ -102,6 +162,7 @@ export function createApp() {
   app.use('/api/v1/clients', dailyWasteLogRoutes);
   app.use('/api/v1/clients', pickupRoutes);
   app.use('/api/v1/clients', statutoryDocumentRoutes);
+  app.use('/api/v1/clients', documentaryEvidenceClientRoutes);
 
   app.use('/api', (req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'API route not found.', requestId: req.requestId } }));
   const frontendDist = resolve(fileURLToPath(new URL('../../frontend/dist', import.meta.url)));
@@ -112,8 +173,35 @@ export function createApp() {
   }
   app.use((error, req, res, _next) => {
     // Keep secrets, SQL and personal data out of application logs and responses.
-    console.error(JSON.stringify({ level: 'error', event: 'request_failed', requestId: req.requestId, code: error.code || 'INTERNAL_ERROR' }));
+    const diagnostic = { level: 'error', event: 'request_failed', requestId: req.requestId, code: error.code || 'INTERNAL_ERROR' };
+    // INTERNAL_ERROR alone is too coarse to diagnose development failures such
+    // as JSON decoding or unexpected row shapes. Add only route and stack
+    // frames locally; never log SQL, parameters, request bodies, or raw messages.
+    if (!env.production) {
+      diagnostic.method = req.method;
+      diagnostic.path = req.path;
+      diagnostic.errorName = error?.name || 'Error';
+      if (String(error?.code || '').startsWith('ER_') && typeof error?.stack === 'string') {
+        diagnostic.stack = error.stack.split('\n').slice(1, 5).map((frame) => frame.trim()).join(' | ').slice(0, 800);
+      }
+      if (!error?.code && typeof error?.stack === 'string') {
+        diagnostic.stack = error.stack.split('\n').slice(1, 5).map((frame) => frame.trim()).join(' | ').slice(0, 800);
+      }
+    }
+    // In development, expose only the database's schema diagnostic for missing columns.
+    // This helps keep schema drift actionable without logging queries, values, or credentials.
+    if (!env.production && error.code === 'ER_BAD_FIELD_ERROR' && typeof error.sqlMessage === 'string') {
+      diagnostic.databaseMessage = error.sqlMessage.slice(0, 240);
+    }
+    console.error(JSON.stringify(diagnostic));
     if (res.headersSent) return;
+    if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR', 'ER_BAD_DB_ERROR'].includes(error.code)) {
+      return res.status(503).json({ error: {
+        code: 'DATABASE_SCHEMA_OUTDATED',
+        message: 'The database is missing a required SWM Portal schema update. Check /ready and apply its required migration before retrying.',
+        requestId: req.requestId,
+      } });
+    }
     const status = error.status && error.status >= 400 && error.status < 500 ? error.status : 500;
     res.status(status).json({ error: {
       code: status === 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR',

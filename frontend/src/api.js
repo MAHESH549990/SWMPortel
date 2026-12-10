@@ -1,19 +1,22 @@
 let csrfToken = '';
 
 export class ApiError extends Error {
-  constructor(message, status = 0, code = 'REQUEST_FAILED') {
+  constructor(message, status = 0, code = 'REQUEST_FAILED', requestId = '') {
     super(message);
     this.status = status;
     this.code = code;
+    this.requestId = requestId;
   }
 }
 
 async function decode(response) {
   let payload;
   try { payload = await response.json(); }
-  catch { throw new ApiError('The server returned an unreadable response.', response.status); }
+  catch { throw new ApiError('The server returned an unreadable response.', response.status, 'UNREADABLE_RESPONSE', response.headers.get('x-request-id') || ''); }
   if (!response.ok) {
-    throw new ApiError(payload?.error?.message || 'The request could not be completed.', response.status, payload?.error?.code);
+    const message = payload?.error?.message || 'The request could not be completed.';
+    const requestId = payload?.error?.requestId || response.headers.get('x-request-id') || '';
+    throw new ApiError(requestId ? `${message} (Reference: ${requestId})` : message, response.status, payload?.error?.code, requestId);
   }
   return payload;
 }

@@ -16,7 +16,7 @@ Use Node.js `24.23.0` (pinned in `.nvmrc`) and npm 10 or newer. The project uses
    ```
 
 3. Configure the database and a long random `SESSION_SECRET` in `.env`. A new checkout can copy `.env.example`; in an existing checkout, merge the Node settings into the current `.env` instead of overwriting database credentials. `.env` is ignored by Git.
-4. Apply additive SQL migrations `001` through `009` in numeric order to the intended development database. Migrations are not run automatically; confirm the selected database before applying them. See [Form 4 migration instructions](docs/migration/form4-documents.md). Do not apply local-development instructions to production.
+4. Apply SQL migrations `001` through `013` in numeric order to an isolated development/staging database. Migrations are not run automatically. The current `/ready` check verifies the schema introduced by migrations `011`, `012`, and `013`. For any organization database, create a restorable backup and verify migrations on staging before scheduling a controlled production change. See the [migration baseline and plan](docs/migration/baseline-and-plan.md). Never apply local-development instructions directly to production.
 5. Start the API in one terminal:
 
    ```sh
@@ -53,7 +53,7 @@ This command refuses to create another bootstrap admin if an active admin alread
 
 ## Current scope
 
-The Node application includes login, pending client signup, admin access decisions, a live admin overview, searchable client details, Form 1 onboarding with reviewed edits, and a client dashboard. Form 2 supports per-category estimates, disposal and agency details, configurable categories and fields, versioned edits, and admin review. Form 3 supports immutable daily measurements, pickup requests, driver assignments, actual-weight/GPS/photo evidence, admin review, and client confirmation or dispute. Form 4 supports versioned statutory-document uploads, validity dates, private authorized downloads, admin review, and expiry queues. Admins provision driver accounts through the Driver accounts page. Migrations 001–009 are required in numeric order. Production private object storage, verified-recipient OTP, supervisor facility scopes, durable expiry reminders, OCR, MRF, evidence search, and reconciled analytics remain tracked in [the migration baseline and plan](docs/migration/baseline-and-plan.md).
+The Node application includes login, pending client signup, admin access decisions, client onboarding and review workflows, Forms 1–5, pickup assignment/evidence/client confirmation, staff scopes, reports, audit history, compliance alerts, and MRF inventory operations. Migrations `010–013` add MRF ledger, workflow, correction, quality-assessment, and recycler-receipt schema. Code availability and a successful `/ready` response do not replace staging acceptance. Remaining acceptance work includes full database-backed role workflows, facility-scoped supervisor MRF mutations, operational email/object-storage and recovery checks, OCR, and complete OpenAPI payload documentation; see [the migration baseline and plan](docs/migration/baseline-and-plan.md) and [the project completion audit](docs/project-completion-status.md).
 
 ## Checks
 
@@ -62,7 +62,7 @@ npm test
 npm run build
 ```
 
-The current tests cover liveness, CSRF and role middleware, production TLS/proxy configuration, plus synthetic PHP-style bcrypt compatibility. Full end-to-end workflow, database, TiDB, authorization-scope, upload, concurrency, backup/restore, and deployment acceptance remains pending.
+The test suite covers liveness, readiness migration gates, CSRF and role middleware, production TLS/proxy configuration, workflow validators, ledger calculations and synthetic PHP-style bcrypt compatibility. Full database-backed end-to-end workflow, TiDB authorization-scope, upload, concurrency, backup/restore, and deployment acceptance remains pending. See the [project completion audit](docs/project-completion-status.md) for the latest command results and staging gates.
 
 ## Production cautions
 

@@ -5,7 +5,7 @@ export async function requireUser(req, res, next) {
     const id = req.session?.userId;
     if (!id) return res.status(401).json({ error: { code: 'AUTH_REQUIRED', message: 'Sign in to continue.' } });
     const [rows] = await pool.execute(
-      'SELECT id, name, email, role, status FROM users WHERE id = ? LIMIT 1', [id],
+      'SELECT id, name, email, role, status, email_verified_at FROM users WHERE id = ? LIMIT 1', [id],
     );
     const user = rows[0];
     if (!user || user.status !== 'active') {

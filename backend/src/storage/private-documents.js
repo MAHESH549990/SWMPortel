@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { env } from '../config/env.js';
+import { removePrivateObject, savePrivateObject, readPrivateObject } from './private-objects.js';
 
 const signatures = [
   { mime: 'application/pdf', ext: 'pdf', test: (b) => b.length >= 5 && b.subarray(0, 5).toString('ascii') === '%PDF-' },
@@ -15,34 +13,18 @@ export function detectPrivateDocument(buffer, declaredMime) {
   return signatures.find((item) => item.mime === declaredMime && item.test(buffer)) || null;
 }
 
-function ensureLocalStorage() {
-  if (env.storage.provider === 'local' && !env.production) return;
-  const error = new Error(env.production ? 'Private document storage is not configured for production.' : 'The configured private document storage provider is not supported.');
-  error.status = 503;
-  throw error;
-}
-
-function filePath(key) {
-  if (!/^[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/.test(key)) {
-    const error = new Error('Document file was not found.'); error.status = 404; throw error;
-  }
-  return join(env.storage.localPath, key);
-}
-
 export async function savePrivateDocument(buffer, ext) {
-  ensureLocalStorage();
   const key = `${randomUUID()}.${ext}`;
-  await mkdir(env.storage.localPath, { recursive: true, mode: 0o700 });
-  await writeFile(filePath(key), buffer, { flag: 'wx', mode: 0o600 });
+  const mime = ({ pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' })[ext];
+  if (!mime) throw new TypeError('Unsupported private document extension.');
+  await savePrivateObject(buffer, key, mime);
   return key;
 }
 
 export async function readPrivateDocument(key) {
-  ensureLocalStorage();
-  return readFile(filePath(key));
+  return readPrivateObject(key);
 }
 
 export async function removePrivateDocument(key) {
-  if (env.storage.provider !== 'local' || env.production) return;
-  try { await rm(filePath(key), { force: true }); } catch { /* preserve original failure */ }
+  return removePrivateObject(key);
 }

@@ -18,7 +18,7 @@ export const clientProfileSchema = z.object({
   cpcbPortalId: z.string().trim().max(190).default(''),
   manpower: z.number().int().min(0).max(10000000).nullable(),
   otherDetails: z.string().trim().max(10000).default(''),
-  customFields: z.record(z.string(), z.string().max(2000)).default({}),
+  customFields: z.record(z.string(), z.union([z.string().max(4000), z.number().finite(), z.boolean(), z.null()])).default({}),
   reason: z.string().trim().max(1000).default(''),
   version: z.number().int().positive().nullable().default(null),
 }).strict().superRefine((value, ctx) => {

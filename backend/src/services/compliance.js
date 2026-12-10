@@ -1,0 +1,177 @@
+import { pool } from '../db/pool.js';
+import { env } from '../config/env.js';
+import { enqueueEmail, notifyUser } from './notifications.js';
+import { dateInTimeZone, dateOnly, documentExpirySeverity, exceedsWeightThreshold, reminderEventKey } from './compliance-utils.js';
+
+async function findDocumentAlerts(today, rules) {
+  const matchingRules = rules.filter((rule) => rule.ruleType === 'document_expiry');
+  if (!matchingRules.length) return [];
+  const [rows] = await pool.execute(
+    `SELECT r.id AS ruleId, r.rule_key AS ruleKey, r.subject_type AS subjectType,
+       r.days_before AS daysBefore, r.repeat_every_days AS repeatEveryDays,
+       d.id AS sourceId, d.client_user_id AS clientId, u.name AS clientName,
+       u.email AS clientEmail, d.document_type AS documentType,
+       d.document_name AS documentName, d.valid_until AS validUntil,
+       DATEDIFF(d.valid_until, ?) AS daysRemaining
+     FROM alert_rules r
+     JOIN client_statutory_documents d ON d.status='approved'
+     JOIN users u ON u.id=d.client_user_id AND u.status='active'
+     WHERE r.enabled=1 AND r.rule_type='document_expiry'
+       AND (LOWER(r.subject_type)='all' OR LOWER(r.subject_type)=LOWER(d.document_type))
+       AND d.valid_until IS NOT NULL
+       AND DATEDIFF(d.valid_until, ?) <= r.days_before
+       AND d.version=(SELECT MAX(d2.version) FROM client_statutory_documents d2
+         WHERE d2.client_user_id=d.client_user_id AND d2.document_type=d.document_type
+           AND d2.status='approved')
+     ORDER BY d.valid_until ASC, d.id ASC LIMIT 1000`, [today, today],
+  );
+  return rows.map((row) => {
+    const expiry = documentExpirySeverity(row.validUntil, today, row.daysBefore);
+    if (!expiry) return null;
+    const dueLabel = expiry.daysRemaining < 0 ? `expired ${Math.abs(expiry.daysRemaining)} days ago` : expiry.daysRemaining === 0 ? 'expires today' : `expires in ${expiry.daysRemaining} days`;
+    return {
+      ruleId: Number(row.ruleId), ruleKey: row.ruleKey, sourceType: 'statutory_document',
+      sourceId: Number(row.sourceId), clientId: Number(row.clientId), clientName: row.clientName,
+      clientEmail: row.clientEmail, severity: expiry.severity,
+      title: expiry.daysRemaining <= 0 ? 'Statutory document expired' : 'Statutory document renewal due',
+      message: `${row.documentName} (${row.documentType}) ${dueLabel}. Valid until ${dateOnly(row.validUntil)}.`,
+      validUntil: dateOnly(row.validUntil), daysRemaining: expiry.daysRemaining,
+      repeatEveryDays: row.repeatEveryDays,
+    };
+  }).filter(Boolean);
+}
+
+async function findThresholdAlerts(today, rules) {
+  if (!rules.some((rule) => rule.ruleType === 'waste_threshold')) return [];
+  const [rows] = await pool.execute(
+    `SELECT r.id AS ruleId, r.rule_key AS ruleKey, r.repeat_every_days AS repeatEveryDays,
+       d.id AS disclosureId, d.client_user_id AS clientId, u.name AS clientName,
+       u.email AS clientEmail, c.category_code AS categoryCode, c.name AS categoryName,
+       l.id AS sourceId, l.measured_on AS measuredOn,
+       CAST(l.measured_weight_kg AS CHAR) AS measuredKg,
+       CAST(d.weight_threshold_kg AS CHAR) AS thresholdKg
+     FROM alert_rules r
+     JOIN client_waste_disclosures d ON d.status='approved' AND d.weight_threshold_kg>0
+     JOIN waste_categories c ON c.id=d.category_id
+     JOIN users u ON u.id=d.client_user_id AND u.status='active'
+     JOIN client_daily_waste_logs l ON l.disclosure_id=d.id
+     WHERE r.enabled=1 AND r.rule_type='waste_threshold'
+       AND (LOWER(r.subject_type)='all' OR LOWER(r.subject_type)=LOWER(c.category_code))
+       AND l.measured_on >= DATE_SUB(?, INTERVAL 90 DAY)
+       AND l.measured_weight_kg>d.weight_threshold_kg
+     ORDER BY l.measured_on DESC,l.id DESC LIMIT 1000`, [today],
+  );
+  return rows.filter((row) => exceedsWeightThreshold(row.measuredKg, row.thresholdKg)).map((row) => ({
+    ruleId: Number(row.ruleId), ruleKey: row.ruleKey, sourceType: 'daily_waste_log',
+    sourceId: Number(row.sourceId), clientId: Number(row.clientId), clientName: row.clientName,
+    clientEmail: row.clientEmail, severity: 'warning', title: 'Measured waste exceeded its approved threshold',
+    message: `${row.categoryName}: ${row.measuredKg} kg measured on ${dateOnly(row.measuredOn)}; approved threshold ${row.thresholdKg} kg.`,
+    measuredOn: dateOnly(row.measuredOn), measuredKg: row.measuredKg, thresholdKg: row.thresholdKg,
+    repeatEveryDays: row.repeatEveryDays,
+  }));
+}
+
+export async function getComplianceFindings({ now = new Date(), limit = 200 } = {}) {
+  const boundedLimit = Math.min(500, Math.max(1, Number(limit) || 200));
+  const today = dateInTimeZone(now, env.appTimezone);
+  const [ruleRows] = await pool.execute(
+    `SELECT id, rule_key AS ruleKey, rule_type AS ruleType, subject_type AS subjectType,
+       days_before AS daysBefore, repeat_every_days AS repeatEveryDays, enabled
+     FROM alert_rules WHERE enabled=1 ORDER BY id`,
+  );
+  const rules = ruleRows.map((rule) => ({ ...rule, id: Number(rule.id), daysBefore: Number(rule.daysBefore) }));
+  if (!rules.length) return { generatedAt: now.toISOString(), findings: [] };
+  const findings = [...await findDocumentAlerts(today, rules), ...await findThresholdAlerts(today, rules)]
+    .sort((a, b) => (a.daysRemaining ?? 999999) - (b.daysRemaining ?? 999999) || String(b.measuredOn || '').localeCompare(String(a.measuredOn || '')))
+    .slice(0, boundedLimit);
+  return { generatedAt: now.toISOString(), findings };
+}
+
+export async function getComplianceRules() {
+  const [rows] = await pool.execute(
+    `SELECT id,rule_key AS ruleKey,rule_type AS ruleType,subject_type AS subjectType,
+       days_before AS daysBefore,repeat_every_days AS repeatEveryDays,enabled,created_at AS createdAt
+     FROM alert_rules ORDER BY rule_type,rule_key`,
+  );
+  return rows.map((row) => ({ ...row, id: Number(row.id), daysBefore: Number(row.daysBefore), enabled: Boolean(row.enabled) }));
+}
+
+export async function saveComplianceRule(connection, rule, actorId) {
+  const [result] = await connection.execute(
+    `INSERT INTO alert_rules (rule_key,rule_type,subject_type,days_before,repeat_every_days,enabled,created_by)
+     VALUES (?,?,?,?,?,?,?)
+     ON DUPLICATE KEY UPDATE rule_type=VALUES(rule_type),subject_type=VALUES(subject_type),
+       days_before=VALUES(days_before),repeat_every_days=VALUES(repeat_every_days),enabled=VALUES(enabled)`,
+    [rule.ruleKey, rule.ruleType, rule.subjectType, rule.daysBefore, rule.repeatEveryDays, rule.enabled ? 1 : 0, Number(actorId)],
+  );
+  return Number(result.insertId || 0);
+}
+
+export async function runComplianceReminders({ actorId = null, requestId, now = new Date() } = {}) {
+  const today = dateInTimeZone(now, env.appTimezone);
+  const runKey = `compliance:${today}`;
+  const connection = await pool.getConnection();
+  let claimed = false;
+  try {
+    await connection.beginTransaction();
+    await connection.execute(
+      `INSERT INTO reminder_runs (run_key,started_by,status,started_at)
+       VALUES (?,?,'failed',UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE run_key=VALUES(run_key)`,
+      [runKey, actorId ? Number(actorId) : null],
+    );
+    const [[run]] = await connection.execute('SELECT id,status,TIMESTAMPDIFF(SECOND,started_at,UTC_TIMESTAMP()) AS ageSeconds FROM reminder_runs WHERE run_key=? FOR UPDATE', [runKey]);
+    if (run?.status === 'completed' || (run?.status === 'running' && Number(run.ageSeconds) < 15 * 60)) {
+      await connection.commit();
+      return { skipped: true, examined: 0, notificationsCreated: 0 };
+    }
+    if (run?.status === 'failed' || run?.status === 'running') {
+      await connection.execute(`UPDATE reminder_runs SET started_by=?,status='running',examined_count=0,notifications_created=0,error_code=NULL,started_at=UTC_TIMESTAMP(),completed_at=NULL WHERE id=?`, [actorId ? Number(actorId) : null, run.id]);
+    }
+    await connection.commit();
+    claimed = true;
+
+    const { findings } = await getComplianceFindings({ now, limit: 1000 });
+    await connection.beginTransaction();
+    let notificationsCreated = 0;
+    for (const finding of findings) {
+      const eventKey = reminderEventKey({ ruleId: finding.ruleId, kind: finding.sourceType, sourceId: finding.sourceId, repeatEveryDays: finding.repeatEveryDays, date: now, timeZone: env.appTimezone });
+      const created = await notifyUser(connection, {
+        userId: finding.clientId,
+        eventKey,
+        severity: finding.severity,
+        title: finding.title,
+        message: finding.message,
+        href: finding.sourceType === 'statutory_document' ? '/client/documents' : '/client/daily-waste-logs',
+      });
+      if (created) {
+        notificationsCreated += 1;
+        if (env.email.enabled && finding.clientEmail) {
+          await enqueueEmail(connection, {
+            eventKey, to: finding.clientEmail, subject: `SWM Portal: ${finding.title}`,
+            text: `${finding.clientName},\n\n${finding.message}\n\nSign in to the SWM Portal to review this item.`,
+          });
+        }
+      }
+    }
+    await connection.execute(
+      `UPDATE reminder_runs SET status='completed',examined_count=?,notifications_created=?,completed_at=UTC_TIMESTAMP(),error_code=NULL WHERE run_key=?`,
+      [findings.length, notificationsCreated, runKey],
+    );
+    if (actorId && requestId) {
+      await connection.execute(
+        'INSERT INTO audit_events (actor_user_id,event_type,details,request_id) VALUES (?,?,?,?)',
+        [Number(actorId), 'admin.compliance_reminders_run', JSON.stringify({ runKey, examined: findings.length, notificationsCreated }), requestId],
+      );
+    }
+    await connection.commit();
+    return { skipped: false, examined: findings.length, notificationsCreated };
+  } catch (error) {
+    try { await connection.rollback(); } catch { /* The connection may already be closed. */ }
+    if (claimed) {
+      await pool.execute("UPDATE reminder_runs SET status='failed',error_code='REMINDER_RUN_FAILED',completed_at=UTC_TIMESTAMP() WHERE run_key=? AND status='running'", [runKey]).catch(() => {});
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+}

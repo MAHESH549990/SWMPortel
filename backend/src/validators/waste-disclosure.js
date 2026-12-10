@@ -23,22 +23,31 @@ export const wasteDisclosureSchema = z.object({
 
 export function validateDynamicFields(values, definitions) {
   const issues = [];
-  const byKey = new Map(definitions.map((field) => [field.field_key, field]));
-  for (const key of Object.keys(values)) if (!byKey.has(key)) issues.push(`Unknown custom field: ${key}.`);
-  for (const field of definitions) {
+  const allByKey = new Map(definitions.map((field) => [field.field_key, field]));
+  const active = definitions.filter((field) => field.active !== false);
+  const activeByKey = new Map(active.map((field) => [field.field_key, field]));
+  for (const key of Object.keys(values)) if (!allByKey.has(key)) issues.push(`Unknown custom field: ${key}.`);
+  for (const [key, value] of Object.entries(values)) {
+    const field = activeByKey.get(key) || allByKey.get(key);
+    if (value === '' || value == null) continue;
+    validateValue(value, field, issues);
+  }
+  for (const field of active) {
     const value = values[field.field_key];
     const empty = value === undefined || value === null || value === '';
-    if (field.is_required && empty) { issues.push(`${field.label} is required.`); continue; }
-    if (empty) continue;
-    if (field.field_type === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) issues.push(`${field.label} must be a number.`);
-    if (field.field_type === 'date' && (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`)))) issues.push(`${field.label} must be a valid date.`);
-    if (['text','textarea'].includes(field.field_type) && (typeof value !== 'string' || value.length > 2000)) issues.push(`${field.label} must be text of at most 2,000 characters.`);
-    if (field.field_type === 'select') {
-      const options = typeof field.options === 'string' ? JSON.parse(field.options) : field.options || [];
-      if (typeof value !== 'string' || !options.includes(value)) issues.push(`Choose a valid option for ${field.label}.`);
-    }
+    if (field.is_required && empty) issues.push(`${field.label} is required.`);
   }
   return issues;
+}
+
+function validateValue(value, field, issues) {
+  if (field.field_type === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) issues.push(`${field.label} must be a number.`);
+  if (field.field_type === 'date' && (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`)))) issues.push(`${field.label} must be a valid date.`);
+  if (['text','textarea'].includes(field.field_type) && (typeof value !== 'string' || value.length > 2000)) issues.push(`${field.label} must be text of at most 2,000 characters.`);
+  if (field.field_type === 'select') {
+    const options = typeof field.options === 'string' ? JSON.parse(field.options) : field.options || [];
+    if (typeof value !== 'string' || !options.includes(value)) issues.push(`Choose a valid option for ${field.label}.`);
+  }
 }
 
 export function requiredWasteDisclosureIssues(value, categoryName) {
