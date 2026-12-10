@@ -465,3 +465,37 @@ input, select, textarea { max-width:100%; }
   .sidebar-caption { margin-top:14px; }
   .nav-link { min-height:38px; }
 }
+.overview-refresh { display:flex; align-items:center; justify-content:flex-end; gap:14px; flex-wrap:wrap; }
+.admin-operations-panel { margin:20px 0; }
+.admin-operations-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin:18px 0 24px; }
+.admin-operations-grid article { min-width:0; min-height:98px; display:flex; flex-direction:column; justify-content:space-between; gap:13px; padding:15px 16px; border:1px solid #d5dfd8; border-radius:9px; background:#f8faf8; }
+.admin-operations-grid article span { color:#52645a; font-size:10px; font-weight:700; letter-spacing:.045em; line-height:1.35; }
+.admin-operations-grid article strong { color:#17372c; font-size:clamp(16px,1.7vw,22px); line-height:1.25; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.weekly-collection { padding-top:17px; border-top:1px solid #e0e7e1; }
+.weekly-collection-title { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+.weekly-collection-title h3 { margin:4px 0 0; color:#20392e; font-size:19px; }
+.weekly-bars { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); align-items:end; gap:10px; min-height:165px; margin-top:14px; padding:12px 12px 8px; border:1px solid #e2e9e4; border-radius:9px; background:#fbfcfb; }
+.weekly-bar-item { min-width:0; height:138px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:6px; }
+.weekly-bar-item strong { max-width:100%; color:#45594c; font-size:10px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.weekly-bar-item i { display:block; width:min(34px,70%); min-height:2px; border-radius:4px 4px 0 0; background:#347556; }
+.weekly-bar-item span { color:#59685e; font-size:11px; font-weight:600; }
+.weekly-bars-empty { margin-top:14px; padding:23px; border:1px dashed #cbd7ce; border-radius:8px; color:#52645a; font-size:13px; text-align:center; }
+@media (max-width:1050px) { .admin-operations-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:800px) { .overview-refresh { justify-content:flex-start; } .admin-operations-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:560px) { .overview-refresh { width:100%; justify-content:space-between; } .admin-operations-grid { gap:8px; } .admin-operations-grid article { min-height:88px; padding:12px; } .weekly-bars { gap:4px; padding-left:6px; padding-right:6px; } .weekly-bar-item strong { font-size:9px; } .weekly-bar-item span { font-size:10px; } }
+
+/* Live pickup location */
+.tracking-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:4px 0 22px; }
+.tracking-summary article { min-width:0; min-height:102px; display:flex; flex-direction:column; justify-content:space-between; gap:8px; padding:16px 18px; border:1px solid var(--line); border-radius:9px; background:var(--paper); }
+.tracking-summary article span { color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.05em; }
+.tracking-summary article b { color:var(--forest); font-size:25px; line-height:1; font-variant-numeric:tabular-nums; }
+.tracking-summary article small { color:var(--muted); font-size:12px; }
+.tracking-register { margin-top:0; }
+.tracking-table { min-width:900px; }
+.tracking-privacy-note { margin:14px 0 0; padding:13px 15px; border-left:3px solid #a67b36; background:#fbf5e8; color:#5d4b2d; font-size:13px; line-height:1.6; }
+.driver-tracking-panel { margin:14px 0; padding:17px; border:1px solid #cddbd1; border-radius:9px; background:#f6faf6; }
+.driver-tracking-panel h3 { margin:4px 0; color:var(--forest-deep); font-size:19px; }
+.driver-tracking-panel p { max-width:780px; margin:5px 0 13px; color:var(--muted); font-size:13px; }
+.driver-tracking-panel .driver-location-consent { margin:12px 0; }
+@media (max-width:800px) { .tracking-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } .tracking-summary article:last-child { grid-column:1/-1; } }
+@media (max-width:560px) { .tracking-summary { grid-template-columns:1fr; gap:8px; } .tracking-summary article, .tracking-summary article:last-child { grid-column:auto; min-height:84px; padding:13px 14px; } .driver-tracking-panel { padding:13px; } }

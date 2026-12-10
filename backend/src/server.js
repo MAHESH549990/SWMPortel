@@ -18,8 +18,9 @@ if (env.email.enabled) {
   setInterval(drain, 30_000).unref();
 }
 
-// Daily reminders are deliberately opt-in. The unique business-date run key
-// makes repeated scheduler ticks safe across restarts and multiple instances.
+// Automated reminders and pickup alerts are deliberately opt-in. A unique
+// 15-minute run key plus unique notification events makes ticks safe across
+// restarts and multiple instances.
 if (env.complianceRemindersEnabled) {
   const run = () => runComplianceReminders().then((result) => {
     console.log(JSON.stringify({ level: 'info', event: result.skipped ? 'compliance_reminders_skipped' : 'compliance_reminders_completed', examined: result.examined, notificationsCreated: result.notificationsCreated }));

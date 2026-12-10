@@ -17,6 +17,19 @@ export const pickupAssignmentSchema = z.object({
   scheduledAt: z.string().datetime({ offset: true }),
 }).strict();
 
+export const driverTrackingStartSchema = z.object({
+  consent: z.literal(true),
+}).strict();
+
+export const driverTrackingPointSchema = z.object({
+  latitude: z.number().finite().min(-90).max(90),
+  longitude: z.number().finite().min(-180).max(180),
+  accuracy: z.number().finite().positive().max(5000),
+  speed: z.number().finite().min(0).max(150).nullable().optional(),
+  bearing: z.number().finite().min(0).max(360).nullable().optional(),
+  time: z.number().finite().int().positive(),
+}).strip();
+
 export const driverPickupSubmissionSchema = z.object({
   allocations: z.array(z.object({
     dailyLogId: z.number().int().positive(),

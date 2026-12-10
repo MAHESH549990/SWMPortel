@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, createContext, useContext } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { apiGet, apiMutate, apiUpload, getCsrfToken, replaceCsrfToken } from './api.js';
+import { downloadXlsx } from './xlsx.js';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faArrowRight, faBell, faBorderAll, faCheck, faEye, faEyeSlash, faFileLines, faGear, faLeaf, faLock, faMagnifyingGlass, faUsers } from '@fortawesome/free-solid-svg-icons';
 
@@ -278,7 +279,7 @@ function PortalLayout({ children }) {
     ? [{ to: '/driver/pickups', label: 'My pickups', icon: 'file' }]
     : scopedStaff ? [{ to: '/staff/workspace', label: 'Scoped operations', icon: 'grid' }]
     : admin
-    ? [{ to: '/admin', label: 'Overview', icon: 'grid' }, { to: '/admin/clients', label: 'Client accounts', icon: 'people' }, { to: '/admin/drivers', label: 'Driver accounts', icon: 'people' }, { to: '/admin/staff-access', label: 'Supervisor access', icon: 'people' }, { to: '/admin/documents', label: 'Statutory documents', icon: 'file' }, { to: '/admin/documentary-evidence', label: 'Form 5 evidence', icon: 'file' }, { to: '/admin/daily-waste-logs', label: 'Daily waste records', icon: 'file' }, { to: '/admin/mrf', label: 'MRF inventory', icon: 'file' }, { to: '/admin/reports', label: 'Reports', icon: 'file' }, { to: '/admin/compliance', label: 'Compliance alerts', icon: 'file' }, { to: '/admin/evidence', label: 'Evidence register', icon: 'file' }, { to: '/admin/audit', label: 'Audit activity', icon: 'file' }, { to: '/admin/waste/reviews', label: 'Waste reviews', icon: 'file' }, { to: '/admin/waste/settings', label: 'Waste setup', icon: 'settings' }]
+    ? [{ to: '/admin', label: 'Overview', icon: 'grid' }, { to: '/admin/clients', label: 'Client accounts', icon: 'people' }, { to: '/admin/drivers', label: 'Driver accounts', icon: 'people' }, { to: '/admin/staff-access', label: 'Supervisor access', icon: 'people' }, { to: '/admin/documents', label: 'Statutory documents', icon: 'file' }, { to: '/admin/documentary-evidence', label: 'Form 5 evidence', icon: 'file' }, { to: '/admin/daily-waste-logs', label: 'Daily waste records', icon: 'file' }, { to: '/admin/pickup-tracking', label: 'Live pickup tracking', icon: 'grid' }, { to: '/admin/mrf', label: 'MRF inventory', icon: 'file' }, { to: '/admin/reports', label: 'Reports', icon: 'file' }, { to: '/admin/compliance', label: 'Compliance alerts', icon: 'file' }, { to: '/admin/evidence', label: 'Evidence register', icon: 'file' }, { to: '/admin/audit', label: 'Audit activity', icon: 'file' }, { to: '/admin/waste/reviews', label: 'Waste reviews', icon: 'file' }, { to: '/admin/waste/settings', label: 'Waste setup', icon: 'settings' }]
     : [{ to: '/dashboard', label: 'Overview', icon: 'grid' }, { to: '/client/profile', label: 'Company profile', icon: 'file' }, { to: '/client/waste-disclosures', label: 'Waste disclosures', icon: 'file' }, { to: '/client/daily-waste-logs', label: 'Daily waste log', icon: 'file' }, { to: '/client/documents', label: 'Statutory documents', icon: 'file' }, { to: '/client/evidence', label: 'Documentary evidence', icon: 'file' }];
   return <div className="portal-shell">
     <aside className="sidebar">
@@ -335,15 +336,25 @@ function AdminDashboard() {
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [updatedAt, setUpdatedAt] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [flash, setFlash] = useState(null);
+  const refreshInFlight = useRef(false);
   async function load() {
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
     setError('');
-    try { const response = await apiGet('/api/v1/admin/overview'); setSummary(response.data); }
+    try { const response = await apiGet('/api/v1/admin/overview'); setSummary(response.data); setUpdatedAt(new Date()); }
     catch (caught) { setError(caught.message); }
-    finally { setLoading(false); }
+    finally { setLoading(false); refreshInFlight.current = false; }
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30_000);
+    const onVisibility = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisibility); };
+  }, []);
   async function approve(id) {
     setBusyId(id); setFlash(null);
     try { const response = await apiMutate(`/api/v1/admin/users/${id}/status`, 'PATCH', { status: 'active' }); setFlash({ type: 'success', text: response.message }); await load(); }
@@ -351,9 +362,12 @@ function AdminDashboard() {
     finally { setBusyId(null); }
   }
   const counts = summary?.counts || { total: 0, active: 0, pending: 0, disabled: 0 };
+  const operations = summary?.operations;
+  const weekly = operations?.weeklyCollection || [];
+  const weeklyMax = Math.max(1, ...weekly.map((item) => Number(item.collectedKg || 0)));
   const total = counts.total || 0;
   return <section className="admin-overview">
-    <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / OVERVIEW</div><h1>Organization overview<span className="title-period">.</span></h1><p>Live client access, onboarding reviews and recent registrations.</p></div><span className="record-label">DATABASE SUMMARY · INDIA / IST</span></div>
+    <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / OVERVIEW</div><h1>Organization overview<span className="title-period">.</span></h1><p>Live client access, onboarding reviews and recent registrations.</p></div><div className="overview-refresh"><span className="record-label">{updatedAt ? `UPDATED ${new Intl.DateTimeFormat('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}).format(updatedAt)} IST · AUTO REFRESH 30 SEC` : 'DATABASE SUMMARY · INDIA / IST'}</span><button className="button button-outline" onClick={load} disabled={loading}>Refresh overview</button></div></div>
     {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>}
     {error && <div className="overview-error"><span>{error}</span><button className="text-button" onClick={load}>Retry</button></div>}
     <div className="overview-metrics">
@@ -367,6 +381,21 @@ function AdminDashboard() {
         { label: 'DISABLED', value: counts.disabled, hint: counts.disabled ? 'Access is paused' : 'No paused accounts', to: '/admin/clients?status=disabled', tone: 'gray' },
       ].map((item) => <Link key={item.label} className={`overview-metric tone-${item.tone}`} to={item.to}><span>{item.label}</span><strong>{loading || !summary ? '—' : item.value}</strong><small>{item.hint}</small><i aria-hidden="true">↗</i></Link>)}
     </div>
+    <section className="overview-panel admin-operations-panel">
+      <div className="overview-panel-head"><div><span className="eyebrow">COLLECTION OPERATIONS · INDIA / IST</span><h2>Today at a glance</h2><p>Measured and confirmed activity from the selected business day.</p></div><Link className="text-link" to="/admin/reports">Operational reports <Icon name="arrow" size={14}/></Link></div>
+      <div className="admin-operations-grid">
+        <article><span>WASTE GENERATED TODAY</span><strong>{operations ? kg(operations.generatedTodayKg) : '—'}</strong></article>
+        <article><span>COLLECTED TODAY</span><strong>{operations ? kg(operations.collectedTodayKg) : '—'}</strong></article>
+        <article><span>PENDING COLLECTION</span><strong>{operations ? kg(operations.pendingCollectionKg) : '—'}</strong></article>
+        <article><span>ACTIVE DRIVERS</span><strong>{summary ? counts.drivers_active || 0 : '—'}</strong></article>
+        <article><span>DOCUMENTS EXPIRING · 30 DAYS</span><strong>{operations ? operations.expiringDocuments : '—'}</strong></article>
+      </div>
+      <div className="weekly-collection"><div className="weekly-collection-title"><div><span className="eyebrow">CONFIRMED PICKUPS</span><h3>Weekly collection</h3></div><span className="record-label">LAST 7 DAYS · KG</span></div>
+        {weekly.length ? <div className="weekly-bars" role="img" aria-label={`Weekly collection totals: ${weekly.map((item) => `${item.date} ${kg(item.collectedKg)} kilograms`).join(', ')}`}>
+          {weekly.map((item) => { const value = Number(item.collectedKg || 0); const height = value > 0 ? Math.max(8, value / weeklyMax * 100) : 2; return <div className="weekly-bar-item" key={item.date}><strong>{value > 0 ? kg(value) : '0'}</strong><i style={{height:`${height}%`}}/><span>{new Intl.DateTimeFormat('en-IN',{weekday:'short',timeZone:'Asia/Kolkata'}).format(new Date(`${item.date}T12:00:00+05:30`))}</span></div>; })}
+        </div> : <div className="weekly-bars-empty">Weekly collection totals will appear when confirmed pickups are recorded.</div>}
+      </div>
+    </section>
     <AdminOperationalSummary/>
     <div className="overview-columns">
       <section className="overview-panel"><div className="overview-panel-head"><div><span className="eyebrow">ACTION REQUIRED</span><h2>Access requests</h2><p>Approve client accounts before they can sign in.</p></div><Link className="text-link" to="/admin/clients?status=pending">Open queue <Icon name="arrow" size={14}/></Link></div>
@@ -399,9 +428,30 @@ function DashboardPage() {
   const [wasteError, setWasteError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const refreshInFlight = useRef(false);
   useEffect(() => {
-    apiGet('/api/v1/clients/me/profile').then((response) => setOverview(response.data)).catch((caught) => setError(caught.message)).finally(() => setLoading(false));
-    apiGet('/api/v1/clients/me/waste-disclosures').then((response) => setWasteOverview(response.data)).catch((caught) => setWasteError(caught.message));
+    let active = true;
+    const refresh = async () => {
+      if (!active || refreshInFlight.current || document.visibilityState !== 'visible') return;
+      refreshInFlight.current = true;
+      const [profileResult, wasteResult] = await Promise.allSettled([
+        apiGet('/api/v1/clients/me/profile'),
+        apiGet('/api/v1/clients/me/waste-disclosures'),
+      ]);
+      if (active) {
+        if (profileResult.status === 'fulfilled') { setOverview(profileResult.value.data); setError(''); }
+        else setError(profileResult.reason.message);
+        if (wasteResult.status === 'fulfilled') { setWasteOverview(wasteResult.value.data); setWasteError(''); }
+        else setWasteError(wasteResult.reason.message);
+        setLoading(false);
+      }
+      refreshInFlight.current = false;
+    };
+    refresh();
+    const timer = setInterval(refresh, 30_000);
+    const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisibility); };
   }, []);
   const profile = overview?.profile;
   const completed = profile ? [profile.companyName, profile.address, profile.productsManufactured, profile.productionCapacity !== null, profile.productionCapacityUnit, profile.cpcbPortalId, profile.manpower !== null, profile.contacts?.[0]?.name, profile.contacts?.[0]?.mobile].filter(Boolean).length : 0;
@@ -547,7 +597,7 @@ function ClientDailyWasteLogsPage() {
     {loading ? <div className="waste-empty">Loading daily records…</div> : logs.length ? <div className="waste-table-wrap"><table className="client-table"><thead><tr><th>DATE</th><th>WASTE STREAM</th><th>MEASURED</th><th>MOISTURE</th><th>NOTES</th><th>ADDITIONAL DATA</th></tr></thead><tbody>{logs.map((item) => <tr key={item.id}><td>{new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'}).format(new Date(`${String(item.measured_on).slice(0,10)}T00:00:00+05:30`))}</td><td><b>{item.category_name}</b></td><td>{Number(item.measuredWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg</td><td>{item.moisturePercent == null ? '—' : `${item.moisturePercent}%`}</td><td>{item.notes || '—'}</td><td>{Object.entries(item.customFields||{}).map(([key,value])=><small className="table-subline" key={key}>{key.replaceAll('_',' ')}: {String(value)}</small>)}</td></tr>)}</tbody></table></div> : <div className="waste-empty waste-empty-full"><b>No daily records yet</b><span>Once a Form 2 waste stream is approved, add measurements here to build the facility’s daily record.</span></div>}
     </section>
     <section className="daily-log-history pickup-request-section"><div className="waste-toolbar"><div><span className="eyebrow">FORM 3 / COLLECTION</span><h2>Request a pickup</h2><p>Request collection against measured waste. Each source record can only be allocated up to its available measured weight.</p></div></div>
-      {pickupError && <><Flash flash={{ type: 'error', text: pickupError }}/><p className="pickup-driver-note">Pickup scheduling needs migrations 005 through 008. Apply the missing migration to the same database the server uses, then refresh this page.</p></>}
+      {pickupError && <><Flash flash={{ type: 'error', text: pickupError }}/><p className="pickup-driver-note">Pickup scheduling needs migrations 005 through 008. Check <code>/ready</code> to see which schema update is missing from the database used by this server.</p></>}
       {loading ? <div className="waste-empty" role="status">Loading available measured quantities…</div> : <form className="pickup-request-form" onSubmit={submitPickup}>
         <div className="pickup-available-list">{logs.filter((log) => log.availableWeightKg > 0).map((log) => <label className="pickup-source-row" key={log.id}><span><b>{log.categoryName}</b><small>{new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'}).format(new Date(`${String(log.measuredOn).slice(0,10)}T00:00:00+05:30`))} · {Number(log.availableWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg available</small></span><span className="unit-input"><input aria-label={`Requested collection weight for ${log.categoryName}`} type="number" min="0" max={log.availableWeightKg} step="0.001" placeholder="0.000" value={pickupSelection[log.id] || ''} onChange={(event) => setPickupSelection((current) => ({ ...current, [log.id]: event.target.value }))} disabled={busy || Boolean(pickupError)}/><i>kg</i></span></label>)}
           {!loading && logs.every((log) => log.availableWeightKg <= 0) && <div className="waste-empty"><b>No measured quantity is available</b><span>Add a daily measurement first, or wait until an existing request is cancelled.</span></div>}
@@ -567,10 +617,6 @@ function kg(value) {
   if (value == null) return 'Not recorded';
   return `${Number(value).toLocaleString('en-IN',{minimumFractionDigits:3,maximumFractionDigits:3})} kg`;
 }
-function downloadRowsCsv(filename, rows) {
-  const cell = (value) => { let text = value == null ? '' : String(value); if (/^[\s]*[=+@\-]/.test(text)) text = `'${text}`; return `"${text.replaceAll('"','""')}"`; };
-  const blob = new Blob([`\uFEFF${rows.map((row)=>row.map(cell).join(',')).join('\r\n')}`],{type:'text/csv;charset=utf-8'}); const url=URL.createObjectURL(blob); const link=document.createElement('a'); link.href=url; link.download=filename; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
 function InsightFilters({ filters, setFilters, options, evidence = false, onSubmit }) {
   return <form className="insight-filters" onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
     <label className="profile-field"><span>From (IST)</span><input type="date" value={filters.dateFrom || ''} onChange={(event) => setFilters({ ...filters, dateFrom: event.target.value })}/></label>
@@ -585,7 +631,22 @@ function InsightFilters({ filters, setFilters, options, evidence = false, onSubm
 
 function AdminOperationalSummary() {
   const [data, setData] = useState(null);
-  useEffect(() => { apiGet('/api/v1/admin/insights/reports/overview').then((result) => setData(result.data)).catch(() => setData(null)); }, []);
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
+    const refresh = async () => {
+      if (!active || inFlight || document.visibilityState !== 'visible') return;
+      inFlight = true;
+      try { const result = await apiGet('/api/v1/admin/insights/reports/overview'); if (active) setData(result.data); }
+      catch { /* Keep the last successful dashboard snapshot visible during a transient outage. */ }
+      finally { inFlight = false; }
+    };
+    refresh();
+    const timer = setInterval(refresh, 30_000);
+    const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisibility); };
+  }, []);
   const items = [['MEASURED',data?.quantitiesKg.generatedKg],['COLLECTED',data?.quantitiesKg.collectedKg],['ACCEPTED INTO MRF',data?.quantitiesKg.receivedKg],['DISPATCHED',data?.quantitiesKg.dispatchedKg],['RECOVERED',data?.quantitiesKg.recoveredKg],['POST-ACCEPTANCE REJECTED',data?.quantitiesKg.postAcceptanceRejectedKg],['PROCESS LOSS',data?.quantitiesKg.processingLossKg],['CURRENT STOCK',data?.quantitiesKg.closingKg]];
   return <section className="overview-panel material-flow-overview"><div className="overview-panel-head"><div><span className="eyebrow">MATERIAL FLOW · ALL AVAILABLE RECORDS</span><h2>Operational totals</h2><p>Stages come from separate source records and should not be added together.</p></div><Link className="text-link" to="/admin/reports">Open reports <Icon name="arrow" size={14}/></Link></div><div className="flow-summary-grid">{items.map(([label,value]) => <div key={label}><span>{label}</span><b>{data ? kg(value) : '—'}</b></div>)}</div>{data && <small className="flow-summary-foot">“Accepted into MRF” is accepted receipt weight. Process loss is recorded from the processing operation; current stock follows signed ledger movements.</small>}</section>;
 }
@@ -599,8 +660,8 @@ function AdminReportsPage() {
   async function load(selectedFilters = filters) { setLoading(true); setError(''); try { const query = insightParams(selectedFilters); const [filterResult, report] = await Promise.all([apiGet('/api/v1/admin/insights/filters'), apiGet(`/api/v1/admin/insights/reports/summary${query ? `?${query}` : ''}`)]); setOptions(filterResult.data); setData(report.data); } catch (caught) { setError(caught.message); } finally { setLoading(false); } }
   useEffect(() => { load(); }, []);
   const amounts = data?.quantitiesKg || {};
-  function exportReport() { if (!data) return; const q=Object.entries(filters).map(([key,value])=>`${key}: ${value}`).join('; ') || 'All available records'; const rows=[['SWM Portal operational report'],['Scope',q],['Metric','Quantity (kg)'],['Measured generation',amounts.generatedKg],['Collected',amounts.collectedKg],['MRF accepted receipt',amounts.receivedKg],['MRF dispatched',amounts.dispatchedKg],['Recovered output',amounts.recoveredKg],['Post-acceptance rejected',amounts.postAcceptanceRejectedKg],['Processing loss',amounts.processingLossKg],['Opening MRF stock',amounts.openingKg],['Closing MRF stock',amounts.closingKg],[],['Waste stream','Inward (kg)','Outward (kg)'],...data.materialFlowByCategory.map((item)=>[item.categoryName,item.inwardKg,item.outwardKg])]; downloadRowsCsv('swm-operational-report.csv',rows); }
-  return <section className="insight-page"><div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / REPORTS</div><h1>Operational reports<span className="title-period">.</span></h1><p>Track measured, collected and MRF material flows against their source records.</p></div><div className="insight-page-actions"><button className="button button-outline" onClick={()=>window.print()}>Print / Save PDF</button><button className="button button-green" disabled={!data} onClick={exportReport}>Download report CSV</button></div></div>{error && <div className="overview-error"><span>{error}</span><button className="text-button" onClick={load}>Retry</button></div>}<section className="statutory-admin-section"><div className="waste-toolbar"><div><span className="eyebrow">REPORT SCOPE</span><h2>Choose filters</h2><p>Daily logs use measured dates. Pickup and MRF movements use their recorded completion or movement timestamps.</p></div></div><InsightFilters filters={filters} setFilters={setFilters} options={options} onSubmit={load}/></section>
+  function exportReport() { if (!data) return; const q=Object.entries(filters).map(([key,value])=>`${key}: ${value}`).join('; ') || 'All available records'; const rows=[['SWM Portal operational report'],['Scope',q],['Metric','Quantity (kg)'],['Measured generation',amounts.generatedKg],['Collected',amounts.collectedKg],['MRF accepted receipt',amounts.receivedKg],['MRF dispatched',amounts.dispatchedKg],['Recovered output',amounts.recoveredKg],['Post-acceptance rejected',amounts.postAcceptanceRejectedKg],['Processing loss',amounts.processingLossKg],['Opening MRF stock',amounts.openingKg],['Closing MRF stock',amounts.closingKg],[],['Waste stream','Inward (kg)','Outward (kg)'],...data.materialFlowByCategory.map((item)=>[item.categoryName,item.inwardKg,item.outwardKg])]; downloadXlsx('swm-operational-report.xlsx',rows); }
+  return <section className="insight-page"><div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / REPORTS</div><h1>Operational reports<span className="title-period">.</span></h1><p>Track measured, collected and MRF material flows against their source records.</p></div><div className="insight-page-actions"><button className="button button-outline" onClick={()=>window.print()}>Print / Save PDF</button><button className="button button-green" disabled={!data} onClick={exportReport}>Download Excel workbook</button></div></div>{error && <div className="overview-error"><span>{error}</span><button className="text-button" onClick={load}>Retry</button></div>}<section className="statutory-admin-section"><div className="waste-toolbar"><div><span className="eyebrow">REPORT SCOPE</span><h2>Choose filters</h2><p>Daily logs use measured dates. Pickup and MRF movements use their recorded completion or movement timestamps.</p></div></div><InsightFilters filters={filters} setFilters={setFilters} options={options} onSubmit={load}/></section>
     <div className="insight-metrics">{[['Measured generation',amounts.generatedKg,'Form 3 measured entries'],['Collected',amounts.collectedKg,'Completed and client-confirmed pickup source weights'],['MRF accepted receipt',amounts.receivedKg,'Accepted material added to MRF inventory'],['MRF dispatched',amounts.dispatchedKg,'Dispatch quantities allocated from stock'],['Recovered output',amounts.recoveredKg,'Material created by processing'],['Post-acceptance rejected',amounts.postAcceptanceRejectedKg,'Audited stock rejected after receipt'],['Processing loss',amounts.processingLossKg,'Input less recovered output'],['Opening MRF stock',amounts.openingKg,'Balance immediately before start date'],['Closing MRF stock',amounts.closingKg,'Balance at end of date range']].map(([label,value,hint])=><article key={label}><span>{label}</span><strong>{loading?'—':value == null ? 'Not attributed' : kg(value)}</strong><small>{hint}</small></article>)}</div>
     {data && <section className="statutory-admin-section"><div className="waste-toolbar"><div><span className="eyebrow">CATEGORY MOVEMENTS</span><h2>Material flow by stream</h2><p>Inbound and outbound MRF ledger weights in the selected range. Client-specific breakdown is reflected in the totals above.</p></div></div>{filters.clientId ? <div className="waste-empty">Category-wide MRF movement is omitted when a single client is selected because dispatches can be pooled across client lots.</div> : data.materialFlowByCategory.length ? <div className="waste-table-wrap"><table className="client-table"><thead><tr><th>WASTE STREAM</th><th>INWARD</th><th>OUTWARD</th><th>NET MOVEMENT</th></tr></thead><tbody>{data.materialFlowByCategory.map((item)=><tr key={item.categoryId}><td>{item.categoryName}</td><td>{kg(item.inwardKg)}</td><td>{kg(item.outwardKg)}</td><td>{kg(Number(item.inwardKg)-Number(item.outwardKg))}</td></tr>)}</tbody></table></div>:<div className="waste-empty">No category movement records in this range.</div>}</section>}
     {data && <section className="statutory-admin-section"><div className="waste-toolbar"><div><span className="eyebrow">CURRENT STOCK CONTROL</span><h2>Ledger reconciliation</h2><p>Compares each facility and stream’s ledger balance with receipt-lot balances after FIFO dispatch allocations.</p></div><span className={`status-pill ${data.reconciliation.length?'status-pending':'status-active'}`}>{filters.clientId?'Not scoped to one client':data.reconciliation.length?`${data.reconciliation.length} exception${data.reconciliation.length===1?'':'s'}`:'Reconciled'}</span></div>{filters.clientId?<div className="waste-empty">Stock reconciliation is facility-wide; clear the client filter to inspect it.</div>:data.reconciliation.length?<div className="waste-table-wrap"><table className="client-table"><thead><tr><th>FACILITY</th><th>WASTE STREAM</th><th>LEDGER BALANCE</th><th>SOURCE LOT BALANCE</th><th>DIFFERENCE</th></tr></thead><tbody>{data.reconciliation.map((item)=><tr key={`${item.facilityId}-${item.categoryId}`}><td>{item.facilityName}</td><td>{item.categoryName}</td><td>{kg(item.ledgerKg)}</td><td>{kg(item.sourceLotKg)}</td><td><b>{kg(item.differenceKg)}</b></td></tr>)}</tbody></table></div>:<div className="waste-empty"><b>Inventory balances reconcile</b><span>No negative stock or receipt-lot discrepancy is currently recorded.</span></div>}</section>}
@@ -632,12 +693,12 @@ function AdminCompliancePage() {
   }
   async function runReminders() {
     setBusy(true); setError(''); setFlash(null);
-    try { const result = await apiMutate('/api/v1/admin/compliance/run', 'POST', {}); setFlash({ type: 'success', text: `${result.message} ${result.data.notificationsCreated} client notification(s) created from ${result.data.examined} finding(s).` }); await load(); }
+    try { const result = await apiMutate('/api/v1/admin/compliance/run', 'POST', {}); setFlash({ type: 'success', text: `${result.message} ${result.data.notificationsCreated} notification(s) created from ${result.data.examined} finding(s).` }); await load(); }
     catch (caught) { setError(caught.message); }
     finally { setBusy(false); }
   }
   return <section className="insight-page compliance-page">
-    <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / COMPLIANCE</div><h1>Compliance alerts<span className="title-period">.</span></h1><p>Review statutory document expiry and approved Form 2 weight thresholds.</p></div><div className="insight-page-actions"><button className="button button-outline" onClick={load} disabled={loading || busy}>Refresh findings</button><button className="button button-green" onClick={runReminders} disabled={busy || loading || !rules.some((rule) => rule.enabled)}>{busy ? 'Working…' : 'Run daily reminders'}</button></div></div>
+    <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / COMPLIANCE</div><h1>Compliance alerts<span className="title-period">.</span></h1><p>Review statutory document expiry, Form 2 thresholds, overdue pickups and stale location sessions.</p></div><div className="insight-page-actions"><button className="button button-outline" onClick={load} disabled={loading || busy}>Refresh findings</button><button className="button button-green" onClick={runReminders} disabled={busy || loading}>{busy ? 'Working…' : 'Run alert check'}</button></div></div>
     {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>} {error && <Flash flash={{ type: 'error', text: error }} onDismiss={() => setError('')}/>}
     <section className="statutory-admin-section"><div className="waste-toolbar"><div><span className="eyebrow">ALERT RULES</span><h2>Configure compliance checks</h2><p>Disabled rules are saved without sending client notifications. Use “all” to include every document type or waste stream.</p></div><span className="status-pill status-active">{rules.filter((rule) => rule.enabled).length} enabled</span></div>
       <form className="insight-filters compliance-rule-form" onSubmit={saveRule}>
@@ -649,10 +710,10 @@ function AdminCompliancePage() {
         <label className="compliance-toggle"><input type="checkbox" checked={form.enabled} onChange={(event) => setForm({ ...form, enabled: event.target.checked })}/> Enable this rule</label>
         <div className="insight-filter-actions"><button className="button button-green" disabled={busy}>{busy ? 'Saving…' : 'Save alert rule'}</button></div>
       </form>
-      {loading ? <div className="waste-empty">Loading alert rules…</div> : rules.length ? <div className="waste-table-wrap"><table className="client-table"><thead><tr><th>RULE</th><th>CHECK</th><th>SCOPE</th><th>LEAD TIME</th><th>REPEAT</th><th>STATUS</th></tr></thead><tbody>{rules.map((rule) => <tr key={rule.id}><td><b>{rule.ruleKey}</b></td><td>{rule.ruleType === 'document_expiry' ? 'Document expiry' : 'Weight threshold'}</td><td>{rule.subjectType}</td><td>{rule.ruleType === 'document_expiry' ? `${rule.daysBefore} days` : 'Threshold breach'}</td><td>{rule.repeatEveryDays ? `Every ${rule.repeatEveryDays} days` : 'Once'}</td><td><span className={`status-pill ${rule.enabled ? 'status-active' : ''}`}>{rule.enabled ? 'Enabled' : 'Disabled'}</span></td></tr>)}</tbody></table></div> : <div className="waste-empty">No alert rules configured. Save a rule above to start reviewing compliance findings.</div>}
+      {loading ? <div className="waste-empty">Loading alert rules…</div> : rules.length ? <div className="waste-table-wrap"><table className="client-table"><thead><tr><th>RULE</th><th>CHECK</th><th>SCOPE</th><th>LEAD TIME</th><th>REPEAT</th><th>STATUS</th></tr></thead><tbody>{rules.map((rule) => <tr key={rule.id}><td><b>{rule.ruleKey}</b></td><td>{rule.ruleType === 'document_expiry' ? 'Document expiry' : 'Weight threshold'}</td><td>{rule.subjectType}</td><td>{rule.ruleType === 'document_expiry' ? `${rule.daysBefore} days` : 'Threshold breach'}</td><td>{rule.repeatEveryDays ? `Every ${rule.repeatEveryDays} days` : 'Once'}</td><td><span className={`status-pill ${rule.enabled ? 'status-active' : ''}`}>{rule.enabled ? 'Enabled' : 'Disabled'}</span></td></tr>)}</tbody></table></div> : <div className="waste-empty">No configurable compliance rules yet. Overdue-pickup and stale-location alerts run independently when reminders are enabled.</div>}
     </section>
-    <section className="statutory-admin-section"><div className="waste-toolbar"><div><span className="eyebrow">CURRENT FINDINGS</span><h2>Items requiring attention</h2><p>Findings are generated from approved statutory documents and recent measured records.</p></div><span className="status-pill status-pending">{findings.length} shown</span></div>
-      {loading ? <div className="waste-empty">Checking compliance records…</div> : findings.length ? <div className="statutory-list">{findings.map((item) => <article className="statutory-card compliance-finding" key={`${item.ruleId}-${item.sourceType}-${item.sourceId}`}><div className="statutory-card-main"><div><span className="eyebrow">{item.sourceType.replaceAll('_', ' ')} · RECORD #{item.sourceId} · {item.ruleKey}</span><h3>{item.title}</h3><p><b>{item.clientName}</b> · {item.clientEmail}</p><p>{item.message}</p></div><span className={`status-pill ${item.severity === 'error' ? 'status-disabled' : 'status-pending'}`}>{item.severity}</span></div></article>)}</div> : <div className="waste-empty"><b>No current findings</b><span>Enable an alert rule to show expiring documents and threshold breaches here.</span></div>}
+    <section className="statutory-admin-section"><div className="waste-toolbar"><div><span className="eyebrow">CURRENT FINDINGS</span><h2>Items requiring attention</h2><p>Findings include documents, measured weights, scheduled pickups and active GPS sessions.</p></div><span className="status-pill status-pending">{findings.length} shown</span></div>
+      {loading ? <div className="waste-empty">Checking compliance records…</div> : findings.length ? <div className="statutory-list">{findings.map((item) => <article className="statutory-card compliance-finding" key={`${item.ruleId ?? item.sourceType}-${item.sourceType}-${item.sourceId}`}><div className="statutory-card-main"><div><span className="eyebrow">{item.sourceType.replaceAll('_', ' ')} · RECORD #{item.sourceId} · {item.ruleKey || 'automatic'}</span><h3>{item.title}</h3><p><b>{item.clientName}</b>{item.clientEmail ? ` · ${item.clientEmail}` : ''}</p><p>{item.message}</p></div><span className={`status-pill ${item.severity === 'error' ? 'status-disabled' : 'status-pending'}`}>{item.severity}</span></div></article>)}</div> : <div className="waste-empty"><b>No current findings</b><span>Document and weight alerts follow enabled rules. Overdue-pickup and stale-location alerts are checked automatically.</span></div>}
     </section>
   </section>;
 }
@@ -913,7 +974,7 @@ function AdminDailyWasteLogsPage() {
     {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>}
     {error && <Flash flash={{ type: 'error', text: error }}/>}
     <section className="pickup-admin-section"><div className="waste-toolbar"><div><span className="eyebrow">COLLECTION OPERATIONS</span><h2>Pickup requests</h2><p>Requests are tied to measured source records. Assign an active driver, vehicle and time.</p></div><span className="status-pill status-active">{pickups.length} {pickups.length === 1 ? 'request' : 'requests'}</span></div>
-      {pickupError && <><Flash flash={{ type: 'error', text: pickupError }}/><p className="pickup-driver-note">Pickup scheduling is temporarily unavailable. Confirm migrations 005–008 are applied to the same database the server uses, then refresh this page.</p></>}
+      {pickupError && <><Flash flash={{ type: 'error', text: pickupError }}/><p className="pickup-driver-note">Pickup scheduling and live tracking are temporarily unavailable. Check <code>/ready</code> for a missing schema update, then refresh this page.</p></>}
       {loading ? <div className="waste-empty">Loading pickup queue…</div> : pickups.length ? <div className="pickup-admin-list">{pickups.map((pickup) => <article className="pickup-admin-card" key={pickup.id}><div className="pickup-admin-heading"><div><span className="eyebrow">PICKUP #{pickup.id} · {pickup.clientName}</span><h3>{pickup.allocations.reduce((sum, row) => sum + Number(row.requestedWeightKg), 0).toLocaleString('en-IN',{maximumFractionDigits:3})} kg requested</h3></div><span className={`status-pill ${pickup.status === 'assigned' || pickup.status === 'completed' ? 'status-active' : ''}`}>{pickup.status.replaceAll('_', ' ')}</span></div><div className="pickup-source-chips">{pickup.allocations.map((row) => <span key={row.dailyLogId}>{row.categoryName} · {Number(row.requestedWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg</span>)}</div>{pickup.status === 'requested' ? <form className="pickup-assignment-form" onSubmit={(event) => assignPickup(event, pickup)}><label className="profile-field"><span>Delivery staff <b>*</b><small>{drivers.length} active account{drivers.length === 1 ? '' : 's'}</small></span><select required value={assignments[pickup.id]?.driverUserId || ''} onChange={(event) => setAssignments((current) => ({ ...current, [pickup.id]: { ...current[pickup.id], driverUserId: event.target.value } }))}><option value="">Choose delivery staff</option>{drivers.map((driver) => <option value={driver.id} key={driver.id}>{driver.name} � {driver.email}</option>)}</select></label><label className="profile-field"><span>Vehicle number <b>*</b></span><input required minLength="2" maxLength="32" value={assignments[pickup.id]?.vehicleNumber || ''} onChange={(event) => setAssignments((current) => ({ ...current, [pickup.id]: { ...current[pickup.id], vehicleNumber: event.target.value } }))}/></label><label className="profile-field"><span>Scheduled time <b>*</b></span><input required type="datetime-local" value={assignments[pickup.id]?.scheduledAt || ''} onChange={(event) => setAssignments((current) => ({ ...current, [pickup.id]: { ...current[pickup.id], scheduledAt: event.target.value } }))}/></label><button className="button button-green" disabled={busyPickupId === pickup.id || !drivers.length}>{busyPickupId === pickup.id ? 'Assigning…' : 'Assign pickup'} <Icon name="check" size={14}/></button></form> : <div className="pickup-assigned-summary"><b>{pickup.driverName || 'Driver assigned'}</b><span>{pickup.vehicleNumber || 'Vehicle pending'} · {pickup.scheduledAt ? new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(pickup.scheduledAt)) : 'Schedule pending'}</span></div>}{pickup.submission && <><div className="pickup-submission-review"><b>Driver report · {Number(pickup.submission.actualWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg</b><span>Location check: {pickup.submission.gpsCheck.replaceAll('_', ' ')} · ±{Number(pickup.submission.gpsAccuracyM).toFixed(0)} m</span><span>Photo: {pickup.photoUploaded ? <a className="pickup-photo-link" href={"/api/v1/pickup-evidence/" + pickup.id + "/photo"} target="_blank" rel="noreferrer">Open private photo</a> : pickup.submission.photoStatus.replaceAll('_', ' ')} · Client confirmation: {pickup.submission.clientConfirmationStatus}</span>{pickup.submission.clientConfirmationRemarks && <small>Client follow-up: {pickup.submission.clientConfirmationRemarks}</small>}{pickup.submission.notes && <small>Driver note: {pickup.submission.notes}</small>}{pickup.submission.reviewRemarks && <small>Review note: {pickup.submission.reviewRemarks}</small>}</div>{['driver_picked','exception'].includes(pickup.status) && <form className="pickup-review-form" onSubmit={(event) => reviewPickup(event, pickup, 'reviewed')}><label className="profile-field"><span>Review note <small>Required when flagging an exception</small></span><textarea rows="2" maxLength="1000" value={assignments[pickup.id]?.reviewRemarks || ''} onChange={(event) => setAssignments((current) => ({ ...current, [pickup.id]: { ...current[pickup.id], reviewRemarks: event.target.value } }))}/></label><div><button className="button button-green" disabled={busyPickupId === pickup.id || pickup.submission.gpsCheck !== 'inside'}>{busyPickupId === pickup.id ? 'Saving review…' : 'Review evidence and reopen confirmation'}</button><button type="button" className="button button-outline" disabled={busyPickupId === pickup.id} onClick={(event) => reviewPickup(event, pickup, 'exception')}>Flag exception</button></div><small>Accepting an exact-weight, in-geofence report sends it to the client for receipt confirmation. A dispute returns it here for follow-up.</small></form>}</>}</article>)}</div> : <div className="waste-empty"><b>No pickup requests to schedule</b><span>Client requests will appear here when they allocate measured Form 3 records.</span></div>}
       {!loading && pickups.some((pickup) => pickup.status === 'requested') && !drivers.length && <div className="pickup-driver-note">No active delivery staff are available for assignment. <Link to="/admin/drivers">Create or activate a driver account →</Link></div>}
     </section>
@@ -934,6 +995,57 @@ function DriverPickupCard({ pickup, onSubmitted }) {
   const [photoFile, setPhotoFile] = useState(null);
   const [photoUploaded, setPhotoUploaded] = useState(Boolean(pickup.photoUploaded));
   const [error, setError] = useState('');
+  const [trackingStatus, setTrackingStatus] = useState(pickup.trackingStatus || 'not_started');
+  const [trackingBusy, setTrackingBusy] = useState(false);
+  const [trackingLastSent, setTrackingLastSent] = useState(null);
+  const watchIdRef = useRef(null);
+  const trackingTokenRef = useRef(null);
+  const lastSentAtRef = useRef(0);
+  function stopBrowserWatch() {
+    if (watchIdRef.current !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchIdRef.current);
+    watchIdRef.current = null;
+    trackingTokenRef.current = null;
+  }
+  async function startLiveTracking() {
+    setError('');
+    if (!consent) { setError('Confirm the tracking notice before sharing pickup location.'); return; }
+    if (!navigator.geolocation || !window.isSecureContext) { setError('Live location needs a location-enabled device and a secure HTTPS page (localhost is allowed for development).'); return; }
+    setTrackingBusy(true);
+    try {
+      const started = await apiMutate(`/api/v1/driver/pickups/${pickup.id}/tracking/start`, 'POST', { consent: true });
+      const { uploadToken, uploadUrl } = started.data;
+      stopBrowserWatch();
+      trackingTokenRef.current = uploadToken;
+      lastSentAtRef.current = 0;
+      setTrackingStatus('active');
+      watchIdRef.current = navigator.geolocation.watchPosition(async ({ coords, timestamp }) => {
+        const capturedAt = Number(timestamp) || Date.now();
+        setLocation({ gpsLat: coords.latitude, gpsLng: coords.longitude, gpsAccuracyM: coords.accuracy, gpsCapturedAt: new Date(capturedAt).toISOString() });
+        if (capturedAt - lastSentAtRef.current < 15_000 || !trackingTokenRef.current) return;
+        lastSentAtRef.current = capturedAt;
+        try {
+          const response = await fetch(uploadUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-SWM-Tracking-Token': trackingTokenRef.current },
+            body: JSON.stringify({ latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy, speed: coords.speed, bearing: coords.heading, time: capturedAt }),
+          });
+          if (!response.ok) throw new Error('The tracking session expired. Start location sharing again.');
+          setTrackingLastSent(new Date(capturedAt));
+        } catch (caught) { setError(caught.message || 'Location could not be sent. Check your connection.'); }
+      }, (caught) => setError(caught.code === 1 ? 'Location permission was denied. Allow location in your device settings.' : 'A live location update failed. Check device location and retry.'), { enableHighAccuracy: true, maximumAge: 5_000, timeout: 20_000 });
+    } catch (caught) { setError(caught.message || 'Live tracking could not be started.'); }
+    finally { setTrackingBusy(false); }
+  }
+  async function pauseLiveTracking() {
+    setTrackingBusy(true); setError('');
+    try {
+      stopBrowserWatch();
+      const response = await apiMutate(`/api/v1/driver/pickups/${pickup.id}/tracking/stop`, 'POST', {});
+      setTrackingStatus(response.data.trackingStatus || 'paused');
+    } catch (caught) { setError(caught.message || 'Location sharing could not be paused.'); }
+    finally { setTrackingBusy(false); }
+  }
+  useEffect(() => () => stopBrowserWatch(), []);
   async function captureLocation() {
     setError('');
     if (!consent) { setError('Confirm that you agree to share this one-time pickup location.'); return; }
@@ -972,10 +1084,10 @@ function DriverPickupCard({ pickup, onSubmitted }) {
     <div className="pickup-admin-heading"><div><span className="eyebrow">PICKUP #{pickup.id} · {pickup.clientName}</span><h3>{pickup.vehicleNumber}</h3></div><span className={`status-pill ${pickup.status === 'assigned' ? 'status-active' : ''}`}>{pickup.status.replaceAll('_', ' ')}</span></div>
     <p className="driver-schedule-line">{pickup.scheduledAt ? new Intl.DateTimeFormat('en-IN',{dateStyle:'full',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(pickup.scheduledAt)) : 'Schedule pending'} · India / IST</p>
     <div className="pickup-source-chips">{pickup.allocations.map((row) => <span key={row.dailyLogId}>{row.categoryName} · {Number(row.requestedWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg requested</span>)}</div>
-    {pickup.submitted ? <p className="driver-next-step">Collection details were submitted. Photo evidence is not configured and client confirmation remains pending; an administrator must review before the workflow can close.</p> : <form className="driver-submission-form" onSubmit={submit}>
+    <section className="driver-tracking-panel"><div><span className="eyebrow">PICKUP LOCATION SHARING</span><h3>{trackingStatus === 'active' ? 'Location sharing is on' : 'Share live pickup location'}</h3><p>This web page sends an update about every 15 seconds while open. The browser cannot guarantee updates after the screen locks or the page closes; continuous background tracking requires the installed mobile app.</p><label className="driver-location-consent"><input type="checkbox" checked={consent} onChange={(event) => { setConsent(event.target.checked); if (!event.target.checked && trackingStatus === 'active') pauseLiveTracking(); }} disabled={trackingBusy}/><span>I consent to share location for this assigned pickup. I can pause sharing at any time.</span></label><div className="driver-location-actions"><button type="button" className={trackingStatus === 'active' ? 'button button-outline' : 'button button-green'} onClick={trackingStatus === 'active' ? pauseLiveTracking : startLiveTracking} disabled={trackingBusy || (!consent && trackingStatus !== 'active')}>{trackingBusy ? 'Updating…' : trackingStatus === 'active' ? 'Pause location sharing' : 'Start live location'}</button><span>{trackingLastSent ? `Last sent ${new Intl.DateTimeFormat('en-IN',{timeStyle:'short',timeZone:'Asia/Kolkata'}).format(trackingLastSent)} · India / IST` : trackingStatus === 'active' ? 'Active session · waiting for a fresh position' : trackingStatus === 'paused' ? 'Location sharing paused' : 'No location is shared until you start it'}</span></div></div></section>
+    {pickup.submitted ? <p className="driver-next-step">Collection details were submitted. Client confirmation remains pending; an administrator must review before the workflow can close.</p> : <form className="driver-submission-form" onSubmit={submit}>
       <div className="driver-measured-rows">{pickup.allocations.map((row) => <label className="profile-field" key={row.dailyLogId}><span>{row.categoryName} · source #{row.dailyLogId} <small>{Number(row.requestedWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg requested</small></span><div className="unit-input"><input required type="number" min="0" max="1000000000" step="0.001" value={weights[row.dailyLogId]} onChange={(event) => setWeights((current) => ({ ...current, [row.dailyLogId]: event.target.value }))} placeholder="Actual collected weight" disabled={busy}/><i>kg</i></div></label>)}</div>
       <div className="profile-fields driver-evidence-fields"><label className="profile-field"><span>Moisture content <small>Optional</small></span><div className="unit-input"><input type="number" min="0" max="100" step="0.01" value={moisture} onChange={(event) => setMoisture(event.target.value)} placeholder="0–100" disabled={busy}/><i>%</i></div></label><label className="profile-field"><span>Vendor / collection agency <small>Optional</small></span><input maxLength="190" value={vendorName} onChange={(event) => setVendorName(event.target.value)} disabled={busy}/></label><label className="profile-field profile-span"><span>Driver notes <small>Optional</small></span><textarea rows="2" maxLength="1000" value={notes} onChange={(event) => setNotes(event.target.value)} disabled={busy}/></label></div>
-      <label className="driver-location-consent"><input type="checkbox" checked={consent} onChange={(event) => { setConsent(event.target.checked); if (!event.target.checked) setLocation(null); }} disabled={busy}/><span>I agree to share my current location once for this pickup submission. This page does not track me in the background.</span></label>
       <div className="driver-location-actions"><button type="button" className="button button-outline" onClick={captureLocation} disabled={busy || !consent}>{location ? 'Refresh one-time location' : 'Share current location'}</button><span>{location ? `Location captured · ±${Math.round(location.gpsAccuracyM)} m accuracy` : 'Location is required for submission'}</span></div>
       {error && <Flash flash={{ type: 'error', text: error }}/>}
       <div className="driver-photo-upload"><label className="profile-field"><span>Pickup photo <b>*</b><small>JPEG, PNG or WebP · up to 5 MB</small></span><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => setPhotoFile(event.target.files?.[0] || null)} disabled={busy || uploadingPhoto || photoUploaded}/></label>{photoUploaded ? <div className="driver-upload-status"><span>Private photo attached</span><a href={`/api/v1/pickup-evidence/${pickup.id}/photo`} target="_blank" rel="noreferrer">Open photo</a></div> : <button type="button" className="button button-outline" onClick={uploadPhoto} disabled={busy || uploadingPhoto || !photoFile}>{uploadingPhoto ? 'Uploading securely…' : 'Upload private photo'}</button>}</div>
@@ -1001,6 +1113,53 @@ function DriverPickupsPage() {
     <div className="page-title-row"><div><div className="eyebrow">DRIVER WORKSPACE / FORM 3</div><h1>My pickup assignments<span className="title-period">.</span></h1><p>Collection work assigned to your account. Only your active assignments are shown here.</p></div><button className="button button-outline" onClick={load} disabled={loading}>Refresh assignments</button></div>
     {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>} {error && <Flash flash={{ type: 'error', text: error }}/>}
     {loading ? <div className="waste-empty">Loading your assignments…</div> : pickups.length ? <div className="driver-pickup-list">{pickups.map((pickup) => <DriverPickupCard key={pickup.id} pickup={pickup} onSubmitted={async (message) => { setFlash({ type: 'success', text: message }); await load(); }}/>)}</div> : <div className="waste-empty waste-empty-full"><b>No active assignments</b><span>New work will appear here after an administrator assigns a pickup to your account.</span></div>}
+  </section>;
+}
+
+function AdminPickupTrackingPage() {
+  const [sessions, setSessions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [lastRefresh, setLastRefresh] = useState(null);
+  async function load() {
+    setError('');
+    try {
+      const response = await apiGet('/api/v1/admin/pickups/tracking');
+      setSessions(response.data.sessions || []);
+      setLastRefresh(new Date());
+    } catch (caught) { setError(caught.message || 'Pickup location data could not be loaded.'); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => {
+    load();
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') load(); }, 15_000);
+    const onVisibility = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisibility); };
+  }, []);
+  const activeCount = sessions.filter((item) => item.trackingStatus === 'active').length;
+  const staleCount = sessions.filter((item) => item.trackingStatus === 'active' && (!item.capturedAt || Date.now() - new Date(item.capturedAt).getTime() > 60_000)).length;
+  function formatTime(value) {
+    if (!value) return 'No position received';
+    const raw = typeof value === 'string' && /^\d{4}-\d\d-\d\d \d/.test(value) ? `${value.replace(' ', 'T')}Z` : value;
+    const time = new Date(raw);
+    return Number.isNaN(time.valueOf()) ? 'Time unavailable' : new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(time);
+  }
+  return <section className="waste-page admin-tracking-page">
+    <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / COLLECTION OPERATIONS</div><h1>Live pickup tracking<span className="title-period">.</span></h1><p>Consent-based location updates for active collection assignments. Refreshes every 15 seconds while this page is visible.</p></div><button className="button button-outline" onClick={load} disabled={loading}>Refresh locations</button></div>
+    {error && <Flash flash={{ type: 'error', text: error }}/>}
+    <div className="tracking-summary"><article><span>ACTIVE SESSIONS</span><b>{loading && !lastRefresh ? '—' : activeCount}</b><small>Driver has started sharing for an assigned pickup</small></article><article><span>STALE UPDATES</span><b>{loading && !lastRefresh ? '—' : staleCount}</b><small>No location received in the last 60 seconds</small></article><article><span>VISIBLE RECORDS</span><b>{loading && !lastRefresh ? '—' : sessions.length}</b><small>Active and paused sessions · maximum 200</small></article></div>
+    <section className="statutory-admin-section tracking-register"><div className="waste-toolbar"><div><span className="eyebrow">DRIVER LOCATION REGISTER</span><h2>Pickup sessions</h2><p>Coordinates are limited to authorized administrators and scoped supervisors. Select a map link only when you need to inspect a position.</p></div><span className="record-label">{lastRefresh ? `UPDATED ${formatTime(lastRefresh)}` : 'AWAITING DATA'}</span></div>
+      {loading && !lastRefresh ? <div className="waste-empty">Loading location sessions…</div> : sessions.length ? <div className="waste-table-wrap"><table className="client-table tracking-table"><thead><tr><th>PICKUP / CLIENT</th><th>DRIVER / VEHICLE</th><th>TRACKING</th><th>LAST POSITION · IST</th><th>GEOFENCE</th><th>MAP</th></tr></thead><tbody>{sessions.map((item) => {
+        const timestamp = item.capturedAt ? new Date(typeof item.capturedAt === 'string' && /^\d{4}-\d\d-\d\d \d/.test(item.capturedAt) ? `${item.capturedAt.replace(' ', 'T')}Z` : item.capturedAt).getTime() : 0;
+        const stale = item.trackingStatus === 'active' && (!timestamp || Date.now() - timestamp > 60_000);
+        const hasPoint = item.latitude != null && item.longitude != null;
+        const coordinates = hasPoint ? `${Number(item.latitude).toFixed(6)}, ${Number(item.longitude).toFixed(6)}` : '';
+        const mapUrl = hasPoint ? `https://www.openstreetmap.org/?mlat=${encodeURIComponent(item.latitude)}&mlon=${encodeURIComponent(item.longitude)}#map=16/${encodeURIComponent(item.latitude)}/${encodeURIComponent(item.longitude)}` : null;
+        return <tr key={item.sessionId}><td><b>Pickup #{item.pickupId}</b><small className="table-subline">{item.clientName}</small></td><td><b>{item.driverName}</b><small className="table-subline">{item.vehicleNumber || 'Vehicle not recorded'}</small></td><td><span className={`status-pill ${stale ? 'status-pending' : item.trackingStatus === 'active' ? 'status-active' : ''}`}><i/>{stale ? 'Stale location' : item.trackingStatus}</span><small className="table-subline">{item.pickupStatus?.replaceAll('_', ' ')}</small></td><td>{hasPoint ? <><b>{formatTime(item.capturedAt)}</b><small className="table-subline">{coordinates} · ±{Math.round(Number(item.accuracyM))} m</small></> : 'Waiting for first position'}</td><td><span className={`status-pill ${item.geofenceStatus === 'inside' ? 'status-active' : item.geofenceStatus === 'outside' ? 'status-pending' : ''}`}>{item.geofenceStatus || 'unknown'}</span><small className="table-subline">Start: {item.originGeofenceStatus || 'unknown'}</small></td><td>{mapUrl ? <a className="pickup-photo-link" href={mapUrl} target="_blank" rel="noreferrer">Open map ↗</a> : '—'}</td></tr>;
+      })}</tbody></table></div> : <div className="waste-empty"><b>No pickup location sessions</b><span>When a driver consents and starts location sharing for an assigned pickup, the session appears here.</span></div>}
+    </section>
+    <p className="tracking-privacy-note">Location history is operationally sensitive. This web screen can display updates while the driver’s browser shares them; it does not itself provide guaranteed background tracking after a phone is locked or the browser is closed.</p>
   </section>;
 }
 
@@ -1716,6 +1875,7 @@ export default function App() {
     <Route path="/admin/staff-access" element={<Protected admin><AdminStaffAccessPage/></Protected>}/>
     <Route path="/admin/clients/:id" element={<Protected admin><ClientDetail/></Protected>}/>
     <Route path="/admin/daily-waste-logs" element={<Protected admin><AdminDailyWasteLogsPage/></Protected>}/>
+    <Route path="/admin/pickup-tracking" element={<Protected admin><AdminPickupTrackingPage/></Protected>}/>
     <Route path="/admin/mrf" element={<Protected admin><AdminMrfPage/></Protected>}/>
     <Route path="/admin/reports" element={<Protected admin><AdminReportsPage/></Protected>}/>
     <Route path="/admin/compliance" element={<Protected admin><AdminCompliancePage/></Protected>}/>

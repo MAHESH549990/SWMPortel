@@ -1,7 +1,7 @@
 import { pool } from '../db/pool.js';
 import { env } from '../config/env.js';
 import { enqueueEmail, notifyUser } from './notifications.js';
-import { dateInTimeZone, dateOnly, documentExpirySeverity, exceedsWeightThreshold, reminderEventKey } from './compliance-utils.js';
+import { dateInTimeZone, dateOnly, documentExpirySeverity, exceedsWeightThreshold, operationalAlertEventKey, reminderEventKey, reminderRunKey } from './compliance-utils.js';
 
 async function findDocumentAlerts(today, rules) {
   const matchingRules = rules.filter((rule) => rule.ruleType === 'document_expiry');
@@ -71,6 +71,55 @@ async function findThresholdAlerts(today, rules) {
   }));
 }
 
+async function findOperationalAlerts(now) {
+  const cutoff = new Date(now.valueOf() - 15 * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+  const staleCutoff = new Date(now.valueOf() - 2 * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+  const [[overdueRows], [staleRows], [adminRows]] = await Promise.all([
+    pool.execute(
+      `SELECT p.id AS pickupId,p.client_user_id AS clientId,p.driver_user_id AS driverId,
+        p.vehicle_number AS vehicleNumber,p.scheduled_at AS scheduledAt,
+        c.name AS clientName,c.email AS clientEmail,d.name AS driverName,d.email AS driverEmail
+       FROM pickups p JOIN users c ON c.id=p.client_user_id JOIN users d ON d.id=p.driver_user_id
+       WHERE p.status='assigned' AND p.driver_user_id IS NOT NULL AND d.status='active' AND p.scheduled_at<?
+       ORDER BY p.scheduled_at ASC,p.id ASC LIMIT 500`, [cutoff],
+    ),
+    pool.execute(
+      `SELECT s.id AS sessionId,p.id AS pickupId,p.client_user_id AS clientId,p.driver_user_id AS driverId,
+        p.vehicle_number AS vehicleNumber,c.name AS clientName,c.email AS clientEmail,
+        d.name AS driverName,d.email AS driverEmail,s.last_location_at AS lastLocationAt
+       FROM pickup_location_tracking_sessions s JOIN pickups p ON p.id=s.pickup_id
+       JOIN users c ON c.id=p.client_user_id JOIN users d ON d.id=p.driver_user_id
+       WHERE s.status='active' AND p.status IN ('assigned','driver_picked','exception','supervisor_reviewed')
+         AND d.status='active' AND COALESCE(s.last_location_at,s.started_at)<?
+       ORDER BY COALESCE(s.last_location_at,s.started_at) ASC,s.id ASC LIMIT 500`, [staleCutoff],
+    ),
+    pool.execute("SELECT id,name,email FROM users WHERE role='admin' AND status='active' ORDER BY id LIMIT 100"),
+  ]);
+  const recipientsFor = (row) => {
+    const recipients = [
+      { userId: Number(row.clientId), role: 'client', name: row.clientName, email: row.clientEmail },
+      { userId: Number(row.driverId), role: 'driver', name: row.driverName, email: row.driverEmail },
+      ...adminRows.map((admin) => ({ userId: Number(admin.id), role: 'admin', name: admin.name, email: admin.email })),
+    ];
+    return recipients.filter((recipient, index) => recipients.findIndex((item) => item.userId === recipient.userId) === index);
+  };
+  const overdue = overdueRows.map((row) => ({
+    ruleId: null, ruleKey: 'automatic', sourceType: 'pickup_overdue', sourceId: Number(row.pickupId),
+    clientId: Number(row.clientId), clientName: row.clientName, clientEmail: row.clientEmail,
+    severity: 'warning', title: 'Scheduled pickup is overdue',
+    message: `Pickup #${row.pickupId} for ${row.clientName} is still assigned to ${row.driverName}${row.vehicleNumber ? ` (${row.vehicleNumber})` : ''} after its scheduled time.`,
+    recipients: recipientsFor(row),
+  }));
+  const stale = staleRows.map((row) => ({
+    ruleId: null, ruleKey: 'automatic', sourceType: 'pickup_gps_stale', sourceId: Number(row.sessionId),
+    clientId: Number(row.clientId), clientName: row.clientName, clientEmail: row.clientEmail,
+    severity: 'warning', title: 'Pickup location updates have stopped',
+    message: `Pickup #${row.pickupId} for ${row.clientName} has an active tracking session without a location update for at least two minutes. Check the driver’s connection and location permission.`,
+    recipients: recipientsFor(row),
+  }));
+  return [...overdue, ...stale];
+}
+
 export async function getComplianceFindings({ now = new Date(), limit = 200 } = {}) {
   const boundedLimit = Math.min(500, Math.max(1, Number(limit) || 200));
   const today = dateInTimeZone(now, env.appTimezone);
@@ -80,8 +129,7 @@ export async function getComplianceFindings({ now = new Date(), limit = 200 } = 
      FROM alert_rules WHERE enabled=1 ORDER BY id`,
   );
   const rules = ruleRows.map((rule) => ({ ...rule, id: Number(rule.id), daysBefore: Number(rule.daysBefore) }));
-  if (!rules.length) return { generatedAt: now.toISOString(), findings: [] };
-  const findings = [...await findDocumentAlerts(today, rules), ...await findThresholdAlerts(today, rules)]
+  const findings = [...await findDocumentAlerts(today, rules), ...await findThresholdAlerts(today, rules), ...await findOperationalAlerts(now)]
     .sort((a, b) => (a.daysRemaining ?? 999999) - (b.daysRemaining ?? 999999) || String(b.measuredOn || '').localeCompare(String(a.measuredOn || '')))
     .slice(0, boundedLimit);
   return { generatedAt: now.toISOString(), findings };
@@ -108,8 +156,7 @@ export async function saveComplianceRule(connection, rule, actorId) {
 }
 
 export async function runComplianceReminders({ actorId = null, requestId, now = new Date() } = {}) {
-  const today = dateInTimeZone(now, env.appTimezone);
-  const runKey = `compliance:${today}`;
+  const runKey = reminderRunKey(now, env.appTimezone);
   const connection = await pool.getConnection();
   let claimed = false;
   try {
@@ -134,22 +181,24 @@ export async function runComplianceReminders({ actorId = null, requestId, now = 
     await connection.beginTransaction();
     let notificationsCreated = 0;
     for (const finding of findings) {
-      const eventKey = reminderEventKey({ ruleId: finding.ruleId, kind: finding.sourceType, sourceId: finding.sourceId, repeatEveryDays: finding.repeatEveryDays, date: now, timeZone: env.appTimezone });
-      const created = await notifyUser(connection, {
-        userId: finding.clientId,
-        eventKey,
-        severity: finding.severity,
-        title: finding.title,
-        message: finding.message,
-        href: finding.sourceType === 'statutory_document' ? '/client/documents' : '/client/daily-waste-logs',
-      });
-      if (created) {
-        notificationsCreated += 1;
-        if (env.email.enabled && finding.clientEmail) {
-          await enqueueEmail(connection, {
-            eventKey, to: finding.clientEmail, subject: `SWM Portal: ${finding.title}`,
-            text: `${finding.clientName},\n\n${finding.message}\n\nSign in to the SWM Portal to review this item.`,
-          });
+      const recipients = finding.recipients || [{ userId: finding.clientId, role: 'client', name: finding.clientName, email: finding.clientEmail }];
+      for (const recipient of recipients) {
+        const eventKey = finding.recipients
+          ? operationalAlertEventKey({ kind: finding.sourceType, sourceId: finding.sourceId, userId: recipient.userId })
+          : reminderEventKey({ ruleId: finding.ruleId, kind: finding.sourceType, sourceId: finding.sourceId, repeatEveryDays: finding.repeatEveryDays, date: now, timeZone: env.appTimezone });
+        const href = finding.sourceType === 'statutory_document' ? '/client/documents'
+          : finding.sourceType === 'daily_waste_log' ? '/client/daily-waste-logs'
+            : recipient.role === 'admin' ? (finding.sourceType === 'pickup_gps_stale' ? '/admin/pickup-tracking' : '/admin/daily-waste-logs')
+              : recipient.role === 'driver' ? '/driver/pickups' : '/client/daily-waste-logs';
+        const created = await notifyUser(connection, { userId: recipient.userId, eventKey, severity: finding.severity, title: finding.title, message: finding.message, href });
+        if (created) {
+          notificationsCreated += 1;
+          if (env.email.enabled && recipient.email) {
+            await enqueueEmail(connection, {
+              eventKey, to: recipient.email, subject: `SWM Portal: ${finding.title}`,
+              text: `${recipient.name || finding.clientName},\n\n${finding.message}\n\nSign in to the SWM Portal to review this item.`,
+            });
+          }
         }
       }
     }

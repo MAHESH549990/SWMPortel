@@ -18,6 +18,7 @@ import dailyWasteLogRoutes from './routes/daily-waste-logs.js';
 import pickupRoutes from './routes/pickups.js';
 import adminPickupRoutes from './routes/admin-pickups.js';
 import driverPickupRoutes from './routes/driver-pickups.js';
+import driverLocationIngestRoutes from './routes/driver-location-ingest.js';
 import pickupEvidenceRoutes from './routes/pickup-evidence.js';
 import statutoryDocumentRoutes from './routes/statutory-documents.js';
 import adminDocumentRoutes from './routes/admin-documents.js';
@@ -128,6 +129,12 @@ export function createApp() {
     } catch (error) {
       return readinessFailure(res, error, '013_mrf_quality_and_recycler_receipts.sql');
     }
+    try {
+      await pool.query('SELECT id FROM pickup_location_tracking_sessions LIMIT 1');
+      await pool.query('SELECT id FROM pickup_location_points LIMIT 1');
+    } catch (error) {
+      return readinessFailure(res, error, '014_driver_live_location.sql');
+    }
     res.json({ status: 'ready' });
   });
 
@@ -168,6 +175,7 @@ export function createApp() {
   app.use('/api/v1/admin/pickups', adminPickupRoutes);
   app.use('/api/v1/admin/mrf', adminMrfRoutes);
   app.use('/api/v1/driver/pickups', driverPickupRoutes);
+  app.use('/api/v1/location-ingest', driverLocationIngestRoutes);
   app.use('/api/v1/pickup-evidence', pickupEvidenceRoutes);
   app.use('/api/v1/admin/waste', adminWasteRoutes);
   app.use('/api/v1/clients', profileRoutes);
@@ -205,6 +213,13 @@ export function createApp() {
     // This helps keep schema drift actionable without logging queries, values, or credentials.
     if (!env.production && error.code === 'ER_BAD_FIELD_ERROR' && typeof error.sqlMessage === 'string') {
       diagnostic.databaseMessage = error.sqlMessage.slice(0, 240);
+    }
+    // The live-location admin read has no request parameters or user-supplied
+    // SQL values. Keep TiDB's otherwise opaque 1105 diagnostic available in
+    // local development so a failed tracking query can be corrected safely.
+    if (!env.production && req.path === '/api/v1/admin/pickups/tracking' && error.code === 'ER_UNKNOWN_ERROR') {
+      const databaseMessage = error.sqlMessage || error.message;
+      if (typeof databaseMessage === 'string') diagnostic.databaseMessage = databaseMessage.slice(0, 240);
     }
     console.error(JSON.stringify(diagnostic));
     if (res.headersSent) return;

@@ -6,7 +6,7 @@
 2. Run `npm ci` from the repository root.
 3. Copy `.env.example` to `.env` for a new environment. In an existing environment, merge keys instead of overwriting working credentials. Keep `.env` out of Git and chat.
 4. Use an isolated development database and private test storage. Do not point test forms at the organization's live TiDB database.
-5. Apply reviewed SQL migrations `001`–`013` in numeric order to that isolated database. Stop on the first error and inspect table/column state before retrying; the MySQL client can continue after an error and leave a partially migrated schema.
+5. Apply reviewed SQL migrations `001`–`014` in numeric order to that isolated database. Stop on the first error and inspect table/column state before retrying; the MySQL client can continue after an error and leave a partially migrated schema. Migration 014 has not yet been validated on TiDB staging.
 6. Start the API with `npm run dev`. For Vite hot reload in a second terminal, run `npm run dev:web` and open the local address printed by Vite. For one-origin testing, build with `npm run build` and run `npm start`.
 
 ## Readiness and diagnostics

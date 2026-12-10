@@ -4,6 +4,7 @@ import { requireCsrf } from '../middleware/csrf.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
 import { pickupAssignmentSchema, pickupReviewSchema } from '../validators/pickup.js';
+import { getLatestPickupPoints } from '../services/pickup-location.js';
 
 const router = Router();
 router.use(requireUser, requireRole('admin'));
@@ -45,6 +46,31 @@ router.get('/', async (_req, res, next) => {
       pickup.allocations.push({ dailyLogId: Number(row.daily_waste_log_id), measuredOn: row.measured_on, categoryName: row.category_name, requestedWeightKg: Number(row.requested_weight_kg), collectedWeightKg: row.collected_weight_kg == null ? null : Number(row.collected_weight_kg) });
     }
     res.json({ data: { pickups: [...byId.values()], drivers: activeDrivers.map((d) => ({ id: Number(d.id), name: d.name, email: d.email })) } });
+  } catch (error) { next(error); }
+});
+
+router.get('/tracking', async (_req, res, next) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT s.id AS session_id,s.pickup_id,s.status AS tracking_status,s.started_at,s.last_location_at,
+        s.origin_geofence_status,p.status AS pickup_status,p.vehicle_number,c.name AS client_name,d.name AS driver_name
+       FROM pickup_location_tracking_sessions s JOIN pickups p ON p.id=s.pickup_id
+       JOIN users c ON c.id=p.client_user_id JOIN users d ON d.id=s.driver_user_id
+       WHERE s.status IN ('active','paused')
+       ORDER BY CASE WHEN s.status='active' THEN 0 ELSE 1 END,s.last_location_at DESC,s.id DESC LIMIT 200`,
+    );
+    const latestPoints = await getLatestPickupPoints(rows.map((row) => row.session_id));
+    res.json({ data: { sessions: rows.map((row) => {
+      const point = latestPoints.get(Number(row.session_id));
+      return {
+      sessionId: Number(row.session_id), pickupId: Number(row.pickup_id), trackingStatus: row.tracking_status,
+      pickupStatus: row.pickup_status, startedAt: row.started_at, lastLocationAt: row.last_location_at,
+      originGeofenceStatus: row.origin_geofence_status, clientName: row.client_name, driverName: row.driver_name,
+      vehicleNumber: row.vehicle_number, latitude: point?.latitude == null ? null : Number(point.latitude),
+      longitude: point?.longitude == null ? null : Number(point.longitude), accuracyM: point?.accuracy_m == null ? null : Number(point.accuracy_m),
+      capturedAt: point?.captured_at ?? null, geofenceStatus: point?.geofence_status ?? null,
+      };
+    }) } });
   } catch (error) { next(error); }
 });
 

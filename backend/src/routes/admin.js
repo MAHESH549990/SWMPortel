@@ -6,8 +6,15 @@ import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
 import { hashPassword } from '../auth/passwords.js';
 import { notifyUser } from '../services/notifications.js';
+import { dateInTimeZone } from '../services/compliance-utils.js';
 
 const router = Router();
+const nextIsoDate = (value, days) => {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+const istDayStartUtc = (value) => new Date(`${value}T00:00:00+05:30`).toISOString().slice(0, 19).replace('T', ' ');
 const statusSchema = z.object({ status: z.enum(['active', 'disabled']) });
 const profileReviewSchema = z.object({ decision: z.enum(['approved', 'rejected']), remarks: z.string().trim().max(1000).default('') });
 const driverCreateSchema = z.object({
@@ -71,6 +78,12 @@ router.patch('/drivers/:id/status', requireCsrf, async (req, res, next) => {
     if (!driver) { await connection.rollback(); return res.status(404).json({ error: { code: 'DRIVER_NOT_FOUND', message: 'Driver account was not found.' } }); }
     if (driver.status !== parsed.data.status) {
       await connection.execute('UPDATE users SET status=? WHERE id=?', [parsed.data.status, id]);
+        if (parsed.data.status === 'disabled') {
+          await connection.execute(
+            "UPDATE pickup_location_tracking_sessions SET status='completed',token_hash=NULL,ended_at=UTC_TIMESTAMP() WHERE driver_user_id=? AND status IN ('active','paused')",
+            [id],
+          );
+        }
       await connection.execute(
         'INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)',
         [req.user.id, id, 'driver.status_changed', JSON.stringify({ from: driver.status, to: parsed.data.status }), req.requestId],
@@ -84,6 +97,30 @@ router.patch('/drivers/:id/status', requireCsrf, async (req, res, next) => {
 
 router.get('/overview', async (_req, res, next) => {
   try {
+    const today = dateInTimeZone(new Date(), 'Asia/Kolkata');
+    const tomorrow = nextIsoDate(today, 1);
+    const weekStart = nextIsoDate(today, -6);
+    const monthHorizon = nextIsoDate(today, 31);
+    const [todayOperations, weeklyCollection] = await Promise.all([
+      pool.execute(
+        `SELECT
+          (SELECT CAST(COALESCE(SUM(l.measured_weight_kg),0) AS CHAR) FROM client_daily_waste_logs l WHERE l.measured_on=?) AS generated_today_kg,
+          (SELECT CAST(COALESCE(SUM(a.collected_weight_kg),0) AS CHAR) FROM pickups p JOIN pickup_driver_submissions s ON s.pickup_id=p.id JOIN pickup_log_allocations a ON a.pickup_id=p.id WHERE p.status='completed' AND s.client_confirmation_status='confirmed' AND s.client_confirmed_at>=? AND s.client_confirmed_at<?) AS collected_today_kg,
+          (SELECT CAST(COALESCE(SUM(GREATEST(a.requested_weight_kg-COALESCE(a.collected_weight_kg,0),0)),0) AS CHAR) FROM pickups p JOIN pickup_log_allocations a ON a.pickup_id=p.id WHERE p.status IN ('requested','assigned','driver_picked','exception','supervisor_reviewed')) AS pending_collection_kg,
+          (SELECT COUNT(*) FROM client_statutory_documents d WHERE d.status='approved' AND d.valid_until>=? AND d.valid_until<?) AS expiring_documents`,
+        [today, istDayStartUtc(today), istDayStartUtc(tomorrow), today, monthHorizon],
+      ),
+      pool.execute(
+        `SELECT CAST(DATE(DATE_ADD(s.client_confirmed_at, INTERVAL 330 MINUTE)) AS CHAR) AS collection_day,
+          CAST(COALESCE(SUM(a.collected_weight_kg),0) AS CHAR) AS collected_kg
+         FROM pickups p JOIN pickup_driver_submissions s ON s.pickup_id=p.id
+         JOIN pickup_log_allocations a ON a.pickup_id=p.id
+         WHERE p.status='completed' AND s.client_confirmation_status='confirmed'
+           AND s.client_confirmed_at>=? AND s.client_confirmed_at<?
+         GROUP BY DATE(DATE_ADD(s.client_confirmed_at, INTERVAL 330 MINUTE))`,
+        [istDayStartUtc(weekStart), istDayStartUtc(tomorrow)],
+      ),
+    ]);
     // Independent dashboard reads run concurrently: a serial await costs one full
     // network round trip to the remote TiDB instance for every count and list.
     const [totalsRows, pendingAccountRows, pendingProfileRows, pendingWasteRows, recentClientRows] = await Promise.all([
@@ -120,8 +157,23 @@ router.get('/overview', async (_req, res, next) => {
     const [pendingProfiles] = pendingProfileRows;
     const [pendingWaste] = pendingWasteRows;
     const [recentClients] = recentClientRows;
+    const [operationSummary] = todayOperations;
+    const [weeklyRows] = weeklyCollection;
+    const weeklyByDate = new Map(weeklyRows.map((row) => [String(row.collection_day).slice(0, 10), String(row.collected_kg || '0')]));
+    const weeklyTrend = Array.from({ length: 7 }, (_, index) => {
+      const date = nextIsoDate(weekStart, index);
+      return { date, collectedKg: weeklyByDate.get(date) || '0' };
+    });
     res.json({ data: {
       counts: Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, Number(value || 0)])),
+      operations: {
+        businessDate: today,
+        generatedTodayKg: String(operationSummary.generated_today_kg || '0'),
+        collectedTodayKg: String(operationSummary.collected_today_kg || '0'),
+        pendingCollectionKg: String(operationSummary.pending_collection_kg || '0'),
+        expiringDocuments: Number(operationSummary.expiring_documents || 0),
+        weeklyCollection: weeklyTrend,
+      },
       profileReviewsPending: Number(counts.profile_reviews_pending || 0),
       wasteReviewsPending: Number(counts.waste_reviews_pending || 0),
       pendingAccounts: pendingAccounts.map((row) => ({ ...row, id: Number(row.id) })),
