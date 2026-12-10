@@ -1679,6 +1679,645 @@
             "type": "string"
           }
         }
+      },
+      "ClientAccountRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "disabled"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ClientAccountCounts": {
+        "type": "object",
+        "required": [
+          "total",
+          "pending",
+          "active",
+          "disabled"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pending": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "disabled": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "AdminClientListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "users",
+              "counts"
+            ],
+            "properties": {
+              "users": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/components/schemas/ClientAccountRow"
+                }
+              },
+              "counts": {
+                "$ref": "#/components/schemas/ClientAccountCounts"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "AccountStatusResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "disabled"
+                ]
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "DriverRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "disabled"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DriverCounts": {
+        "type": "object",
+        "required": [
+          "total",
+          "active",
+          "disabled"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "disabled": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "DriverDirectoryResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "drivers",
+              "counts"
+            ],
+            "properties": {
+              "drivers": {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "$ref": "#/components/schemas/DriverRow"
+                }
+              },
+              "counts": {
+                "$ref": "#/components/schemas/DriverCounts"
+              }
+            }
+          }
+        }
+      },
+      "DriverCreatedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "driver"
+            ],
+            "properties": {
+              "driver": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name",
+                  "email",
+                  "status"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "status": {
+                    "type": "string",
+                    "const": "active"
+                  }
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminOverviewCounts": {
+        "type": "object",
+        "required": [
+          "total",
+          "active",
+          "pending",
+          "disabled",
+          "drivers_total",
+          "drivers_active",
+          "profile_reviews_pending",
+          "waste_reviews_pending"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pending": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "disabled": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "drivers_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "drivers_active": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "profile_reviews_pending": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "waste_reviews_pending": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "PendingClientAccount": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PendingProfileReview": {
+        "type": "object",
+        "required": [
+          "request_id",
+          "request_type",
+          "status",
+          "created_at",
+          "client_user_id",
+          "name",
+          "email",
+          "requestId",
+          "clientUserId"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "request_type": {
+            "type": "string",
+            "enum": [
+              "initial",
+              "edit"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "client_user_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "company_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientUserId": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "PendingWasteReview": {
+        "type": "object",
+        "required": [
+          "request_id",
+          "request_type",
+          "created_at",
+          "disclosure_id",
+          "client_user_id",
+          "client_name",
+          "email",
+          "category_name",
+          "requestId",
+          "disclosureId",
+          "clientUserId"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "request_type": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "disclosure_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "client_user_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "client_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "category_name": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "disclosureId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientUserId": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "AdminOverviewResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "counts",
+              "profileReviewsPending",
+              "wasteReviewsPending",
+              "pendingAccounts",
+              "pendingProfiles",
+              "pendingWaste",
+              "recentClients"
+            ],
+            "properties": {
+              "counts": {
+                "$ref": "#/components/schemas/AdminOverviewCounts"
+              },
+              "profileReviewsPending": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "wasteReviewsPending": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "pendingAccounts": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "$ref": "#/components/schemas/PendingClientAccount"
+                }
+              },
+              "pendingProfiles": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "$ref": "#/components/schemas/PendingProfileReview"
+                }
+              },
+              "pendingWaste": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "$ref": "#/components/schemas/PendingWasteReview"
+                }
+              },
+              "recentClients": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "$ref": "#/components/schemas/ClientAccountRow"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ProfileReviewQueueItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "profile_id",
+          "request_type",
+          "status",
+          "created_at",
+          "client_user_id",
+          "name",
+          "email",
+          "profileId",
+          "clientUserId"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "profile_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "request_type": {
+            "type": "string",
+            "enum": [
+              "initial",
+              "edit"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "client_user_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "company_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profileId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientUserId": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "ProfileReviewQueueResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "requests"
+            ],
+            "properties": {
+              "requests": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/components/schemas/ProfileReviewQueueItem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ProfileReviewDecisionResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "requestId",
+              "status"
+            ],
+            "properties": {
+              "requestId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
       }
     }
   },
@@ -2150,7 +2789,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminOverviewResponse"
                 }
               }
             }
@@ -2189,7 +2828,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminClientListResponse"
                 }
               }
             }
@@ -2333,7 +2972,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AccountStatusResponse"
                 }
               }
             }
@@ -2372,7 +3011,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/DriverDirectoryResponse"
                 }
               }
             }
@@ -2425,12 +3064,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
+          "201": {
+            "description": "Driver account created.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/DriverCreatedResponse"
                 }
               }
             }
@@ -2498,7 +3137,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AccountStatusResponse"
                 }
               }
             }
@@ -2663,7 +3302,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ProfileReviewQueueResponse"
                 }
               }
             }
@@ -2731,7 +3370,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ProfileReviewDecisionResponse"
                 }
               }
             }
