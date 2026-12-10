@@ -6,12 +6,13 @@ import { pool } from '../db/pool.js';
 import { requireCsrf } from '../middleware/csrf.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
+import { requireMrfFacilityScope } from '../middleware/mrf-access.js';
 import { allocateFifoLots, kilogramsToMilli, milliToKilograms } from '../services/mrf-ledger.js';
 import { kilogramsToMilliExact, mrfEvidenceMetadataSchema, qualityAssessmentSchema, recyclerReceiptSchema } from '../validators/mrf-quality.js';
 import { detectPrivateDocument, removePrivateDocument, savePrivateDocument } from '../storage/private-documents.js';
 
 const router = Router();
-router.use(requireUser, requireRole('admin'));
+router.use(requireUser);
 const quantityPattern = /^(?:0|[1-9]\d{0,12})(?:\.\d{1,3})?$/;
 const facilitySchema = z.object({ facilityName: z.string().trim().min(2).max(190), address: z.string().trim().max(500).default('') }).strict();
 const receiptSchema = z.object({ facilityId: z.number().int().positive() }).strict();
@@ -41,27 +42,115 @@ async function lockAvailableLots(connection, facilityId, categoryId) {
   return rows;
 }
 
-router.get('/', async (_req, res, next) => {
+const facilityFromBody = (req) => req.body?.facilityId;
+const positiveIdentifier = (value) => {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+};
+const facilityFromOperation = async (req) => {
+  const id = positiveIdentifier(req.params.operationId);
+  if (!id) return null;
+  const [[row]] = await pool.execute('SELECT facility_id FROM mrf_operations WHERE id=? LIMIT 1', [id]);
+  return row?.facility_id;
+};
+const facilityFromSourceMovement = async (req) => {
+  const id = positiveIdentifier(req.body?.sourceMovementId);
+  if (!id) return null;
+  const [[row]] = await pool.execute('SELECT facility_id FROM mrf_inventory_movements WHERE id=? LIMIT 1', [id]);
+  return row?.facility_id;
+};
+const facilityFromDispatchMovement = async (req) => {
+  const id = positiveIdentifier(req.body?.dispatchMovementId);
+  if (!id) return null;
+  const [[row]] = await pool.execute('SELECT facility_id FROM mrf_inventory_movements WHERE id=? LIMIT 1', [id]);
+  return row?.facility_id;
+};
+const facilityFromEvidenceRecord = async (req) => {
+  const entityId = positiveIdentifier(req.params.entityId);
+  if (!entityId) return null;
+  if (req.params.entityType === 'mrf_quality_assessment') {
+    const [[row]] = await pool.execute('SELECT facility_id FROM mrf_quality_assessments WHERE id=? LIMIT 1', [entityId]);
+    return row?.facility_id;
+  }
+  if (req.params.entityType === 'mrf_recycler_receipt') {
+    const [[row]] = await pool.execute(`SELECT m.facility_id FROM mrf_recycler_receipts r
+      JOIN mrf_inventory_movements m ON m.id=r.dispatch_movement_id WHERE r.id=? LIMIT 1`, [entityId]);
+    return row?.facility_id;
+  }
+  return null;
+};
+const clientFromReceiptPickup = async (req) => {
+  const id = positiveIdentifier(req.params.pickupId);
+  if (!id) return null;
+  const [[row]] = await pool.execute('SELECT client_user_id FROM pickups WHERE id=? LIMIT 1', [id]);
+  return row?.client_user_id;
+};
+const clientFromPreAcceptancePickup = async (req) => {
+  const id = positiveIdentifier(req.body?.pickupId);
+  if (!id) return null;
+  const [[row]] = await pool.execute('SELECT client_user_id FROM pickups WHERE id=? LIMIT 1', [id]);
+  return row?.client_user_id;
+};
+const directFacilityScope = requireMrfFacilityScope(facilityFromBody);
+const receiptScope = requireMrfFacilityScope(facilityFromBody, { resolveClientUserId: clientFromReceiptPickup });
+const preAcceptanceScope = requireMrfFacilityScope(facilityFromBody, { resolveClientUserId: clientFromPreAcceptancePickup });
+const operationScope = requireMrfFacilityScope(facilityFromOperation);
+const sourceMovementScope = requireMrfFacilityScope(facilityFromSourceMovement);
+const dispatchMovementScope = requireMrfFacilityScope(facilityFromDispatchMovement);
+const evidenceScope = requireMrfFacilityScope(facilityFromEvidenceRecord);
+
+async function requireMrfRead(req, res, next) {
+  if (req.user.role === 'admin') return next();
+  if (req.user.role !== 'supervisor') return res.status(403).json({ error: { code: 'MRF_ACCESS_DENIED', message: 'This MRF workspace is not available to this staff role.' } });
   try {
+    const [[permission]] = await pool.execute("SELECT user_id FROM user_tab_permissions WHERE user_id=? AND tab_key='mrf_operations' LIMIT 1", [req.user.id]);
+    if (!permission) return res.status(403).json({ error: { code: 'MRF_ACCESS_DENIED', message: 'An administrator has not granted MRF operator access to this account.' } });
+    return next();
+  } catch (error) { return next(error); }
+}
+
+router.get('/', requireMrfRead, async (req, res, next) => {
+  const supervisor = req.user.role === 'supervisor';
+  try {
+    const [scopeRows] = supervisor
+      ? await pool.execute('SELECT facility_id FROM user_facility_scopes WHERE user_id=? ORDER BY facility_id', [req.user.id])
+      : [[]];
+    const facilityIds = scopeRows.map((row) => Number(row.facility_id));
+    if (supervisor && !facilityIds.length) {
+      const [categories] = await pool.execute('SELECT id,name FROM waste_categories WHERE enabled=1 ORDER BY name');
+      return res.json({ data: { facilities: [], categories, inventory: [], movements: [], eligiblePickups: [], operations: [], qualityAssessments: [], recyclerReceipts: [], qualitySources: [], pendingRecyclerDispatches: [] } });
+    }
+    const marks = facilityIds.map(() => '?').join(',');
+    const facilityWhere = supervisor ? `WHERE f.id IN (${marks})` : '';
+    const movementWhere = supervisor ? `WHERE m.facility_id IN (${marks})` : '';
+    const operationWhere = supervisor ? `WHERE o.facility_id IN (${marks})` : '';
+    const qualityWhere = supervisor ? `WHERE q.facility_id IN (${marks})` : '';
+    const recyclerWhere = supervisor ? `WHERE m.facility_id IN (${marks})` : '';
+    const pickupClientScope = supervisor ? 'AND EXISTS (SELECT 1 FROM user_client_scopes cs WHERE cs.user_id=? AND cs.client_user_id=p.client_user_id)' : '';
+    const evidenceScopeFilter = supervisor ? `AND (
+      (entity_type='mrf_quality_assessment' AND EXISTS (SELECT 1 FROM mrf_quality_assessments q WHERE q.id=private_evidence_files.entity_id AND q.facility_id IN (${marks})))
+      OR (entity_type='mrf_recycler_receipt' AND EXISTS (SELECT 1 FROM mrf_recycler_receipts r JOIN mrf_inventory_movements m ON m.id=r.dispatch_movement_id WHERE r.id=private_evidence_files.entity_id AND m.facility_id IN (${marks})))
+    )` : '';
     const [[facilities], [categories], [inventory], [movements], [eligiblePickups], [operations], [qualityAssessments], [recyclerReceipts], [evidenceFiles], [qualitySources], [pendingRecyclerDispatches]] = await Promise.all([
-      pool.execute('SELECT id, facility_name AS facilityName, address, status FROM mrf_facilities ORDER BY facility_name'),
+      pool.execute(`SELECT f.id, f.facility_name AS facilityName, f.address, f.status FROM mrf_facilities f ${facilityWhere} ORDER BY f.facility_name`, supervisor ? facilityIds : []),
       pool.execute('SELECT id, name FROM waste_categories WHERE enabled=1 ORDER BY name'),
       pool.execute(`SELECT f.id AS facilityId, f.facility_name AS facilityName, c.id AS categoryId, c.name AS categoryName,
         CAST(SUM(CASE WHEN m.stock_effect='in' THEN m.quantity_kg WHEN m.stock_effect='out' THEN -m.quantity_kg ELSE CASE WHEN m.movement_type IN ('receipt','adjustment_in','processing_in') THEN m.quantity_kg ELSE -m.quantity_kg END END) AS CHAR) AS onHandKg
         FROM mrf_inventory_movements m JOIN mrf_facilities f ON f.id=m.facility_id JOIN waste_categories c ON c.id=m.category_id
+        ${supervisor ? `WHERE m.facility_id IN (${marks})` : ''}
         GROUP BY f.id, f.facility_name, c.id, c.name HAVING SUM(CASE WHEN m.stock_effect='in' THEN m.quantity_kg WHEN m.stock_effect='out' THEN -m.quantity_kg ELSE CASE WHEN m.movement_type IN ('receipt','adjustment_in','processing_in') THEN m.quantity_kg ELSE -m.quantity_kg END END) <> 0
-        ORDER BY f.facility_name, c.name`),
+        ORDER BY f.facility_name, c.name`, supervisor ? facilityIds : []),
       pool.execute(`SELECT m.id, m.facility_id AS facilityId, f.facility_name AS facilityName, c.name AS categoryName, m.movement_type AS movementType,
         CAST(m.quantity_kg AS CHAR) AS quantityKg, m.pickup_id AS pickupId, m.operation_id AS operationId, m.stock_effect AS stockEffect, m.counterparty, m.reference_number AS referenceNumber,
         m.remarks, m.created_at AS createdAt, u.name AS createdBy
         FROM mrf_inventory_movements m JOIN mrf_facilities f ON f.id=m.facility_id JOIN waste_categories c ON c.id=m.category_id JOIN users u ON u.id=m.created_by
-        ORDER BY m.id DESC LIMIT 100`),
+        ${movementWhere} ORDER BY m.id DESC LIMIT 100`, supervisor ? facilityIds : []),
       pool.execute(`SELECT p.id, u.name AS clientName, COUNT(a.id) AS streamCount, CAST(COALESCE(SUM(a.collected_weight_kg),0) AS CHAR) AS collectedKg
         FROM pickups p JOIN users u ON u.id=p.client_user_id JOIN pickup_driver_submissions s ON s.pickup_id=p.id
         JOIN pickup_log_allocations a ON a.pickup_id=p.id
         WHERE p.status='completed' AND s.review_status='accepted' AND s.client_confirmation_status='confirmed' AND s.photo_status='uploaded'
         AND NOT EXISTS (SELECT 1 FROM mrf_inventory_movements m WHERE m.pickup_id=p.id AND m.movement_type='receipt')
-        GROUP BY p.id, u.name ORDER BY p.id DESC LIMIT 100`),
+        ${pickupClientScope} GROUP BY p.id, u.name ORDER BY p.id DESC LIMIT 100`, supervisor ? [req.user.id] : []),
       pool.execute(`SELECT o.id,o.transaction_type AS transactionType,o.pickup_id AS pickupId,o.category_id AS categoryId,
         o.output_category_id AS outputCategoryId,o.received_kg AS receivedKg,o.accepted_kg AS acceptedKg,o.rejected_kg AS rejectedKg,
         o.processing_input_kg AS processingInputKg,o.recovered_kg AS recoveredKg,o.loss_kg AS lossKg,o.rejection_destination AS rejectionDestination,
@@ -69,14 +158,14 @@ router.get('/', async (_req, res, next) => {
         EXISTS(SELECT 1 FROM mrf_operations correction WHERE correction.corrects_operation_id=o.id) AS corrected,
         f.facility_name AS facilityName,c.name AS categoryName,outc.name AS outputCategoryName,u.name AS createdBy
         FROM mrf_operations o JOIN mrf_facilities f ON f.id=o.facility_id LEFT JOIN waste_categories c ON c.id=o.category_id
-        LEFT JOIN waste_categories outc ON outc.id=o.output_category_id JOIN users u ON u.id=o.created_by ORDER BY o.id DESC LIMIT 100`),
+        LEFT JOIN waste_categories outc ON outc.id=o.output_category_id JOIN users u ON u.id=o.created_by ${operationWhere} ORDER BY o.id DESC LIMIT 100`, supervisor ? facilityIds : []),
       pool.execute(`SELECT q.id,q.facility_id AS facilityId,q.source_movement_id AS sourceMovementId,q.grade,
         CAST(q.sampled_kg AS CHAR) AS sampledKg,CAST(q.contaminated_kg AS CHAR) AS contaminatedKg,
         q.moisture_percent AS moisturePercent,q.sample_method AS sampleMethod,q.findings,q.assessed_at AS assessedAt,
         f.facility_name AS facilityName,c.name AS categoryName,u.name AS assessedBy
         FROM mrf_quality_assessments q JOIN mrf_facilities f ON f.id=q.facility_id
         JOIN mrf_inventory_movements m ON m.id=q.source_movement_id JOIN waste_categories c ON c.id=m.category_id
-        JOIN users u ON u.id=q.assessed_by ORDER BY q.id DESC LIMIT 100`),
+        JOIN users u ON u.id=q.assessed_by ${qualityWhere} ORDER BY q.id DESC LIMIT 100`, supervisor ? facilityIds : []),
       pool.execute(`SELECT r.id,r.dispatch_movement_id AS dispatchMovementId,r.recycler_name AS recyclerName,
         r.recycler_authorization AS recyclerAuthorization,r.receipt_reference AS receiptReference,r.received_on AS receivedOn,
         CAST(r.dispatched_kg AS CHAR) AS dispatchedKg,CAST(r.received_kg AS CHAR) AS receivedKg,
@@ -84,19 +173,19 @@ router.get('/', async (_req, res, next) => {
         f.facility_name AS facilityName,c.name AS categoryName,r.created_at AS createdAt,u.name AS recordedBy
         FROM mrf_recycler_receipts r JOIN mrf_inventory_movements m ON m.id=r.dispatch_movement_id
         JOIN mrf_facilities f ON f.id=m.facility_id JOIN waste_categories c ON c.id=m.category_id
-        JOIN users u ON u.id=r.recorded_by ORDER BY r.id DESC LIMIT 100`),
+        JOIN users u ON u.id=r.recorded_by ${recyclerWhere} ORDER BY r.id DESC LIMIT 100`, supervisor ? facilityIds : []),
       pool.execute(`SELECT id,entity_type AS entityType,entity_id AS entityId,original_name AS originalName,document_type AS documentType
-        FROM private_evidence_files WHERE entity_type IN ('mrf_quality_assessment','mrf_recycler_receipt') ORDER BY id DESC LIMIT 500`),
+        FROM private_evidence_files WHERE entity_type IN ('mrf_quality_assessment','mrf_recycler_receipt') ${evidenceScopeFilter} ORDER BY id DESC LIMIT 500`, supervisor ? [...facilityIds, ...facilityIds] : []),
       pool.execute(`SELECT m.id,m.facility_id AS facilityId,f.facility_name AS facilityName,c.name AS categoryName,
         m.movement_type AS movementType,m.stock_effect AS stockEffect,CAST(m.quantity_kg AS CHAR) AS quantityKg
         FROM mrf_inventory_movements m JOIN mrf_facilities f ON f.id=m.facility_id JOIN waste_categories c ON c.id=m.category_id
-        WHERE m.stock_effect='in' ORDER BY m.id DESC LIMIT 500`),
+        WHERE m.stock_effect='in' ${supervisor ? `AND m.facility_id IN (${marks})` : ''} ORDER BY m.id DESC LIMIT 500`, supervisor ? facilityIds : []),
       pool.execute(`SELECT m.id,m.facility_id AS facilityId,f.facility_name AS facilityName,c.name AS categoryName,
         m.movement_type AS movementType,m.stock_effect AS stockEffect,CAST(m.quantity_kg AS CHAR) AS quantityKg,m.counterparty
         FROM mrf_inventory_movements m JOIN mrf_facilities f ON f.id=m.facility_id JOIN waste_categories c ON c.id=m.category_id
         WHERE m.movement_type='dispatch' AND m.stock_effect='out'
           AND NOT EXISTS (SELECT 1 FROM mrf_recycler_receipts r WHERE r.dispatch_movement_id=m.id)
-        ORDER BY m.id DESC LIMIT 500`),
+          ${supervisor ? `AND m.facility_id IN (${marks})` : ''} ORDER BY m.id DESC LIMIT 500`, supervisor ? facilityIds : []),
     ]);
     const filesByEntity = new Map();
     for (const file of evidenceFiles) {
@@ -112,7 +201,7 @@ router.get('/', async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.post('/quality-assessments', requireCsrf, async (req, res, next) => {
+router.post('/quality-assessments', requireCsrf, sourceMovementScope, async (req, res, next) => {
   const parsed = qualityAssessmentSchema.safeParse(req.body);
   if (!parsed.success) return res.status(422).json({ error: { code: 'INVALID_QUALITY_ASSESSMENT', message: parsed.error.issues[0]?.message || 'Check the quality assessment.' } });
   const sampled = kilogramsToMilliExact(parsed.data.sampledKg); const contaminated = kilogramsToMilliExact(parsed.data.contaminatedKg);
@@ -136,7 +225,7 @@ router.post('/quality-assessments', requireCsrf, async (req, res, next) => {
   finally { connection.release(); }
 });
 
-router.post('/recycler-receipts', requireCsrf, async (req, res, next) => {
+router.post('/recycler-receipts', requireCsrf, dispatchMovementScope, async (req, res, next) => {
   const parsed = recyclerReceiptSchema.safeParse(req.body);
   if (!parsed.success) return res.status(422).json({ error: { code: 'INVALID_RECYCLER_RECEIPT', message: parsed.error.issues[0]?.message || 'Check the recycler receipt.' } });
   const received = kilogramsToMilliExact(parsed.data.receivedKg);
@@ -163,7 +252,7 @@ router.post('/recycler-receipts', requireCsrf, async (req, res, next) => {
 });
 
 const cleanMrfFilename = (value) => String(value).replace(/[\r\n"\\/]/g, '_').slice(0, 170) || 'mrf-evidence';
-router.post('/evidence/:entityType/:entityId', requireCsrf,
+router.post('/evidence/:entityType/:entityId', requireCsrf, evidenceScope,
   express.raw({ type: ['application/pdf','image/jpeg','image/png','image/webp'], limit: '10mb' }), async (req, res, next) => {
     const metadataText = req.get('x-document-metadata') || '';
     let metadata;
@@ -190,7 +279,7 @@ router.post('/evidence/:entityType/:entityId', requireCsrf,
     finally { connection.release(); }
   });
 
-router.post('/facilities', requireCsrf, async (req, res, next) => {
+router.post('/facilities', requireCsrf, requireRole('admin'), async (req, res, next) => {
   const parsed = facilitySchema.safeParse(req.body);
   if (!parsed.success) return res.status(422).json({ error: { code: 'INVALID_FACILITY', message: parsed.error.issues[0]?.message || 'Check the facility details.' } });
   const connection = await pool.getConnection();
@@ -204,7 +293,7 @@ router.post('/facilities', requireCsrf, async (req, res, next) => {
   finally { connection.release(); }
 });
 
-router.post('/receipts/:pickupId', requireCsrf, async (req, res, next) => {
+router.post('/receipts/:pickupId', requireCsrf, receiptScope, async (req, res, next) => {
   const pickupId = Number(req.params.pickupId);
   const parsed = receiptSchema.safeParse(req.body);
   if (!Number.isSafeInteger(pickupId) || pickupId < 1 || !parsed.success) return res.status(422).json({ error: { code: 'INVALID_RECEIPT', message: 'Choose a valid pickup and MRF facility.' } });
@@ -243,7 +332,7 @@ router.post('/receipts/:pickupId', requireCsrf, async (req, res, next) => {
   finally { connection.release(); }
 });
 
-router.post('/rejections/pre-acceptance', requireCsrf, async (req, res, next) => {
+router.post('/rejections/pre-acceptance', requireCsrf, preAcceptanceScope, async (req, res, next) => {
   const parsed = preAcceptanceRejectionSchema.safeParse(req.body);
   if (!parsed.success) return res.status(422).json({ error: { code: 'INVALID_PRE_ACCEPTANCE_REJECTION', message: parsed.error.issues[0]?.message || 'Check the rejection details.' } });
   const connection = await pool.getConnection();
@@ -271,7 +360,7 @@ router.post('/rejections/pre-acceptance', requireCsrf, async (req, res, next) =>
   finally { connection.release(); }
 });
 
-router.post('/rejections/post-acceptance', requireCsrf, async (req, res, next) => {
+router.post('/rejections/post-acceptance', requireCsrf, directFacilityScope, async (req, res, next) => {
   const parsed = postAcceptanceRejectionSchema.safeParse(req.body);
   if (!parsed.success) return res.status(422).json({ error: { code: 'INVALID_POST_ACCEPTANCE_REJECTION', message: parsed.error.issues[0]?.message || 'Check the rejection details.' } });
   const connection = await pool.getConnection();
@@ -294,7 +383,7 @@ router.post('/rejections/post-acceptance', requireCsrf, async (req, res, next) =
   finally { connection.release(); }
 });
 
-router.post('/processing', requireCsrf, async (req, res, next) => {
+router.post('/processing', requireCsrf, directFacilityScope, async (req, res, next) => {
   const parsed = processingSchema.safeParse(req.body);
   if (!parsed.success) return res.status(422).json({ error: { code: 'INVALID_PROCESSING', message: parsed.error.issues[0]?.message || 'Check the processing details.' } });
   const connection = await pool.getConnection();
@@ -325,7 +414,7 @@ router.post('/processing', requireCsrf, async (req, res, next) => {
   finally { connection.release(); }
 });
 
-router.post('/operations/:operationId/corrections', requireCsrf, async (req, res, next) => {
+router.post('/operations/:operationId/corrections', requireCsrf, operationScope, async (req, res, next) => {
   const operationId = Number(req.params.operationId); const parsed = correctionSchema.safeParse(req.body);
   if (!Number.isSafeInteger(operationId)||operationId<1||!parsed.success) return res.status(422).json({ error: { code:'INVALID_MRF_CORRECTION',message:parsed.success?'Invalid operation identifier.':parsed.error.issues[0]?.message||'Add a correction reason.' } });
   const connection = await pool.getConnection();
@@ -361,7 +450,7 @@ router.post('/operations/:operationId/corrections', requireCsrf, async (req, res
   finally { connection.release(); }
 });
 
-router.post('/dispatches', requireCsrf, async (req, res, next) => {
+router.post('/dispatches', requireCsrf, directFacilityScope, async (req, res, next) => {
   const parsed = dispatchSchema.safeParse(req.body);
   if (!parsed.success) return res.status(422).json({ error: { code: 'INVALID_DISPATCH', message: parsed.error.issues[0]?.message || 'Check the dispatch details.' } });
   const connection = await pool.getConnection();

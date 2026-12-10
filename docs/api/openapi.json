@@ -2238,6 +2238,60 @@
         }
       }
     },
+    "/api/v1/staff/pickup-assignments": {
+      "get": {
+        "operationId": "get_api_v1_staff_pickup_assignments",
+        "summary": "List new pickup requests from assigned clients and active drivers",
+        "description": "Access: Supervisor + `pickup_assignments` tab + client scope. Only requested pickups from assigned clients are returned.",
+        "tags": ["Scoped staff"],
+        "security": [{"sessionCookie": []}],
+        "responses": {
+          "200": {"description": "Pickups and active driver names in the supervisor's client scope."},
+          "401": {"description": "Authentication required."},
+          "403": {"description": "Supervisor role or explicit permission denied."},
+          "500": {"description": "Request failed; include requestId when contacting support."}
+        }
+      }
+    },
+    "/api/v1/staff/pickup-assignments/{pickupId}": {
+      "patch": {
+        "operationId": "patch_api_v1_staff_pickup_assignments_pickupId",
+        "summary": "Assign an active driver and future collection time to a scoped pickup",
+        "description": "Access: Supervisor + `pickup_assignments` tab + client scope + CSRF. `scheduledAt` must include an offset; the staff UI submits IST (+05:30). Only requests in `requested` state can be assigned.",
+        "tags": ["Scoped staff"],
+        "security": [{"sessionCookie": []}],
+        "parameters": [
+          {"name": "pickupId", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+          {"name": "X-CSRF-Token", "in": "header", "required": true, "schema": {"type": "string"}, "description": "Obtain from GET /api/v1/auth/csrf or login response."}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["driverUserId", "vehicleNumber", "scheduledAt"],
+                "properties": {
+                  "driverUserId": {"type": "integer", "minimum": 1},
+                  "vehicleNumber": {"type": "string", "minLength": 2, "maxLength": 32},
+                  "scheduledAt": {"type": "string", "format": "date-time"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Driver and collection schedule assigned."},
+          "401": {"description": "Authentication required."},
+          "403": {"description": "Role, client scope, explicit permission or CSRF denied."},
+          "404": {"description": "Pickup is absent or outside the assigned client scope."},
+          "409": {"description": "Pickup is no longer in the requested state."},
+          "422": {"description": "Invalid driver, vehicle, date or payload."},
+          "500": {"description": "Request failed; include requestId when contacting support."}
+        }
+      }
+    },
     "/api/v1/staff/pickup-reviews": {
       "get": {
         "operationId": "get_api_v1_staff_pickup_reviews",

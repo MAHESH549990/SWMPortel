@@ -67,6 +67,8 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | GET | `/api/v1/staff/clients` | Scoped supervisor/municipal staff | Read assigned client directory entries only |
 | GET | `/api/v1/staff/facilities` | Scoped supervisor/municipal staff | Read assigned MRF facility directory only |
 | GET | `/api/v1/staff/facilities/:facilityId/movements` | Facility-scoped supervisor/municipal staff | Read assigned facility stock movements; out-of-scope facilities return not found |
+| GET | `/api/v1/staff/pickup-assignments` | Supervisor + `pickup_assignments` tab + client scope | List new pickup requests from assigned clients and active driver names |
+| PATCH | `/api/v1/staff/pickup-assignments/:pickupId` | Supervisor + `pickup_assignments` tab + client scope + CSRF | Assign an active driver, vehicle and future IST schedule to a new request; records an audit event |
 | GET | `/api/v1/staff/pickup-reviews` | Supervisor + `pickup_review` tab + client scope | List only assigned pickups awaiting supervisor review |
 | PATCH | `/api/v1/staff/pickup-reviews/:pickupId` | Supervisor + `pickup_review` tab + client scope + CSRF | Accept valid evidence or flag an exception with an audit event |
 | GET | `/api/v1/staff/municipal-summary` | Municipal staff + `municipal_reports` tab | Read Form 3 totals for assigned clients and stock for assigned facilities |

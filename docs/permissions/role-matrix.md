@@ -10,12 +10,13 @@ All API permissions are enforced server-side. UI navigation visibility is not an
 | Review Forms 1, 2, 4, 5 | All organizations | No | No | No | No |
 | View measured Form 3 records | All organizations | Own organization | Assigned pickup sources | Assigned clients only through current review/summary scope | Assigned clients through read-only summary |
 | Request/cancel pickup | All pickup operations | Own unassigned requests | No | No | No |
-| Assign driver, vehicle and pickup time | All pickups | No | No | No | No |
-| View pickup assignments | All pickups | Own pickups | Own assigned pickups | Assigned client pickup reviews only | No |
+| Assign driver, vehicle and pickup time | All pickups | No | No | Assigned clients + explicit `pickup_assignments` permission | No |
+| View pickup assignments | All pickups | Own pickups | Own assigned pickups | Assigned client requests, assignments and reviews per explicit permission | No |
 | Upload pickup GPS and photo | No | No | Own assigned pickup | No | No |
 | Review pickup evidence and flag exceptions | All pickups | No | No | Assigned clients only, `pickup_review` permission | No |
 | Confirm or dispute pickup receipt | No | Own pickups | No | No | No |
 | Read facility inventory ledger | All facilities | No | No | Assigned facility + `mrf_operations` permission | Assigned facility + `mrf_operations` permission |
+| Record MRF receipts, rejections, processing, corrections, dispatches, quality checks and recycler receipts | All facilities | No | No | Assigned facility + `mrf_operations` permission; pickup-linked actions also require assigned client scope | No |
 | Read municipal summary | All operational data | Own dashboard | Own assigned jobs | No | Assigned clients/facilities + `municipal_reports` permission |
 | Create/assign staff scopes | Yes | No | No | No | No |
 | View private pickup photo | All pickups | Own pickups | Own assigned pickup | Assigned client + `pickup_review` permission | No |
@@ -26,7 +27,8 @@ All API permissions are enforced server-side. UI navigation visibility is not an
 | Permission key | Allowed role | Required accompanying scope | Current behavior |
 |---|---|---|---|
 | `client_records` | Supervisor or municipal staff | One or more active client IDs | Read-only assigned client directory |
-| `mrf_operations` | Supervisor or municipal staff | One or more active facility IDs | Read-only assigned facility inventory/movements |
+| `mrf_operations` | Supervisor or municipal staff | One or more active facility IDs; pickup-linked supervisor actions also require the client scope | Supervisor: facility-scoped MRF transactions and records. Municipal staff: read-only inventory/movements only. |
+| `pickup_assignments` | Supervisor | One or more active client IDs | Assign active drivers, vehicle and future collection time to new requests in assigned client scope |
 | `pickup_review` | Supervisor | One or more active client IDs | Review only pickups for assigned clients; accept only matching, in-geofence submissions with uploaded photo; otherwise require exception handling |
 | `municipal_reports` | Municipal staff | Client and/or facility IDs | Read-only Form 3 and stock summary for assigned scopes |
 
