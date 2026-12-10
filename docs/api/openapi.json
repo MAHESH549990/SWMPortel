@@ -2858,6 +2858,228 @@
             "type": "string"
           }
         }
+      },
+      "PasswordChangedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "csrfToken"
+            ],
+            "properties": {
+              "csrfToken": {
+                "type": "string",
+                "minLength": 32
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "MRFPickupReceiptResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "pickupId"
+            ],
+            "properties": {
+              "pickupId": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "MRFOperationCreatedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "operationId"
+            ],
+            "properties": {
+              "operationId": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "MRFPostAcceptanceRejectionResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "operationId",
+              "movementId"
+            ],
+            "properties": {
+              "operationId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "movementId": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "MRFProcessingResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "operationId",
+              "inputMovementId",
+              "outputMovementId"
+            ],
+            "properties": {
+              "operationId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "inputMovementId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "outputMovementId": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "MRFCorrectionCreatedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "correctsOperationId"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "correctsOperationId": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "MRFRecyclerReceiptResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "varianceKg"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "varianceKg": {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9]\\d{0,12})\\.\\d{3}$"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "MRFEvidenceFileCreatedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "url"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "url": {
+                "type": "string",
+                "format": "uri-reference"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
       }
     }
   },
@@ -5687,22 +5909,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
           "201": {
             "description": "Operation recorded.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/EntityIdMessageResponse"
                 }
               }
             }
@@ -5771,22 +5983,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
           "201": {
             "description": "Operation recorded.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/MRFPickupReceiptResponse"
                 }
               }
             }
@@ -5847,22 +6049,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
           "201": {
             "description": "Operation recorded.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/MRFOperationCreatedResponse"
                 }
               }
             }
@@ -5923,22 +6115,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
           "201": {
             "description": "Operation recorded.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/MRFPostAcceptanceRejectionResponse"
                 }
               }
             }
@@ -5999,22 +6181,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
           "201": {
             "description": "Operation recorded.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/MRFProcessingResponse"
                 }
               }
             }
@@ -6075,22 +6247,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
           "201": {
             "description": "Operation recorded.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/EntityIdMessageResponse"
                 }
               }
             }
@@ -6159,22 +6321,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
           "201": {
             "description": "Operation recorded.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/MRFCorrectionCreatedResponse"
                 }
               }
             }
@@ -6647,16 +6799,6 @@
               }
             }
           },
-          "201": {
-            "description": "Operation recorded.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
           "400": {
             "description": "Validation or workflow error."
           },
@@ -6703,12 +6845,12 @@
           }
         ],
         "responses": {
-          "201": {
-            "description": "Operation completed.",
+          "200": {
+            "description": "Successful response.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/PasswordChangedResponse"
                 }
               }
             }
@@ -6786,7 +6928,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/LogoutResponse"
                 }
               }
             }
@@ -6859,12 +7001,12 @@
           }
         ],
         "responses": {
-          "201": {
-            "description": "Operation completed.",
+          "200": {
+            "description": "Successful response.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/LogoutResponse"
                 }
               }
             }
@@ -6942,7 +7084,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/LogoutResponse"
                 }
               }
             }
@@ -7015,12 +7157,12 @@
           }
         ],
         "responses": {
-          "201": {
-            "description": "Operation completed.",
+          "200": {
+            "description": "Successful response.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/LogoutResponse"
                 }
               }
             }
@@ -9076,7 +9218,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/EntityIdMessageResponse"
                 }
               }
             }
@@ -9154,7 +9296,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/MRFRecyclerReceiptResponse"
                 }
               }
             }
@@ -9259,7 +9401,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/MRFEvidenceFileCreatedResponse"
                 }
               }
             }
