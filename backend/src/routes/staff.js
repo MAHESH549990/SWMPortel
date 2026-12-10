@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireCsrf } from '../middleware/csrf.js';
-import { pickupReviewSchema } from '../validators/pickup.js';
+import { pickupAssignmentSchema, pickupReviewSchema } from '../validators/pickup.js';
 
 const router = Router();
 router.use(requireUser);
@@ -40,6 +40,50 @@ router.get('/clients', requireStaffTab('client_records'), async (req, res, next)
     );
     res.json({ data: { clients: rows.map((row) => ({ ...row, id: Number(row.id) })) } });
   } catch (error) { next(error); }
+});
+
+router.get('/pickup-assignments', requireStaffTab('pickup_assignments', ['supervisor']), async (req, res, next) => {
+  try {
+    const [pickups, drivers] = await Promise.all([
+      pool.execute(`SELECT p.id,p.status,p.desired_date AS desiredDate,p.requested_at AS requestedAt,c.name AS clientName,
+          COUNT(a.id) AS sourceCount,CAST(COALESCE(SUM(a.requested_weight_kg),0) AS CHAR) AS requestedKg
+        FROM pickups p JOIN user_client_scopes scope ON scope.client_user_id=p.client_user_id AND scope.user_id=?
+        JOIN users c ON c.id=p.client_user_id LEFT JOIN pickup_log_allocations a ON a.pickup_id=p.id
+        WHERE p.status='requested' GROUP BY p.id,p.status,p.desired_date,p.requested_at,c.name
+        ORDER BY p.requested_at ASC,p.id ASC LIMIT 100`, [req.user.id]),
+      pool.execute("SELECT id,name FROM users WHERE role='driver' AND status='active' ORDER BY name,id LIMIT 200"),
+    ]);
+    res.json({ data: {
+      pickups: pickups[0].map((row) => ({ ...row, id: Number(row.id), sourceCount: Number(row.sourceCount), requestedKg: Number(row.requestedKg) })),
+      drivers: drivers[0].map((row) => ({ ...row, id: Number(row.id) })),
+    } });
+  } catch (error) { next(error); }
+});
+
+router.patch('/pickup-assignments/:pickupId', requireStaffTab('pickup_assignments', ['supervisor']), requireCsrf, async (req, res, next) => {
+  const pickupId = Number(req.params.pickupId);
+  const parsed = pickupAssignmentSchema.safeParse(req.body);
+  if (!Number.isSafeInteger(pickupId) || pickupId < 1 || !parsed.success) return res.status(422).json({ error: { code: 'VALIDATION_ERROR', message: parsed.success ? 'Invalid pickup identifier.' : parsed.error.issues[0]?.message || 'Check the assignment details.' } });
+  const scheduledAt = new Date(parsed.data.scheduledAt);
+  if (!Number.isFinite(scheduledAt.valueOf()) || scheduledAt.valueOf() <= Date.now()) return res.status(422).json({ error: { code: 'INVALID_SCHEDULE', message: 'Choose a future scheduled pickup time.' } });
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [[pickup]] = await connection.execute(`SELECT p.id,p.client_user_id,p.status FROM pickups p
+      JOIN user_client_scopes scope ON scope.client_user_id=p.client_user_id AND scope.user_id=?
+      WHERE p.id=? FOR UPDATE`, [req.user.id, pickupId]);
+    if (!pickup) { await connection.rollback(); return res.status(404).json({ error: { code: 'PICKUP_NOT_FOUND', message: 'No pickup request was found in your client scope.' } }); }
+    if (pickup.status !== 'requested') { await connection.rollback(); return res.status(409).json({ error: { code: 'PICKUP_NOT_ASSIGNABLE', message: 'Only a new pickup request can be assigned.' } }); }
+    const [[driver]] = await connection.execute("SELECT id FROM users WHERE id=? AND role='driver' AND status='active' FOR UPDATE", [parsed.data.driverUserId]);
+    if (!driver) { await connection.rollback(); return res.status(422).json({ error: { code: 'INVALID_DRIVER', message: 'Select an active driver account.' } }); }
+    await connection.execute(`UPDATE pickups SET status='assigned',driver_user_id=?,vehicle_number=?,scheduled_at=?,assigned_at=UTC_TIMESTAMP(),assigned_by=? WHERE id=?`,
+      [driver.id, parsed.data.vehicleNumber, scheduledAt.toISOString().slice(0, 19).replace('T', ' '), req.user.id, pickupId]);
+    await connection.execute('INSERT INTO audit_events (actor_user_id,target_user_id,event_type,details,request_id) VALUES (?,?,?,?,?)',
+      [req.user.id, pickup.client_user_id, 'pickup.assigned_by_supervisor', JSON.stringify({ pickupId, driverUserId: Number(driver.id), vehicleNumber: parsed.data.vehicleNumber }), req.requestId]);
+    await connection.commit();
+    res.json({ data: { id: pickupId }, message: 'Driver and collection schedule assigned.' });
+  } catch (error) { await connection.rollback(); next(error); }
+  finally { connection.release(); }
 });
 
 router.get('/facilities', requireStaffTab('mrf_operations'), async (req, res, next) => {

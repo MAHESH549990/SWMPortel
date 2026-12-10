@@ -24,8 +24,9 @@ test('staff scope guard denies client, driver, and admin roles before data acces
 
 test('supervisor review and municipal reports are denied to the other staff role before database access', async () => {
   const supervisorReview = requireStaffTab('pickup_review', ['supervisor']);
+  const supervisorAssignment = requireStaffTab('pickup_assignments', ['supervisor']);
   const municipalReports = requireStaffTab('municipal_reports', ['nagar_nigam']);
-  for (const [guard, role] of [[supervisorReview, 'nagar_nigam'], [municipalReports, 'supervisor']]) {
+  for (const [guard, role] of [[supervisorReview, 'nagar_nigam'], [supervisorAssignment, 'nagar_nigam'], [municipalReports, 'supervisor']]) {
     const res = response();
     await guard({ user: { id: 7, role } }, res, () => assert.fail(`${role} must not pass role-specific section guard`));
     assert.equal(res.statusCode, 403);

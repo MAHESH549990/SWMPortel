@@ -12,10 +12,10 @@ import { enqueueEmail } from '../services/notifications.js';
 const router = Router();
 router.use(requireUser, requireRole('admin'));
 
-// Only expose sections that currently have staff-scoped read routes.
-const tabKeys = ['client_records', 'mrf_operations', 'pickup_review', 'municipal_reports'];
+// Staff sections are granted explicitly and enforced by the scoped API routes.
+const tabKeys = ['client_records', 'mrf_operations', 'pickup_assignments', 'pickup_review', 'municipal_reports'];
 const tabsByRole = {
-  supervisor: ['client_records', 'mrf_operations', 'pickup_review'],
+  supervisor: ['client_records', 'mrf_operations', 'pickup_assignments', 'pickup_review'],
   nagar_nigam: ['client_records', 'mrf_operations', 'municipal_reports'],
 };
 const uniqueIds = z.array(z.number().int().positive().safe()).max(500).superRefine((ids, context) => {
