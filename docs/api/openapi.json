@@ -3994,6 +3994,1026 @@
             }
           }
         }
+      },
+      "WasteCategory": {
+        "type": "object",
+        "required": [
+          "id",
+          "category_code",
+          "name",
+          "description",
+          "enabled",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "category_code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DynamicFieldDefinition": {
+        "type": "object",
+        "required": [
+          "id",
+          "field_key",
+          "schema_version",
+          "label",
+          "field_type",
+          "is_required",
+          "options",
+          "sort_order",
+          "active",
+          "created_at",
+          "schemaVersion",
+          "isRequired"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "field_key": {
+            "type": "string"
+          },
+          "schema_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "label": {
+            "type": "string"
+          },
+          "field_type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "select",
+              "textarea",
+              "file"
+            ]
+          },
+          "is_required": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "isRequired": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WasteSettingsResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "categories",
+              "fields",
+              "formKey"
+            ],
+            "properties": {
+              "categories": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WasteCategory"
+                }
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DynamicFieldDefinition"
+                }
+              },
+              "formKey": {
+                "type": "string",
+                "enum": [
+                  "form1",
+                  "form2",
+                  "form3",
+                  "form4",
+                  "form5"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "CategoryEnabledResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "enabled"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "DynamicFieldCreatedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "formKey",
+              "schemaVersion"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "formKey": {
+                "type": "string",
+                "enum": [
+                  "form1",
+                  "form2",
+                  "form3",
+                  "form4",
+                  "form5"
+                ]
+              },
+              "schemaVersion": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "DynamicFieldArchivedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "active"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "active": {
+                "type": "boolean",
+                "const": false
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "WasteDisclosureReviewItem": {
+        "type": "object",
+        "required": [
+          "request_id",
+          "request_type",
+          "proposed_snapshot",
+          "created_at",
+          "disclosure_id",
+          "version",
+          "disclosure_status",
+          "client_user_id",
+          "client_name",
+          "email",
+          "category_name",
+          "requestId",
+          "disclosureId",
+          "clientUserId",
+          "proposed"
+        ],
+        "properties": {
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "string",
+                "pattern": "^[1-9]\\d*$"
+              }
+            ]
+          },
+          "request_type": {
+            "type": "string",
+            "enum": [
+              "initial",
+              "edit"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposed_snapshot": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "disclosure_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "string",
+                "pattern": "^[1-9]\\d*$"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "disclosure_status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "pending_review",
+              "approved",
+              "changes_requested",
+              "disabled"
+            ]
+          },
+          "client_user_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "string",
+                "pattern": "^[1-9]\\d*$"
+              }
+            ]
+          },
+          "client_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "category_name": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "disclosureId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientUserId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "proposed": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "WasteDisclosureReviewQueueResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "requests"
+            ],
+            "properties": {
+              "requests": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/components/schemas/WasteDisclosureReviewItem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "WasteDisclosureDecisionResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "requestId",
+              "status"
+            ],
+            "properties": {
+              "requestId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminStaffRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "status",
+          "clientUserIds",
+          "facilityIds",
+          "tabKeys"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "supervisor",
+              "nagar_nigam"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "disabled"
+            ]
+          },
+          "clientUserIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "facilityIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "tabKeys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "client_records",
+                "mrf_operations",
+                "pickup_assignments",
+                "pickup_review",
+                "municipal_reports"
+              ]
+            }
+          }
+        }
+      },
+      "AdminStaffClientOption": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "string",
+                "pattern": "^[1-9]\\d*$"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "AdminStaffFacilityOption": {
+        "type": "object",
+        "required": [
+          "id",
+          "facilityName",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "string",
+                "pattern": "^[1-9]\\d*$"
+              }
+            ]
+          },
+          "facilityName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          }
+        }
+      },
+      "AdminStaffAccessListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "staff",
+              "clients",
+              "facilities"
+            ],
+            "properties": {
+              "staff": {
+                "type": "array",
+                "maxItems": 300,
+                "items": {
+                  "$ref": "#/components/schemas/AdminStaffRow"
+                }
+              },
+              "clients": {
+                "type": "array",
+                "maxItems": 500,
+                "items": {
+                  "$ref": "#/components/schemas/AdminStaffClientOption"
+                }
+              },
+              "facilities": {
+                "type": "array",
+                "maxItems": 500,
+                "items": {
+                  "$ref": "#/components/schemas/AdminStaffFacilityOption"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AdminStaffCreatedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "userId",
+              "name",
+              "email",
+              "role",
+              "status"
+            ],
+            "properties": {
+              "userId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string",
+                "format": "email"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "supervisor",
+                  "nagar_nigam"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "const": "active"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminStaffScopeUpdatedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "userId",
+              "clientUserIds",
+              "facilityIds",
+              "tabKeys"
+            ],
+            "properties": {
+              "userId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "clientUserIds": {
+                "type": "array",
+                "maxItems": 500,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "facilityIds": {
+                "type": "array",
+                "maxItems": 500,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "tabKeys": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "client_records",
+                    "mrf_operations",
+                    "pickup_assignments",
+                    "pickup_review",
+                    "municipal_reports"
+                  ]
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ComplianceRule": {
+        "type": "object",
+        "required": [
+          "id",
+          "ruleKey",
+          "ruleType",
+          "subjectType",
+          "daysBefore",
+          "repeatEveryDays",
+          "enabled",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "ruleKey": {
+            "type": "string"
+          },
+          "ruleType": {
+            "type": "string",
+            "enum": [
+              "document_expiry",
+              "waste_threshold"
+            ]
+          },
+          "subjectType": {
+            "type": "string"
+          },
+          "daysBefore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          },
+          "repeatEveryDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 365
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ComplianceRulesResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "rules"
+            ],
+            "properties": {
+              "rules": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComplianceRule"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ComplianceRulesSavedResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "rules"
+            ],
+            "properties": {
+              "rules": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComplianceRule"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ComplianceDocumentFinding": {
+        "type": "object",
+        "required": [
+          "ruleId",
+          "ruleKey",
+          "sourceType",
+          "sourceId",
+          "clientId",
+          "clientName",
+          "clientEmail",
+          "severity",
+          "title",
+          "message",
+          "validUntil",
+          "daysRemaining",
+          "repeatEveryDays"
+        ],
+        "properties": {
+          "ruleId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "ruleKey": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string",
+            "const": "statutory_document"
+          },
+          "sourceId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "clientEmail": {
+            "type": "string",
+            "format": "email"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "warning",
+              "error"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "daysRemaining": {
+            "type": "integer"
+          },
+          "repeatEveryDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 365
+          }
+        }
+      },
+      "ComplianceThresholdFinding": {
+        "type": "object",
+        "required": [
+          "ruleId",
+          "ruleKey",
+          "sourceType",
+          "sourceId",
+          "clientId",
+          "clientName",
+          "clientEmail",
+          "severity",
+          "title",
+          "message",
+          "measuredOn",
+          "measuredKg",
+          "thresholdKg",
+          "repeatEveryDays"
+        ],
+        "properties": {
+          "ruleId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "ruleKey": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string",
+            "const": "daily_waste_log"
+          },
+          "sourceId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "clientEmail": {
+            "type": "string",
+            "format": "email"
+          },
+          "severity": {
+            "type": "string",
+            "const": "warning"
+          },
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "measuredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "measuredKg": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,12})(?:\\.\\d{1,3})?$"
+          },
+          "thresholdKg": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,12})(?:\\.\\d{1,3})?$"
+          },
+          "repeatEveryDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 365
+          }
+        }
+      },
+      "ComplianceFinding": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ComplianceDocumentFinding"
+          },
+          {
+            "$ref": "#/components/schemas/ComplianceThresholdFinding"
+          }
+        ]
+      },
+      "ComplianceFindingsResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "generatedAt",
+              "findings"
+            ],
+            "properties": {
+              "generatedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComplianceFinding"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ComplianceRunResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "message"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "skipped",
+              "examined",
+              "notificationsCreated"
+            ],
+            "properties": {
+              "skipped": {
+                "type": "boolean"
+              },
+              "examined": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "notificationsCreated": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
       }
     }
   },
@@ -9103,7 +10123,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WasteSettingsResponse"
                 }
               }
             }
@@ -9171,7 +10191,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/EntityIdMessageResponse"
                 }
               }
             }
@@ -9258,7 +10278,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/CategoryEnabledResponse"
                 }
               }
             }
@@ -9336,7 +10356,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/DynamicFieldCreatedResponse"
                 }
               }
             }
@@ -9423,7 +10443,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/DynamicFieldArchivedResponse"
                 }
               }
             }
@@ -9491,7 +10511,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WasteDisclosureReviewQueueResponse"
                 }
               }
             }
@@ -9568,7 +10588,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WasteDisclosureDecisionResponse"
                 }
               }
             }
@@ -9636,7 +10656,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminStaffAccessListResponse"
                 }
               }
             }
@@ -9702,7 +10722,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminStaffCreatedResponse"
                 }
               }
             }
@@ -9789,7 +10809,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminStaffScopeUpdatedResponse"
                 }
               }
             }
@@ -9857,7 +10877,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ComplianceRulesResponse"
                 }
               }
             }
@@ -9923,7 +10943,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ComplianceRulesSavedResponse"
                 }
               }
             }
@@ -10003,7 +11023,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ComplianceFindingsResponse"
                 }
               }
             }
@@ -10071,7 +11091,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ComplianceRunResponse"
                 }
               }
             }
