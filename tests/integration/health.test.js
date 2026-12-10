@@ -37,10 +37,12 @@ test('readiness reports the first missing workflow migration and accepts the com
   ]);
   const originalQuery = pool.query;
   let missingMigration = null;
+  let failedReadinessCode = null;
   pool.query = async (sql) => {
     const statement = String(sql);
-    if (missingMigration === '011_remaining_workflows.sql' && statement.includes('email_verified_at')) throw new Error('simulated missing 011 column');
-    if (missingMigration === '013_mrf_quality_and_recycler_receipts.sql' && statement.includes('mrf_quality_assessments')) throw new Error('simulated missing 013 table');
+    if (failedReadinessCode && statement.includes('mrf_quality_assessments')) throw Object.assign(new Error('simulated readiness failure'), { code: failedReadinessCode });
+    if (missingMigration === '011_remaining_workflows.sql' && statement.includes('email_verified_at')) throw Object.assign(new Error('simulated missing 011 column'), { code: 'ER_BAD_FIELD_ERROR' });
+    if (missingMigration === '013_mrf_quality_and_recycler_receipts.sql' && statement.includes('mrf_quality_assessments')) throw Object.assign(new Error('simulated missing 013 table'), { code: 'ER_NO_SUCH_TABLE' });
     if (statement.includes('INFORMATION_SCHEMA.COLUMNS')) {
       const operationType = missingMigration === '012_mrf_dispatch_corrections.sql'
         ? "enum('receipt','processing')"
@@ -70,6 +72,16 @@ test('readiness reports the first missing workflow migration and accepts the com
     const ready = await fetch(`http://127.0.0.1:${address.port}/ready`);
     assert.equal(ready.status, 200);
     assert.deepEqual(await ready.json(), { status: 'ready' });
+
+    failedReadinessCode = 'ER_TABLEACCESS_DENIED_ERROR';
+    const denied = await fetch(`http://127.0.0.1:${address.port}/ready`);
+    assert.equal(denied.status, 503);
+    assert.deepEqual(await denied.json(), { status: 'not_ready', code: 'DATABASE_ACCESS_DENIED' });
+
+    failedReadinessCode = 'ETIMEDOUT';
+    const unavailable = await fetch(`http://127.0.0.1:${address.port}/ready`);
+    assert.equal(unavailable.status, 503);
+    assert.deepEqual(await unavailable.json(), { status: 'not_ready', code: 'DATABASE_UNAVAILABLE' });
   } finally {
     server.closeAllConnections();
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

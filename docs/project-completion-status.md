@@ -16,6 +16,7 @@ This document tracks implementation of the owner-supplied master requirements. A
 - Admin compliance rules and findings cover statutory document expiry and Form 3 readings over an approved Form 2 threshold. Daily reminder runs are idempotent, auditable and opt-in (`ENABLE_COMPLIANCE_REMINDERS=true`); notification and email-outbox work is handled through the existing durable services.
 - MRF quality assessments record a grade, sample size, contaminated weight, optional moisture and private supporting evidence against an inbound ledger lot. Recycler receipt records reconcile received weight to an existing dispatch and require a reason for any variance; neither record silently changes inventory.
 - Recent request error handling now logs safe development route/stack details for database errors. Pool reads without bound values use plain queries rather than TiDB prepared execution with an empty argument list; statements with values remain parameter-bound. Auth challenge expiry uses a bounded interval literal.
+- `/ready` now distinguishes missing schema objects (`MIGRATION_REQUIRED`) from database authorization failures (`DATABASE_ACCESS_DENIED`), connectivity failures (`DATABASE_UNAVAILABLE`) and other readiness-query failures (`DATABASE_CHECK_FAILED`). This prevents a permission or connection issue from instructing an operator to rerun a migration.
 
 ## Still required before project handover
 

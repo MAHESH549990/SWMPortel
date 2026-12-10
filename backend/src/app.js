@@ -31,6 +31,20 @@ import adminComplianceRoutes from './routes/admin-compliance.js';
 import evidenceFileAccessRoutes from './routes/evidence-file-access.js';
 import { documentaryEvidenceAdminRoutes, documentaryEvidenceClientRoutes } from './routes/documentary-evidence.js';
 
+function readinessFailure(res, error, migration) {
+  const errorCode = String(error?.code || '');
+  if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR', 'ER_BAD_TABLE_ERROR'].includes(errorCode)) {
+    return res.status(503).json({ status: 'not_ready', code: 'MIGRATION_REQUIRED', requiredMigration: migration });
+  }
+  if (['ER_ACCESS_DENIED_ERROR', 'ER_DBACCESS_DENIED_ERROR', 'ER_TABLEACCESS_DENIED_ERROR', 'ER_COLUMNACCESS_DENIED_ERROR'].includes(errorCode)) {
+    return res.status(503).json({ status: 'not_ready', code: 'DATABASE_ACCESS_DENIED' });
+  }
+  if (['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNRESET', 'PROTOCOL_CONNECTION_LOST', 'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR'].includes(errorCode)) {
+    return res.status(503).json({ status: 'not_ready', code: 'DATABASE_UNAVAILABLE' });
+  }
+  return res.status(503).json({ status: 'not_ready', code: 'DATABASE_CHECK_FAILED' });
+}
+
 export function createApp() {
   const app = express();
   if (env.trustProxy > 0) app.set('trust proxy', env.trustProxy);
@@ -71,8 +85,8 @@ export function createApp() {
       await pool.query('SELECT id FROM mrf_facilities LIMIT 1');
       await pool.query('SELECT id FROM mrf_inventory_movements LIMIT 1');
       await pool.query('SELECT id FROM mrf_dispatch_allocations LIMIT 1');
-    } catch {
-      return res.status(503).json({ status: 'not_ready' });
+    } catch (error) {
+      return readinessFailure(res, error, null);
     }
     try {
       // Phase 7 schema is required by password recovery, email verification,
@@ -95,25 +109,24 @@ export function createApp() {
       await pool.query('SELECT id FROM email_outbox LIMIT 1');
       await pool.query('SELECT id FROM alert_rules LIMIT 1');
       await pool.query('SELECT id FROM reminder_runs LIMIT 1');
-    } catch {
-      res.status(503).json({ status: 'not_ready', code: 'MIGRATION_REQUIRED', requiredMigration: '011_remaining_workflows.sql' });
-      return;
+    } catch (error) {
+      return readinessFailure(res, error, '011_remaining_workflows.sql');
     }
     try {
       const [columns] = await pool.query("SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND ((TABLE_NAME='mrf_operations' AND COLUMN_NAME='transaction_type') OR (TABLE_NAME='mrf_dispatch_allocations' AND COLUMN_NAME='allocation_type'))");
       const operationType = columns.find((column) => column.TABLE_NAME === 'mrf_operations' && column.COLUMN_NAME === 'transaction_type')?.COLUMN_TYPE || '';
       const allocationType = columns.find((column) => column.TABLE_NAME === 'mrf_dispatch_allocations' && column.COLUMN_NAME === 'allocation_type')?.COLUMN_TYPE || '';
-      if (!operationType.includes('dispatch') || !allocationType.includes('correction')) throw new Error('MIGRATION_REQUIRED');
-    } catch {
-      res.status(503).json({ status: 'not_ready', code: 'MIGRATION_REQUIRED', requiredMigration: '012_mrf_dispatch_corrections.sql' });
-      return;
+      if (!operationType.includes('dispatch') || !allocationType.includes('correction')) {
+        return res.status(503).json({ status: 'not_ready', code: 'MIGRATION_REQUIRED', requiredMigration: '012_mrf_dispatch_corrections.sql' });
+      }
+    } catch (error) {
+      return readinessFailure(res, error, '012_mrf_dispatch_corrections.sql');
     }
     try {
       await pool.query('SELECT id FROM mrf_quality_assessments LIMIT 1');
       await pool.query('SELECT id FROM mrf_recycler_receipts LIMIT 1');
-    } catch {
-      res.status(503).json({ status: 'not_ready', code: 'MIGRATION_REQUIRED', requiredMigration: '013_mrf_quality_and_recycler_receipts.sql' });
-      return;
+    } catch (error) {
+      return readinessFailure(res, error, '013_mrf_quality_and_recycler_receipts.sql');
     }
     res.json({ status: 'ready' });
   });
