@@ -10,4 +10,5 @@ export const dailyWasteLogSchema = z.object({
   measuredWeightKg: z.number().finite().positive().max(1_000_000_000),
   moisturePercent: z.number().finite().min(0).max(100).nullable().optional(),
   notes: z.string().trim().max(1000).default(''),
+  customFields: z.record(z.string(), z.union([z.string().max(4000), z.number().finite(), z.boolean(), z.null()])).default({}),
 }).strict();

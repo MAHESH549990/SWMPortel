@@ -1,19 +1,14 @@
 import { Router } from 'express';
-import { z } from 'zod';
 import { pool } from '../db/pool.js';
 import { requireCsrf } from '../middleware/csrf.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
-import { pickupRequestSchema } from '../validators/pickup.js';
+import { pickupConfirmationSchema, pickupRequestSchema } from '../validators/pickup.js';
+import { createPickupConfirmationCode, digestPickupConfirmationCode, matchesPickupConfirmationCode } from '../auth/pickup-challenges.js';
+import { sendEmail } from '../integrations/email.js';
+import { env } from '../config/env.js';
 
 const router = Router();
-const pickupConfirmationSchema = z.object({
-  decision: z.enum(['confirmed', 'disputed']),
-  remarks: z.string().trim().max(1000).default(''),
-}).strict().superRefine((value, context) => {
-  if (value.decision === 'disputed' && !value.remarks) context.addIssue({ code: 'custom', path: ['remarks'], message: 'Explain what needs to be reviewed.' });
-});
-
 function todayInIndia() {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
   const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
@@ -57,8 +52,90 @@ router.get('/me/pickups', requireUser, requireRole('client'), async (req, res, n
         return { id: Number(row.id), disclosureId: Number(row.disclosure_id), measuredOn: row.measured_on, categoryName: row.category_name, measuredWeightKg: measured, availableWeightKg: Math.max(0, measured - allocated) };
       }),
       pickups: pickups.map((row) => ({ ...row, id: Number(row.id), logCount: Number(row.log_count), requestedWeightKg: Number(row.requested_weight_kg), actualWeightKg: row.actual_weight_kg == null ? null : Number(row.actual_weight_kg), photoUploaded: row.photo_id != null })),
+      requiresRecipientCode: env.requirePickupOtp,
     } });
   } catch (error) { next(error); }
+});
+
+router.post('/me/pickups/:pickupId/confirmation-code', requireUser, requireRole('client'), requireCsrf, async (req, res, next) => {
+  const pickupId = Number(req.params.pickupId);
+  if (!Number.isSafeInteger(pickupId) || pickupId < 1) return res.status(422).json({ error: { code: 'INVALID_PICKUP_ID', message: 'Invalid pickup request.' } });
+  if (!env.requirePickupOtp) return res.status(409).json({ error: { code: 'PICKUP_CODE_NOT_REQUIRED', message: 'Recipient codes are disabled in this development environment.' } });
+  if (!env.email.enabled) return res.status(503).json({ error: { code: 'EMAIL_DELIVERY_UNAVAILABLE', message: 'Verified-recipient email delivery is not configured. The pickup cannot be confirmed yet.' } });
+  const connection = await pool.getConnection();
+  let challengeId;
+  let code;
+  let recipientEmail;
+  try {
+    await connection.beginTransaction();
+    const [[pickup]] = await connection.execute(
+      `SELECT p.id, p.status, s.review_status, s.client_confirmation_status, s.photo_status
+       FROM pickups p JOIN pickup_driver_submissions s ON s.pickup_id=p.id
+       WHERE p.id=? AND p.client_user_id=? FOR UPDATE`,
+      [pickupId, req.user.id],
+    );
+    if (!pickup) { await connection.rollback(); return res.status(404).json({ error: { code: 'PICKUP_NOT_FOUND', message: 'Pickup report was not found for your organization.' } }); }
+    if (pickup.status !== 'supervisor_reviewed' || pickup.review_status !== 'accepted' || pickup.client_confirmation_status !== 'pending' || pickup.photo_status !== 'uploaded') {
+      await connection.rollback();
+      return res.status(409).json({ error: { code: 'PICKUP_NOT_CONFIRMABLE', message: 'This pickup is not ready for client confirmation. An administrator must first review the collection evidence.' } });
+    }
+    const [[contact]] = await connection.execute(
+      `SELECT c.email FROM client_profile_contacts c
+       JOIN client_profiles p ON p.id=c.profile_id
+       WHERE p.client_user_id=? AND c.contact_order=1 AND c.email_verified_at IS NOT NULL AND c.email IS NOT NULL
+       LIMIT 1`,
+      [req.user.id],
+    );
+    if (!contact?.email) {
+      await connection.rollback();
+      return res.status(409).json({ error: { code: 'VERIFIED_RECIPIENT_REQUIRED', message: 'A verified primary contact email is required before a pickup can be confirmed.' } });
+    }
+    const [[rate]] = await connection.execute(
+      `SELECT COUNT(*) AS recent_count, MAX(created_at) AS last_created_at
+       FROM auth_challenges WHERE user_id=? AND purpose='pickup_confirmation' AND resource_id=?
+         AND created_at >= (UTC_TIMESTAMP() - INTERVAL 1 HOUR)`,
+      [req.user.id, pickupId],
+    );
+    const lastSent = rate.last_created_at ? new Date(rate.last_created_at).getTime() : 0;
+    if (Number(rate.recent_count) >= 3 || (lastSent && Date.now() - lastSent < 60_000)) {
+      await connection.rollback();
+      return res.status(429).json({ error: { code: 'PICKUP_CODE_RATE_LIMITED', message: 'A code was sent recently. Wait before requesting another.' } });
+    }
+    code = createPickupConfirmationCode();
+    await connection.execute(
+      `UPDATE auth_challenges SET consumed_at=UTC_TIMESTAMP()
+       WHERE user_id=? AND purpose='pickup_confirmation' AND resource_id=? AND consumed_at IS NULL`,
+      [req.user.id, pickupId],
+    );
+    const [inserted] = await connection.execute(
+      `INSERT INTO auth_challenges (user_id, purpose, resource_id, token_hash, expires_at)
+       VALUES (?, 'pickup_confirmation', ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 10 MINUTE))`,
+      [req.user.id, pickupId, digestPickupConfirmationCode(code, env.session.secret)],
+    );
+    challengeId = Number(inserted.insertId);
+    recipientEmail = contact.email;
+    await connection.execute(
+      'INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)',
+      [req.user.id, req.user.id, 'pickup.confirmation_code_requested', JSON.stringify({ pickupId, challengeId }), req.requestId],
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    return next(error);
+  } finally { connection.release(); }
+
+  try {
+    await sendEmail({
+      to: recipientEmail,
+      subject: `SWM Portal pickup confirmation · #${pickupId}`,
+      text: `Your one-time pickup confirmation code is ${code}. It expires in 10 minutes and can be used once. If you did not request this code, ignore this email.`,
+      idempotencyKey: `pickup-confirmation:${challengeId}`,
+    });
+  } catch {
+    await pool.execute('UPDATE auth_challenges SET consumed_at=UTC_TIMESTAMP() WHERE id=? AND user_id=? AND purpose=\'pickup_confirmation\'', [challengeId, req.user.id]).catch(() => {});
+    return res.status(503).json({ error: { code: 'EMAIL_DELIVERY_FAILED', message: 'The confirmation code could not be delivered. Try again later or contact your administrator.' } });
+  }
+  res.status(202).json({ data: { pickupId, expiresInSeconds: 600 }, message: 'A one-time code was sent to the verified primary contact email.' });
 });
 
 router.patch('/me/pickups/:pickupId/confirm', requireUser, requireRole('client'), requireCsrf, async (req, res, next) => {
@@ -82,6 +159,31 @@ router.patch('/me/pickups/:pickupId/confirm', requireUser, requireRole('client')
       return res.status(409).json({ error: { code: 'PICKUP_NOT_CONFIRMABLE', message: 'This pickup is not ready for client confirmation. An administrator must first review the collection evidence.' } });
     }
     const { decision, remarks } = parsed.data;
+    if (decision === 'confirmed') {
+      if (env.requirePickupOtp && !parsed.data.code) {
+        await connection.rollback();
+        return res.status(422).json({ error: { code: 'PICKUP_CODE_REQUIRED', message: 'Request and enter the recipient confirmation code.' } });
+      }
+      if (env.requirePickupOtp) {
+      const [[challenge]] = await connection.execute(
+        `SELECT id, token_hash FROM auth_challenges
+         WHERE user_id=? AND purpose='pickup_confirmation' AND resource_id=?
+           AND consumed_at IS NULL AND expires_at>UTC_TIMESTAMP() AND attempts<5
+         ORDER BY id DESC LIMIT 1 FOR UPDATE`,
+        [req.user.id, pickupId],
+      );
+      if (!challenge) {
+        await connection.rollback();
+        return res.status(409).json({ error: { code: 'PICKUP_CODE_REQUIRED', message: 'Request a new recipient confirmation code before confirming this pickup.' } });
+      }
+      if (!matchesPickupConfirmationCode(parsed.data.code, challenge.token_hash, env.session.secret)) {
+        await connection.execute('UPDATE auth_challenges SET attempts=attempts+1, consumed_at=IF(attempts+1>=5,UTC_TIMESTAMP(),consumed_at) WHERE id=?', [challenge.id]);
+        await connection.commit();
+        return res.status(422).json({ error: { code: 'PICKUP_CODE_INVALID', message: 'The confirmation code is incorrect or expired.' } });
+      }
+      await connection.execute('UPDATE auth_challenges SET consumed_at=UTC_TIMESTAMP() WHERE id=? AND consumed_at IS NULL', [challenge.id]);
+      }
+    }
     const nextStatus = decision === 'confirmed' ? 'completed' : 'exception';
     await connection.execute(
       'UPDATE pickup_driver_submissions SET client_confirmation_status=?, client_confirmation_remarks=?, client_confirmed_at=UTC_TIMESTAMP() WHERE pickup_id=?',

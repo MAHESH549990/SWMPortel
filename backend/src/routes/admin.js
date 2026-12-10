@@ -5,6 +5,7 @@ import { requireCsrf } from '../middleware/csrf.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
 import { hashPassword } from '../auth/passwords.js';
+import { notifyUser } from '../services/notifications.js';
 
 const router = Router();
 const statusSchema = z.object({ status: z.enum(['active', 'disabled']) });
@@ -156,28 +157,30 @@ router.patch('/profile-requests/:requestId', requireCsrf, async (req, res, next)
     await connection.beginTransaction();
     const [[request]] = await connection.execute('SELECT * FROM client_profile_requests WHERE id=? FOR UPDATE', [requestId]);
     if (!request || request.status !== 'pending') { await connection.rollback(); return res.status(404).json({ error: { code: 'REQUEST_NOT_PENDING', message: 'This profile request is no longer pending.' } }); }
-    const [[profile]] = await connection.execute('SELECT * FROM client_profiles WHERE id=? FOR UPDATE', [request.profile_id]);
+    const [[profile]] = await connection.execute('SELECT p.*, p.id AS profile_record_id FROM client_profiles p WHERE p.id=? FOR UPDATE', [request.profile_id]);
+    const profileId = profile?.profile_record_id ?? profile?.id ?? profile?.ID;
+    if (profileId == null) throw new TypeError('Client profile primary key was not returned by the database.');
     if (Number(request.base_version) !== Number(profile.version)) { await connection.rollback(); return res.status(409).json({ error: { code: 'STALE_PROFILE_REQUEST', message: 'The profile changed after this request was created. Ask the client to resubmit.' } }); }
     const decision = parsed.data.decision;
     if (decision === 'approved' && request.request_type === 'edit') {
       const proposed = typeof request.proposed_profile === 'string' ? JSON.parse(request.proposed_profile) : request.proposed_profile;
       const geofence = proposed.geofence || {};
       const custom = JSON.stringify(proposed.customFields || {});
-      const [oldContacts] = await connection.execute('SELECT contact_order, mobile, email, mobile_verified_at, email_verified_at FROM client_profile_contacts WHERE profile_id=?', [profile.id]);
+      const [oldContacts] = await connection.execute('SELECT contact_order, mobile, email, mobile_verified_at, email_verified_at FROM client_profile_contacts WHERE profile_id=?', [profileId]);
       await connection.execute(
         `UPDATE client_profiles SET company_name=?, address=?, geofence_min_lat=?, geofence_min_lng=?, geofence_max_lat=?, geofence_max_lng=?, products_manufactured=?, production_capacity=?, production_capacity_unit=?, cpcb_portal_id=?, manpower=?, other_details=?, custom_fields=?, onboarding_status='approved', version=version+1, review_remarks=?, reviewer_user_id=?, reviewed_at=UTC_TIMESTAMP() WHERE id=?`,
-        [proposed.companyName || null, proposed.address || null, geofence.minLat, geofence.minLng, geofence.maxLat, geofence.maxLng, proposed.productsManufactured || null, proposed.productionCapacity, proposed.productionCapacityUnit || null, proposed.cpcbPortalId || null, proposed.manpower, proposed.otherDetails || null, custom, parsed.data.remarks || null, req.user.id, profile.id],
+        [proposed.companyName || null, proposed.address || null, geofence.minLat, geofence.minLng, geofence.maxLat, geofence.maxLng, proposed.productsManufactured || null, proposed.productionCapacity, proposed.productionCapacityUnit || null, proposed.cpcbPortalId || null, proposed.manpower, proposed.otherDetails || null, custom, parsed.data.remarks || null, req.user.id, profileId],
       );
       await connection.execute('DELETE FROM client_profile_contacts WHERE profile_id=?', [profile.id]);
       for (const [index, contact] of (proposed.contacts || []).entries()) await connection.execute(
         'INSERT INTO client_profile_contacts (profile_id, contact_order, name, designation, mobile, email, mobile_verified_at, email_verified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [profile.id, index + 1, contact.name || null, contact.designation || null, contact.mobile || null, contact.email || null,
+        [profileId, index + 1, contact.name || null, contact.designation || null, contact.mobile || null, contact.email || null,
           oldContacts.find((old) => Number(old.contact_order) === index + 1 && old.mobile === (contact.mobile || null))?.mobile_verified_at || null,
           oldContacts.find((old) => Number(old.contact_order) === index + 1 && old.email === (contact.email || null))?.email_verified_at || null],
       );
     } else {
       const nextStatus = decision === 'approved' ? 'approved' : (request.request_type === 'initial' ? 'changes_requested' : profile.onboarding_status);
-      await connection.execute('UPDATE client_profiles SET onboarding_status=?, review_remarks=?, reviewer_user_id=?, reviewed_at=UTC_TIMESTAMP() WHERE id=?', [nextStatus, parsed.data.remarks || null, req.user.id, profile.id]);
+      await connection.execute('UPDATE client_profiles SET onboarding_status=?, review_remarks=?, reviewer_user_id=?, reviewed_at=UTC_TIMESTAMP() WHERE id=?', [nextStatus, parsed.data.remarks || null, req.user.id, profileId]);
     }
     await connection.execute('UPDATE client_profile_requests SET status=?, reviewed_by=?, review_remarks=?, reviewed_at=UTC_TIMESTAMP() WHERE id=?', [decision, req.user.id, parsed.data.remarks || null, requestId]);
     await connection.execute(
@@ -198,10 +201,8 @@ router.get('/users', async (req, res, next) => {
   if (status !== 'all') { clauses.push('status = ?'); params.push(status); }
   if (search) { clauses.push('(name LIKE ? OR email LIKE ?)'); params.push(`%${search}%`, `%${search}%`); }
   try {
-    const [users] = await pool.execute(
-      `SELECT id, name, email, status, created_at FROM users WHERE ${clauses.join(' AND ')} ORDER BY created_at DESC, id DESC LIMIT 100`,
-      params,
-    );
+    const usersSql = `SELECT id, name, email, status, created_at FROM users WHERE ${clauses.join(' AND ')} ORDER BY created_at DESC, id DESC LIMIT 100`;
+    const [users] = params.length ? await pool.execute(usersSql, params) : await pool.execute(usersSql);
     const [[counts]] = await pool.execute(
       "SELECT COUNT(*) AS total, COALESCE(SUM(status = 'pending'),0) AS pending, COALESCE(SUM(status = 'active'),0) AS active, COALESCE(SUM(status = 'disabled'),0) AS disabled FROM users WHERE role = 'client'",
     );
@@ -241,6 +242,14 @@ router.patch('/users/:id/status', requireCsrf, async (req, res, next) => {
           'INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)',
           [req.user.id, id, eventType, JSON.stringify({ from: previousStatus, to: parsed.data.status }), req.requestId],
         );
+        await notifyUser(connection, {
+          userId: id,
+          eventKey: `client-access:${id}:${req.requestId}`,
+          severity: parsed.data.status === 'active' ? 'success' : 'warning',
+          title: parsed.data.status === 'active' ? 'Organization access approved' : 'Organization access changed',
+          message: parsed.data.status === 'active' ? 'Your organization account is active. You can now sign in.' : 'Your organization account access has been paused. Contact your administrator if you need help.',
+          href: '/login',
+        });
       }
       await connection.commit();
     } catch (error) {
@@ -261,39 +270,54 @@ router.get('/users/:id', async (req, res, next) => {
       "SELECT id, name, email, role, status, created_at, updated_at FROM users WHERE id = ? AND role = 'client' LIMIT 1", [id],
     );
     if (!rows.length) return res.status(404).json({ error: { code: 'CLIENT_NOT_FOUND', message: 'Client not found.' } });
-    const [[profile]] = await pool.execute('SELECT * FROM client_profiles WHERE client_user_id=? LIMIT 1', [id]);
+    const [[profile]] = await pool.execute('SELECT p.*, p.id AS profile_record_id FROM client_profiles p WHERE p.client_user_id=? LIMIT 1', [id]);
     let onboarding = null;
     if (profile) {
+      const profileId = profile.profile_record_id ?? profile.id ?? profile.ID;
+      if (profileId == null) throw new TypeError('Client profile primary key was not returned by the database.');
       const [[contacts], [requestRows]] = await Promise.all([
-        pool.execute('SELECT contact_order, name, designation, mobile, email, mobile_verified_at, email_verified_at FROM client_profile_contacts WHERE profile_id=? ORDER BY contact_order', [profile.id]),
-        pool.execute("SELECT id, request_type, status, reason, review_remarks, proposed_profile, created_at, reviewed_at FROM client_profile_requests WHERE profile_id=? ORDER BY id DESC LIMIT 1", [profile.id]),
+        pool.execute('SELECT contact_order, name, designation, mobile, email, mobile_verified_at, email_verified_at FROM client_profile_contacts WHERE profile_id=? ORDER BY contact_order', [profileId]),
+        pool.execute("SELECT id, request_type, status, reason, review_remarks, proposed_profile, created_at, reviewed_at FROM client_profile_requests WHERE profile_id=? ORDER BY id DESC LIMIT 1", [profileId]),
       ]);
       const request = requestRows[0];
       if (request?.proposed_profile && typeof request.proposed_profile === 'string') request.proposed_profile = JSON.parse(request.proposed_profile);
-      onboarding = { profile: { ...profile, id: Number(profile.id), version: Number(profile.version), contacts }, latestRequest: request ? { ...request, id: Number(request.id) } : null };
+      onboarding = { profile: { ...profile, id: Number(profileId), version: Number(profile.version), contacts }, latestRequest: request ? { ...request, id: Number(request.id) } : null };
     }
     res.json({ data: { client: { ...rows[0], id: Number(rows[0].id) }, onboarding } });
   } catch (error) { next(error); }
 });
 
+const auditDateBoundary = (date) => { const value = new Date(`${date}T00:00:00Z`); value.setUTCMinutes(value.getUTCMinutes() - 330); return value.toISOString().slice(0, 19).replace('T', ' '); };
+function redactAudit(value) {
+  if (Array.isArray(value)) return value.map(redactAudit);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, /password|secret|token|otp|cookie|authorization|email|mobile|phone/i.test(key) ? '[redacted]' : redactAudit(item)]));
+}
+
 router.get('/audit-log', async (req, res, next) => {
   const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
   const cursor = Number.parseInt(req.query.before, 10);
   const params = [];
-  let where = '';
-  if (Number.isSafeInteger(cursor) && cursor > 0) { where = 'WHERE id < ?'; params.push(cursor); }
-  params.push(limit);
+  const clauses = [];
+  if (Number.isSafeInteger(cursor) && cursor > 0) { clauses.push('e.id < ?'); params.push(cursor); }
+  const type = String(req.query.type || '').trim().slice(0, 80);
+  if (type) { clauses.push('e.event_type LIKE ?'); params.push(`%${type}%`); }
+  const dateFrom = String(req.query.dateFrom || '');
+  const dateTo = String(req.query.dateTo || '');
+  const isDate = (date) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false; const value = new Date(`${date}T00:00:00Z`); return Number.isFinite(value.valueOf()) && value.toISOString().slice(0, 10) === date; };
+  if ((dateFrom && !isDate(dateFrom)) || (dateTo && !isDate(dateTo)) || (dateFrom && dateTo && dateFrom > dateTo)) return res.status(422).json({ error: { code: 'INVALID_AUDIT_RANGE', message: 'Use a valid date range in YYYY-MM-DD order.' } });
+  if (dateFrom) { clauses.push('e.created_at >= ?'); params.push(auditDateBoundary(dateFrom)); }
+  if (dateTo) { const nextDay = new Date(new Date(`${dateTo}T00:00:00Z`).valueOf() + 86400000).toISOString().slice(0, 10); clauses.push('e.created_at < ?'); params.push(auditDateBoundary(nextDay)); }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
   try {
-    const [events] = await pool.execute(
-      `SELECT id, actor_user_id, target_user_id, event_type, details, request_id, created_at FROM audit_events ${where} ORDER BY id DESC LIMIT ?`,
-      params,
-    );
+    const auditSql = `SELECT e.id, e.actor_user_id, e.target_user_id, e.event_type, e.details, e.request_id, e.created_at, actor_user.name AS actor_name, target_user.name AS target_name FROM audit_events e LEFT JOIN users actor_user ON actor_user.id=e.actor_user_id LEFT JOIN users target_user ON target_user.id=e.target_user_id ${where} ORDER BY e.id DESC LIMIT ${limit}`;
+    const [events] = params.length ? await pool.execute(auditSql, params) : await pool.execute(auditSql);
     res.json({ data: { events: events.map((event) => ({
       ...event,
       id: Number(event.id),
       actor_user_id: Number(event.actor_user_id),
       target_user_id: event.target_user_id == null ? null : Number(event.target_user_id),
-      details: typeof event.details === 'string' ? JSON.parse(event.details) : event.details,
+      details: redactAudit(typeof event.details === 'string' ? JSON.parse(event.details) : event.details),
     })) } });
   } catch (error) { next(error); }
 });
@@ -305,17 +329,15 @@ router.get('/daily-waste-logs', async (req, res, next) => {
     const params = [];
     const cursorClause = Number.isSafeInteger(before) && before > 0 ? 'WHERE l.id < ?' : '';
     if (cursorClause) params.push(before);
-    const [logs] = await pool.execute(
-      `SELECT l.id, l.client_user_id, l.disclosure_id, l.measured_on, l.measured_weight_kg,
-        l.moisture_percent, l.notes, l.created_at, u.name AS client_name, u.email, c.name AS category_name
+    const logsSql = `SELECT l.id, l.client_user_id, l.disclosure_id, l.measured_on, l.measured_weight_kg,
+        l.moisture_percent, l.notes, l.custom_fields, l.custom_fields_version, l.created_at, u.name AS client_name, u.email, c.name AS category_name
        FROM client_daily_waste_logs l
        JOIN users u ON u.id=l.client_user_id
        JOIN client_waste_disclosures d ON d.id=l.disclosure_id
        JOIN waste_categories c ON c.id=d.category_id
        ${cursorClause}
-       ORDER BY l.id DESC LIMIT ${limit}`,
-      params,
-    );
+       ORDER BY l.id DESC LIMIT ${limit}`;
+    const [logs] = params.length ? await pool.execute(logsSql, params) : await pool.execute(logsSql);
     res.json({ data: { logs: logs.map((row) => ({
       ...row,
       id: Number(row.id),
@@ -323,6 +345,8 @@ router.get('/daily-waste-logs', async (req, res, next) => {
       disclosureId: Number(row.disclosure_id),
       measuredWeightKg: Number(row.measured_weight_kg),
       moisturePercent: row.moisture_percent == null ? null : Number(row.moisture_percent),
+      customFields: typeof row.custom_fields === 'string' ? JSON.parse(row.custom_fields) : row.custom_fields || {},
+      customFieldsVersion: Number(row.custom_fields_version || 1),
     })) } });
   } catch (error) { next(error); }
 });

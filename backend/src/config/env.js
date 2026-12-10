@@ -16,8 +16,19 @@ const schema = z.object({
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(8),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
   APP_TIMEZONE: z.string().default('Asia/Kolkata'),
-  STORAGE_PROVIDER: z.string().trim().default('local'),
+  STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_PATH: z.string().trim().min(1).default('var/private-uploads'),
+  STORAGE_BUCKET: z.string().trim().default(''),
+  STORAGE_ENDPOINT: z.string().trim().default(''),
+  STORAGE_REGION: z.string().trim().default('auto'),
+  STORAGE_ACCESS_KEY: z.string().default(''),
+  STORAGE_SECRET_KEY: z.string().default(''),
+  ENABLE_EMAIL: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  EMAIL_PROVIDER: z.enum(['none', 'resend']).default('none'),
+  EMAIL_API_KEY: z.string().default(''),
+  MAIL_FROM: z.string().trim().default(''),
+  REQUIRE_PICKUP_OTP: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  ENABLE_COMPLIANCE_REMINDERS: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
 }).superRefine((values, context) => {
   if (values.NODE_ENV === 'production') {
     if (new URL(values.APP_URL).protocol !== 'https:') {
@@ -29,6 +40,30 @@ const schema = z.object({
     if (values.TRUST_PROXY < 1) {
       context.addIssue({ code: 'custom', path: ['TRUST_PROXY'], message: 'Set the number of trusted reverse proxies in production.' });
     }
+    if (values.STORAGE_PROVIDER !== 's3' || !values.STORAGE_BUCKET || !values.STORAGE_ENDPOINT || !values.STORAGE_ACCESS_KEY || !values.STORAGE_SECRET_KEY) {
+      context.addIssue({ code: 'custom', path: ['STORAGE_PROVIDER'], message: 'Production requires a configured private S3-compatible object store.' });
+    }
+    if (values.STORAGE_ENDPOINT) {
+      try { if (new URL(values.STORAGE_ENDPOINT).protocol !== 'https:') throw new Error(); }
+      catch { context.addIssue({ code: 'custom', path: ['STORAGE_ENDPOINT'], message: 'S3 storage endpoint must be an HTTPS URL.' }); }
+    }
+    if (!values.ENABLE_EMAIL || values.EMAIL_PROVIDER !== 'resend' || !values.EMAIL_API_KEY || !values.MAIL_FROM) {
+      context.addIssue({ code: 'custom', path: ['ENABLE_EMAIL'], message: 'Production requires a configured transactional email provider for verification and recovery.' });
+    }
+    if (!values.REQUIRE_PICKUP_OTP) {
+      context.addIssue({ code: 'custom', path: ['REQUIRE_PICKUP_OTP'], message: 'Production pickup completion requires verified-recipient OTP.' });
+    }
+  } else if (values.STORAGE_PROVIDER === 's3') {
+    for (const [key, value] of [['STORAGE_BUCKET', values.STORAGE_BUCKET], ['STORAGE_ENDPOINT', values.STORAGE_ENDPOINT], ['STORAGE_ACCESS_KEY', values.STORAGE_ACCESS_KEY], ['STORAGE_SECRET_KEY', values.STORAGE_SECRET_KEY]]) {
+      if (!value) context.addIssue({ code: 'custom', path: [key], message: `${key} is required when S3 storage is enabled.` });
+    }
+    if (values.NODE_ENV !== 'production' && values.STORAGE_ENDPOINT) {
+      try { if (new URL(values.STORAGE_ENDPOINT).protocol !== 'https:') throw new Error(); }
+      catch { context.addIssue({ code: 'custom', path: ['STORAGE_ENDPOINT'], message: 'S3 storage endpoint must be an HTTPS URL.' }); }
+    }
+  }
+  if (values.ENABLE_EMAIL && (values.EMAIL_PROVIDER !== 'resend' || !values.EMAIL_API_KEY || !values.MAIL_FROM)) {
+    context.addIssue({ code: 'custom', path: ['ENABLE_EMAIL'], message: 'Enabled email requires EMAIL_PROVIDER=resend, EMAIL_API_KEY and MAIL_FROM.' });
   }
 });
 
@@ -75,5 +110,13 @@ export const env = Object.freeze({
   storage: Object.freeze({
     provider: values.STORAGE_PROVIDER,
     localPath: (await import('node:path')).resolve(process.cwd(), values.STORAGE_LOCAL_PATH),
+    bucket: values.STORAGE_BUCKET,
+    endpoint: values.STORAGE_ENDPOINT,
+    region: values.STORAGE_REGION,
+    accessKey: values.STORAGE_ACCESS_KEY,
+    secretKey: values.STORAGE_SECRET_KEY,
   }),
+  email: Object.freeze({ enabled: values.ENABLE_EMAIL, provider: values.EMAIL_PROVIDER, apiKey: values.EMAIL_API_KEY, from: values.MAIL_FROM }),
+  requirePickupOtp: values.REQUIRE_PICKUP_OTP,
+  complianceRemindersEnabled: values.ENABLE_COMPLIANCE_REMINDERS,
 });

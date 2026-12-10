@@ -4,6 +4,7 @@ import { pool } from '../db/pool.js';
 import { requireCsrf } from '../middleware/csrf.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
+import { loadDynamicFieldDefinitions, validateDynamicFieldValues } from '../services/dynamic-fields.js';
 
 const router = Router();
 
@@ -15,7 +16,7 @@ const fieldsFrom = (profile) => ({
   production_capacity: profile.productionCapacity,
   production_capacity_unit: profile.productionCapacityUnit,
   cpcb_portal_id: profile.cpcbPortalId, manpower: profile.manpower,
-  other_details: profile.otherDetails, custom_fields: JSON.stringify(profile.customFields),
+  other_details: profile.otherDetails, custom_fields: JSON.stringify(profile.customFields), custom_fields_version: profile.customFieldsVersion,
 });
 
 async function replaceContacts(connection, profileId, contacts) {
@@ -31,7 +32,7 @@ async function replaceContacts(connection, profileId, contacts) {
 async function updateProfile(connection, profileId, profile, status) {
   const fields = fieldsFrom(profile);
   await connection.execute(
-    `UPDATE client_profiles SET company_name=?, address=?, geofence_min_lat=?, geofence_min_lng=?, geofence_max_lat=?, geofence_max_lng=?, products_manufactured=?, production_capacity=?, production_capacity_unit=?, cpcb_portal_id=?, manpower=?, other_details=?, custom_fields=?, onboarding_status=?, version=version+1 WHERE id=?`,
+    `UPDATE client_profiles SET company_name=?, address=?, geofence_min_lat=?, geofence_min_lng=?, geofence_max_lat=?, geofence_max_lng=?, products_manufactured=?, production_capacity=?, production_capacity_unit=?, cpcb_portal_id=?, manpower=?, other_details=?, custom_fields=?, custom_fields_version=?, onboarding_status=?, version=version+1 WHERE id=?`,
     [...Object.values(fields), status, profileId],
   );
   await replaceContacts(connection, profileId, profile.contacts);
@@ -40,21 +41,25 @@ async function updateProfile(connection, profileId, profile, status) {
 router.use(requireUser);
 router.get('/me/profile', requireRole('client'), async (req, res, next) => {
   try {
-    const [[profile]] = await pool.execute('SELECT * FROM client_profiles WHERE client_user_id=? LIMIT 1', [req.user.id]);
-    if (!profile) return res.json({ data: { profile: null, pendingRequest: null } });
+    const [[profileRows], [fields]] = await Promise.all([pool.execute('SELECT p.*, p.id AS profile_record_id FROM client_profiles p WHERE p.client_user_id=? LIMIT 1', [req.user.id]), pool.execute("SELECT field_key,label,field_type,is_required,options,schema_version FROM dynamic_field_definitions WHERE form_key='form1' AND active=1 ORDER BY sort_order,id LIMIT 40")]);
+    const profile = profileRows[0];
+    const dynamicFields = fields.map((field) => ({ ...field, isRequired: Boolean(field.is_required), schemaVersion: Number(field.schema_version), options: typeof field.options === 'string' ? JSON.parse(field.options) : field.options || [] }));
+    if (!profile) return res.json({ data: { profile: null, pendingRequest: null, fields: dynamicFields } });
+    const profileId = profile.profile_record_id ?? profile.id ?? profile.ID;
+    if (profileId == null) throw new TypeError('Client profile primary key was not returned by the database.');
     const [[contacts], [pendingRows], [lastReviewRows]] = await Promise.all([
-      pool.execute('SELECT contact_order, name, designation, mobile, email, mobile_verified_at, email_verified_at FROM client_profile_contacts WHERE profile_id=? ORDER BY contact_order', [profile.id]),
-      pool.execute("SELECT id, request_type, status, reason, created_at FROM client_profile_requests WHERE profile_id=? AND status='pending' ORDER BY id DESC LIMIT 1", [profile.id]),
-      pool.execute("SELECT id, request_type, status, reason, review_remarks, proposed_profile, reviewed_at FROM client_profile_requests WHERE profile_id=? AND status IN ('approved','rejected') ORDER BY id DESC LIMIT 1", [profile.id]),
+      pool.execute('SELECT contact_order, name, designation, mobile, email, mobile_verified_at, email_verified_at FROM client_profile_contacts WHERE profile_id=? ORDER BY contact_order', [profileId]),
+      pool.execute("SELECT id, request_type, status, reason, created_at FROM client_profile_requests WHERE profile_id=? AND status='pending' ORDER BY id DESC LIMIT 1", [profileId]),
+      pool.execute("SELECT id, request_type, status, reason, review_remarks, proposed_profile, reviewed_at FROM client_profile_requests WHERE profile_id=? AND status IN ('approved','rejected') ORDER BY id DESC LIMIT 1", [profileId]),
     ]);
     const pending = pendingRows[0];
     const lastReview = lastReviewRows[0];
     if (lastReview?.proposed_profile && typeof lastReview.proposed_profile === 'string') lastReview.proposed_profile = JSON.parse(lastReview.proposed_profile);
-    res.json({ data: { profile: {
-      id: Number(profile.id), companyName: profile.company_name || '', address: profile.address || '',
+    res.json({ data: { fields: dynamicFields, profile: {
+      id: Number(profileId), companyName: profile.company_name || '', address: profile.address || '',
       geofence: { minLat: profile.geofence_min_lat == null ? null : Number(profile.geofence_min_lat), minLng: profile.geofence_min_lng == null ? null : Number(profile.geofence_min_lng), maxLat: profile.geofence_max_lat == null ? null : Number(profile.geofence_max_lat), maxLng: profile.geofence_max_lng == null ? null : Number(profile.geofence_max_lng) },
       contacts: Array.from({ length: 3 }, (_, i) => { const c = contacts[i]; return { name: c?.name || '', designation: c?.designation || '', mobile: c?.mobile || '', email: c?.email || '', mobileVerified: Boolean(c?.mobile_verified_at), emailVerified: Boolean(c?.email_verified_at) }; }),
-      productsManufactured: profile.products_manufactured || '', productionCapacity: profile.production_capacity == null ? null : Number(profile.production_capacity), productionCapacityUnit: profile.production_capacity_unit || '', cpcbPortalId: profile.cpcb_portal_id || '', manpower: profile.manpower == null ? null : Number(profile.manpower), otherDetails: profile.other_details || '', customFields: typeof profile.custom_fields === 'string' ? JSON.parse(profile.custom_fields) : profile.custom_fields || {}, onboardingStatus: profile.onboarding_status, reviewRemarks: profile.review_remarks || '', version: Number(profile.version), updatedAt: profile.updated_at,
+      productsManufactured: profile.products_manufactured || '', productionCapacity: profile.production_capacity == null ? null : Number(profile.production_capacity), productionCapacityUnit: profile.production_capacity_unit || '', cpcbPortalId: profile.cpcb_portal_id || '', manpower: profile.manpower == null ? null : Number(profile.manpower), otherDetails: profile.other_details || '', customFields: typeof profile.custom_fields === 'string' ? JSON.parse(profile.custom_fields) : profile.custom_fields || {}, customFieldsVersion: Number(profile.custom_fields_version || 1), onboardingStatus: profile.onboarding_status, reviewRemarks: profile.review_remarks || '', version: Number(profile.version), updatedAt: profile.updated_at,
     }, pendingRequest: pending ? { ...pending, id: Number(pending.id) } : null, lastReview: lastReview ? { ...lastReview, id: Number(lastReview.id) } : null } });
   } catch (error) { next(error); }
 });
@@ -70,6 +75,11 @@ router.put('/me/profile', requireCsrf, requireRole('client'), async (req, res, n
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
+    const definitions = await loadDynamicFieldDefinitions(connection, 'form1');
+    const custom = validateDynamicFieldValues(definitions, profile.customFields, { requireRequired: intent === 'submit' });
+    if (custom.error) { await connection.rollback(); return res.status(422).json({ error: { code: 'INVALID_CUSTOM_FIELDS', message: custom.error } }); }
+    profile.customFields = custom.values;
+    profile.customFieldsVersion = custom.schemaVersion;
     const [[existing]] = await connection.execute('SELECT * FROM client_profiles WHERE client_user_id=? FOR UPDATE', [req.user.id]);
     if (existing) {
       const [[pending]] = await connection.execute("SELECT id FROM client_profile_requests WHERE profile_id=? AND status='pending' LIMIT 1", [existing.id]);
@@ -86,7 +96,7 @@ router.put('/me/profile', requireCsrf, requireRole('client'), async (req, res, n
     } else {
       const values = fieldsFrom(profile);
       const [result] = await connection.execute(
-        `INSERT INTO client_profiles (client_user_id, company_name, address, geofence_min_lat, geofence_min_lng, geofence_max_lat, geofence_max_lng, products_manufactured, production_capacity, production_capacity_unit, cpcb_portal_id, manpower, other_details, custom_fields, onboarding_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO client_profiles (client_user_id, company_name, address, geofence_min_lat, geofence_min_lng, geofence_max_lat, geofence_max_lng, products_manufactured, production_capacity, production_capacity_unit, cpcb_portal_id, manpower, other_details, custom_fields, custom_fields_version, onboarding_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [req.user.id, ...Object.values(values), intent === 'submit' ? 'pending_review' : 'draft'],
       );
       await replaceContacts(connection, result.insertId, profile.contacts);

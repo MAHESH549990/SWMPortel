@@ -84,7 +84,8 @@ router.patch('/:pickupId/review', requireCsrf, async (req, res, next) => {
   try {
     await connection.beginTransaction();
     const [[pickup]] = await connection.execute(
-      `SELECT p.id, p.client_user_id, p.status, s.gps_check, s.actual_weight_kg, s.client_confirmation_status, s.photo_status
+      `SELECT p.id, p.client_user_id, p.status, s.gps_check, s.actual_weight_kg, s.client_confirmation_status, s.photo_status,
+        (SELECT COUNT(*) FROM pickup_photos ph WHERE ph.pickup_id=p.id) AS photo_count
        FROM pickups p JOIN pickup_driver_submissions s ON s.pickup_id=p.id WHERE p.id=? FOR UPDATE`,
       [pickupId],
     );
@@ -98,9 +99,9 @@ router.patch('/:pickupId/review', requireCsrf, async (req, res, next) => {
       );
       const requested = BigInt(Math.round(Number(weights.requested_kg) * 1000));
       const collected = BigInt(Math.round(Number(weights.collected_kg) * 1000));
-      if (pickup.gps_check !== 'inside' || requested !== collected) {
+      if (pickup.gps_check !== 'inside' || pickup.photo_status !== 'uploaded' || Number(pickup.photo_count) < 1 || requested !== collected) {
         await connection.rollback();
-        return res.status(409).json({ error: { code: 'PICKUP_REQUIRES_EXCEPTION', message: 'This pickup has a location or weight discrepancy. Review it as an exception with a reason.' } });
+        return res.status(409).json({ error: { code: 'PICKUP_REQUIRES_EXCEPTION', message: 'This pickup has a location, weight or photo discrepancy. Review it as an exception with a reason.' } });
       }
       nextStatus = 'supervisor_reviewed';
       reviewStatus = 'accepted';

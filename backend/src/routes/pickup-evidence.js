@@ -6,6 +6,17 @@ import { readPrivatePhoto } from '../storage/private-photos.js';
 const router = Router();
 router.use(requireUser);
 
+async function supervisorCanReviewPickup(userId, clientUserId) {
+  if (!Number.isSafeInteger(Number(clientUserId))) return false;
+  const [[scope]] = await pool.execute(
+    `SELECT 1 AS allowed FROM user_tab_permissions p
+     JOIN user_client_scopes s ON s.user_id=p.user_id
+     WHERE p.user_id=? AND p.tab_key='pickup_review' AND s.client_user_id=? LIMIT 1`,
+    [userId, clientUserId],
+  );
+  return Boolean(scope);
+}
+
 router.get('/:pickupId/photo', async (req, res, next) => {
   const pickupId = Number(req.params.pickupId);
   if (!Number.isSafeInteger(pickupId) || pickupId < 1) return res.status(404).json({ error: { code: 'PHOTO_NOT_FOUND', message: 'Photo evidence was not found.' } });
@@ -18,7 +29,8 @@ router.get('/:pickupId/photo', async (req, res, next) => {
     const authorized = record && (
       req.user.role === 'admin' ||
       (req.user.role === 'client' && Number(record.client_user_id) === Number(req.user.id)) ||
-      (req.user.role === 'driver' && Number(record.driver_user_id) === Number(req.user.id))
+      (req.user.role === 'driver' && Number(record.driver_user_id) === Number(req.user.id)) ||
+      (req.user.role === 'supervisor' && await supervisorCanReviewPickup(req.user.id, record.client_user_id))
     );
     if (!authorized) return res.status(404).json({ error: { code: 'PHOTO_NOT_FOUND', message: 'Photo evidence was not found.' } });
     const photo = await readPrivatePhoto(record.storage_key);

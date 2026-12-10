@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { configureTestEnvironment } from '../helpers/env.js';
 
-test('liveness endpoint responds without opening a database session', async () => {
+test('liveness and protected role routes work without opening an unauthenticated database session', async () => {
   configureTestEnvironment();
   const [{ createApp }, { pool }] = await Promise.all([
     import('../../backend/src/app.js'), import('../../backend/src/db/pool.js'),
@@ -17,9 +17,62 @@ test('liveness endpoint responds without opening a database session', async () =
     assert.deepEqual(body, { status: 'ok' });
     assert.ok(response.headers.get('x-request-id'));
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    for (const path of ['/api/v1/clients/me/documentary-evidence', '/api/v1/admin/documentary-evidence', '/api/v1/admin/compliance/rules', '/api/v1/admin/compliance/findings', '/api/v1/admin/mrf/quality-assessments', '/api/v1/admin/mrf/recycler-receipts', '/api/v1/staff/clients']) {
+      const denied = await fetch(`http://127.0.0.1:${address.port}${path}`);
+      const payload = await denied.json();
+      assert.equal(denied.status, 401, `${path} must require a session`);
+      assert.equal(payload.error.code, 'AUTH_REQUIRED');
+    }
   } finally {
     server.closeAllConnections();
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await pool.end();
+  }
+});
+
+test('readiness reports the first missing workflow migration and accepts the complete MRF schema', async () => {
+  configureTestEnvironment();
+  const [{ createApp }, { pool }] = await Promise.all([
+    import('../../backend/src/app.js'), import('../../backend/src/db/pool.js'),
+  ]);
+  const originalQuery = pool.query;
+  let missingMigration = null;
+  pool.query = async (sql) => {
+    const statement = String(sql);
+    if (missingMigration === '011_remaining_workflows.sql' && statement.includes('email_verified_at')) throw new Error('simulated missing 011 column');
+    if (missingMigration === '013_mrf_quality_and_recycler_receipts.sql' && statement.includes('mrf_quality_assessments')) throw new Error('simulated missing 013 table');
+    if (statement.includes('INFORMATION_SCHEMA.COLUMNS')) {
+      const operationType = missingMigration === '012_mrf_dispatch_corrections.sql'
+        ? "enum('receipt','processing')"
+        : "enum('receipt','processing','dispatch')";
+      const allocationType = missingMigration === '012_mrf_dispatch_corrections.sql'
+        ? "enum('outflow')"
+        : "enum('outflow','correction')";
+      return [[
+        { TABLE_NAME: 'mrf_operations', COLUMN_NAME: 'transaction_type', COLUMN_TYPE: operationType },
+        { TABLE_NAME: 'mrf_dispatch_allocations', COLUMN_NAME: 'allocation_type', COLUMN_TYPE: allocationType },
+      ], []];
+    }
+    return [[], []];
+  };
+
+  const server = createApp().listen(0, '127.0.0.1');
+  try {
+    await new Promise((resolve) => server.once('listening', resolve));
+    const address = server.address();
+    for (const migration of ['011_remaining_workflows.sql', '012_mrf_dispatch_corrections.sql', '013_mrf_quality_and_recycler_receipts.sql']) {
+      missingMigration = migration;
+      const response = await fetch(`http://127.0.0.1:${address.port}/ready`);
+      assert.equal(response.status, 503);
+      assert.deepEqual(await response.json(), { status: 'not_ready', code: 'MIGRATION_REQUIRED', requiredMigration: migration });
+    }
+    missingMigration = null;
+    const ready = await fetch(`http://127.0.0.1:${address.port}/ready`);
+    assert.equal(ready.status, 200);
+    assert.deepEqual(await ready.json(), { status: 'ready' });
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    pool.query = originalQuery;
   }
 });

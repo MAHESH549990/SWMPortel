@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { pool } from '../db/pool.js';
+import { executeQuery, pool } from '../db/pool.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
 import { requireCsrf } from '../middleware/csrf.js';
@@ -15,12 +15,12 @@ router.get('/', async (req, res, next) => {
   if (req.query.status && req.query.status !== 'all' && !filter) return res.status(422).json({ error: { code: 'INVALID_FILTER', message: 'Choose a supported document status filter.' } });
   try {
     const whereSql = filter ? `WHERE ${filter[0]}` : '';
-    const [rows] = await pool.execute(
-      `SELECT d.id, d.client_user_id, d.document_type, d.document_name, d.valid_from, d.valid_until, d.renewal_applied, d.mime_type, d.byte_size, d.version, d.status, d.review_remarks, d.created_at, d.reviewed_at, reviewer.name AS reviewer_name, u.name AS client_name, u.email
+    const [rows] = await executeQuery(
+      `SELECT d.id, d.client_user_id, d.document_type, d.document_name, d.valid_from, d.valid_until, d.renewal_applied, d.mime_type, d.byte_size, d.version, d.status, d.review_remarks, d.created_at, d.reviewed_at, d.custom_fields, d.custom_fields_version, reviewer.name AS reviewer_name, u.name AS client_name, u.email
        FROM client_statutory_documents d JOIN users u ON u.id=d.client_user_id LEFT JOIN users reviewer ON reviewer.id=d.reviewer_user_id ${whereSql}
        ORDER BY CASE WHEN d.status='pending_review' THEN 0 ELSE 1 END, d.valid_until IS NULL, d.valid_until ASC, d.created_at DESC LIMIT 200`, filter?.[1] || [],
     );
-    res.json({ data: { documents: rows.map((row) => ({ ...row, id: Number(row.id), clientUserId: Number(row.client_user_id), version: Number(row.version), byteSize: Number(row.byte_size), renewalApplied: Boolean(row.renewal_applied) })) } });
+    res.json({ data: { documents: rows.map((row) => ({ ...row, id: Number(row.id), clientUserId: Number(row.client_user_id), version: Number(row.version), byteSize: Number(row.byte_size), renewalApplied: Boolean(row.renewal_applied), customFields: typeof row.custom_fields === 'string' ? JSON.parse(row.custom_fields) : row.custom_fields || {}, customFieldsVersion: Number(row.custom_fields_version || 1) })) } });
   } catch (error) { next(error); }
 });
 

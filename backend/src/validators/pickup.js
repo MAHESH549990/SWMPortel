@@ -41,3 +41,11 @@ export const pickupReviewSchema = z.object({
 }).strict().superRefine((value, context) => {
   if (value.decision === 'exception' && !value.remarks) context.addIssue({ code: 'custom', path: ['remarks'], message: 'Explain why this pickup is being flagged.' });
 });
+
+export const pickupConfirmationSchema = z.object({
+  decision: z.enum(['confirmed', 'disputed']),
+  code: z.string().regex(/^\d{6}$/).optional(),
+  remarks: z.string().trim().max(1000).default(''),
+}).strict().superRefine((value, context) => {
+  if (value.decision === 'disputed' && !value.remarks) context.addIssue({ code: 'custom', path: ['remarks'], message: 'Explain what needs to be reviewed.' });
+});

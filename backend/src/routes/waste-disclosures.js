@@ -45,8 +45,8 @@ function profileView(row) {
 }
 
 async function getDefinitions() {
-  const [rows] = await pool.execute("SELECT field_key, schema_version, label, field_type, is_required, options, sort_order FROM dynamic_field_definitions WHERE form_key='form2' AND active=1 ORDER BY sort_order, id");
-  return rows.map((row) => ({ ...row, options: parseJson(row.options, []), is_required: Boolean(row.is_required) }));
+  const [rows] = await pool.execute("SELECT field_key, schema_version, label, field_type, is_required, options, sort_order, active FROM dynamic_field_definitions WHERE form_key='form2' ORDER BY field_key,schema_version");
+  return rows.map((row) => ({ ...row, options: parseJson(row.options, []), is_required: Boolean(row.is_required), active: Boolean(row.active) }));
 }
 
 async function parseDisclosureBody(req, intent) {
@@ -60,7 +60,7 @@ async function parseDisclosureBody(req, intent) {
   if (issues.length) return { error: issues[0] };
   const [[category]] = await pool.execute('SELECT id, name FROM waste_categories WHERE id=? AND enabled=1 LIMIT 1', [parsed.data.categoryId]);
   if (!category) return { error: 'Choose a waste category that is currently available.' };
-  return { value: { ...parsed.data, reason: parsed.data.reason || '', categoryName: category.name }, customFieldsVersion: definitions.reduce((max, item) => Math.max(max, Number(item.schema_version || 1)), 1) };
+  return { value: { ...parsed.data, reason: parsed.data.reason || '', categoryName: category.name }, customFieldsVersion: definitions.filter((item) => item.active).reduce((max, item) => Math.max(max, Number(item.schema_version || 1)), 1) };
 }
 
 router.get('/me/waste-disclosures', async (req, res, next) => {
@@ -83,7 +83,7 @@ router.get('/me/waste-disclosures', async (req, res, next) => {
     ]);
     res.json({ data: {
       categories: categories.map((item) => ({ ...item, id: Number(item.id) })),
-      fields: fields.map((field) => ({ key: field.field_key, label: field.label, type: field.field_type, required: field.is_required, options: field.options })),
+      fields: fields.filter((field) => field.active).map((field) => ({ key: field.field_key, label: field.label, type: field.field_type, required: field.is_required, options: field.options })),
       disclosures: rows.map(profileView),
     } });
   } catch (error) { next(error); }
