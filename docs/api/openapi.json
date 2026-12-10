@@ -5460,19 +5460,19 @@
             "format": "date"
           },
           "measured_weight_kg": {
-            "type": "number"
+            "type": [
+              "number",
+              "string"
+            ]
           },
           "measuredWeightKg": {
             "type": "number"
           },
           "moisture_percent": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "number",
+              "string",
+              "null"
             ]
           },
           "moisturePercent": {
@@ -5960,6 +5960,3307 @@
             "required": [
               "fields",
               "documents"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminStatutoryDocumentsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "documents": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AdminStatutoryDocumentRecord"
+                },
+                "maxItems": 200
+              }
+            },
+            "required": [
+              "documents"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminStatutoryDocumentRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "client_user_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientUserId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "document_type": {
+            "type": "string"
+          },
+          "document_name": {
+            "type": "string"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "renewal_applied": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "renewalApplied": {
+            "type": "boolean"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "byte_size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "review_remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "custom_fields_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "customFieldsVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reviewer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "client_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "id",
+          "client_user_id",
+          "clientUserId",
+          "document_type",
+          "document_name",
+          "valid_from",
+          "valid_until",
+          "renewal_applied",
+          "renewalApplied",
+          "mime_type",
+          "byte_size",
+          "byteSize",
+          "version",
+          "status",
+          "review_remarks",
+          "created_at",
+          "reviewed_at",
+          "custom_fields",
+          "customFields",
+          "custom_fields_version",
+          "customFieldsVersion",
+          "reviewer_name",
+          "client_name",
+          "email"
+        ]
+      },
+      "AdminDocumentReviewResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "changes_requested"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "status"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "message"
+        ]
+      },
+      "AdminClientRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "const": "client"
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "status",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "AdminClientContactRecord": {
+        "type": "object",
+        "properties": {
+          "contact_order": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mobile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mobile_verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email_verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "contact_order",
+          "name",
+          "designation",
+          "mobile",
+          "email",
+          "mobile_verified_at",
+          "email_verified_at"
+        ]
+      },
+      "AdminClientProfileSnapshot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "client_user_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "geofence_min_lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "geofence_min_lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "geofence_max_lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "geofence_max_lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "products_manufactured": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "production_capacity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "production_capacity_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cpcb_portal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "manpower": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "other_details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "custom_fields_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "onboarding_status": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminClientContactRecord"
+            },
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "id",
+          "client_user_id",
+          "company_name",
+          "address",
+          "geofence_min_lat",
+          "geofence_min_lng",
+          "geofence_max_lat",
+          "geofence_max_lng",
+          "products_manufactured",
+          "production_capacity",
+          "production_capacity_unit",
+          "cpcb_portal_id",
+          "manpower",
+          "other_details",
+          "custom_fields",
+          "custom_fields_version",
+          "onboarding_status",
+          "version",
+          "contacts"
+        ]
+      },
+      "AdminClientOnboardingRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "request_type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposed_profile": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "request_type",
+          "status",
+          "reason",
+          "review_remarks",
+          "proposed_profile",
+          "created_at",
+          "reviewed_at"
+        ]
+      },
+      "AdminClientDetailResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "client": {
+                "$ref": "#/components/schemas/AdminClientRecord"
+              },
+              "onboarding": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "profile": {
+                        "$ref": "#/components/schemas/AdminClientProfileSnapshot"
+                      },
+                      "latestRequest": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/components/schemas/AdminClientOnboardingRequest"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "profile",
+                      "latestRequest"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "client",
+              "onboarding"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminAuditEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "actor_user_id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "target_user_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event_type": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "actor_user_id",
+          "target_user_id",
+          "event_type",
+          "details",
+          "request_id",
+          "created_at",
+          "actor_name",
+          "target_name"
+        ]
+      },
+      "AdminAuditLogResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "events": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AdminAuditEvent"
+                },
+                "maxItems": 100
+              }
+            },
+            "required": [
+              "events"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminDailyWasteLogRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "client_user_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientUserId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "disclosure_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "disclosureId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "measured_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "measured_weight_kg": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "measuredWeightKg": {
+            "type": "number"
+          },
+          "moisture_percent": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "moisturePercent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "custom_fields_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "customFieldsVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "client_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "category_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "client_user_id",
+          "clientUserId",
+          "disclosure_id",
+          "disclosureId",
+          "measured_on",
+          "measured_weight_kg",
+          "measuredWeightKg",
+          "moisture_percent",
+          "moisturePercent",
+          "notes",
+          "custom_fields",
+          "customFields",
+          "custom_fields_version",
+          "customFieldsVersion",
+          "created_at",
+          "client_name",
+          "email",
+          "category_name"
+        ]
+      },
+      "AdminDailyWasteLogsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "logs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AdminDailyWasteLogRecord"
+                },
+                "maxItems": 100
+              }
+            },
+            "required": [
+              "logs"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ClientPickupSourceLog": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "disclosureId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "measuredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "measuredWeightKg": {
+            "type": "number"
+          },
+          "availableWeightKg": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "disclosureId",
+          "measuredOn",
+          "categoryName",
+          "measuredWeightKg",
+          "availableWeightKg"
+        ]
+      },
+      "ClientPickupRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "desired_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vehicle_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "driver_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "log_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "logCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requested_weight_kg": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "requestedWeightKg": {
+            "type": "number"
+          },
+          "actual_weight_kg": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "actualWeightKg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gps_check": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "client_confirmation_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "client_confirmation_remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "client_confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photoUploaded": {
+            "type": "boolean"
+          },
+          "photo_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "desired_date",
+          "vehicle_number",
+          "scheduled_at",
+          "requested_at",
+          "driver_name",
+          "log_count",
+          "logCount",
+          "requested_weight_kg",
+          "requestedWeightKg",
+          "actual_weight_kg",
+          "actualWeightKg",
+          "gps_check",
+          "client_confirmation_status",
+          "client_confirmation_remarks",
+          "client_confirmed_at",
+          "photo_status",
+          "review_status",
+          "photoUploaded"
+        ]
+      },
+      "ClientPickupsReadResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "logs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClientPickupSourceLog"
+                },
+                "maxItems": 100
+              },
+              "pickups": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClientPickupRecord"
+                },
+                "maxItems": 50
+              },
+              "requiresRecipientCode": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "logs",
+              "pickups",
+              "requiresRecipientCode"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ClientEvidenceFile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "evidenceId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "documentType": {
+            "type": "string"
+          },
+          "originalName": {
+            "type": "string"
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "evidenceId",
+          "documentType",
+          "originalName",
+          "byteSize",
+          "version",
+          "createdAt",
+          "url"
+        ]
+      },
+      "ClientDocumentaryEvidenceRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "evidenceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "categoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "quantityKg": {
+            "type": "string"
+          },
+          "dailyWasteLogId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pickupId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mrfMovementId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weighbridgeSlipNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recyclerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pcbRegistration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gstInvoiceNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ewayBillNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "customFieldsVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "reviewRemarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fileCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientEvidenceFile"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "evidenceDate",
+          "categoryId",
+          "categoryName",
+          "quantityKg",
+          "dailyWasteLogId",
+          "pickupId",
+          "mrfMovementId",
+          "weighbridgeSlipNumber",
+          "recyclerName",
+          "pcbRegistration",
+          "gstInvoiceNumber",
+          "ewayBillNumber",
+          "customFields",
+          "customFieldsVersion",
+          "version",
+          "status",
+          "reviewRemarks",
+          "createdAt",
+          "fileCount",
+          "files"
+        ]
+      },
+      "ClientDocumentaryEvidenceResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClientDocumentaryEvidenceRecord"
+                },
+                "maxItems": 100
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                }
+              },
+              "dailyLogs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "measuredOn": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "measuredWeightKg": {
+                      "type": "string"
+                    },
+                    "categoryName": {
+                      "type": "string"
+                    },
+                    "categoryId": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "measuredOn",
+                    "measuredWeightKg",
+                    "categoryName",
+                    "categoryId"
+                  ]
+                }
+              },
+              "pickups": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "desiredDate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "desiredDate"
+                  ]
+                }
+              },
+              "mrfReceipts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "pickupId": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "categoryId": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "categoryName": {
+                      "type": "string"
+                    },
+                    "quantityKg": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "pickupId",
+                    "categoryId",
+                    "categoryName",
+                    "quantityKg",
+                    "createdAt"
+                  ]
+                }
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClientFormDynamicField"
+                },
+                "maxItems": 40
+              }
+            },
+            "required": [
+              "evidence",
+              "categories",
+              "dailyLogs",
+              "pickups",
+              "mrfReceipts",
+              "fields"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminDocumentaryEvidenceRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientUserId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "evidenceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "categoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "quantityKg": {
+            "type": "string"
+          },
+          "dailyWasteLogId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pickupId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mrfMovementId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weighbridgeSlipNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recyclerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pcbRegistration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gstInvoiceNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ewayBillNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "customFieldsVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "reviewRemarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fileCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientEvidenceFile"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "clientUserId",
+          "clientName",
+          "email",
+          "evidenceDate",
+          "categoryId",
+          "categoryName",
+          "quantityKg",
+          "dailyWasteLogId",
+          "pickupId",
+          "mrfMovementId",
+          "weighbridgeSlipNumber",
+          "recyclerName",
+          "pcbRegistration",
+          "gstInvoiceNumber",
+          "ewayBillNumber",
+          "customFields",
+          "customFieldsVersion",
+          "version",
+          "status",
+          "reviewRemarks",
+          "createdAt",
+          "reviewedAt",
+          "reviewerName",
+          "fileCount",
+          "files"
+        ]
+      },
+      "AdminDocumentaryEvidenceResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "records": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AdminDocumentaryEvidenceRecord"
+                },
+                "maxItems": 50
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "limit": {
+                    "const": 50
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "page",
+                  "limit",
+                  "total"
+                ]
+              }
+            },
+            "required": [
+              "records",
+              "pagination"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminDocumentaryEvidenceReviewResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "changes_requested"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "status"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "message"
+        ]
+      },
+      "AdminEvidenceRecord": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "daily-log",
+              "pickup",
+              "statutory-document",
+              "documentary-evidence",
+              "mrf-movement"
+            ]
+          },
+          "recordId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "recordDate": {
+            "type": "string"
+          },
+          "clientId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "clientEmail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "categoryId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "quantityKg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evidenceUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "section",
+          "recordId",
+          "recordDate",
+          "clientId",
+          "clientName",
+          "clientEmail",
+          "categoryId",
+          "categoryName",
+          "quantityKg",
+          "status",
+          "details",
+          "createdAt",
+          "evidenceUrl"
+        ]
+      },
+      "AdminEvidenceSearchResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "records": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AdminEvidenceRecord"
+                },
+                "maxItems": 50
+              },
+              "hasMore": {
+                "type": "boolean"
+              },
+              "nextOffset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "filters": {
+                "$ref": "#/components/schemas/AdminReportFilters"
+              },
+              "sections": {
+                "type": "object",
+                "properties": {
+                  "daily-log": {
+                    "type": "string"
+                  },
+                  "pickup": {
+                    "type": "string"
+                  },
+                  "statutory-document": {
+                    "type": "string"
+                  },
+                  "documentary-evidence": {
+                    "type": "string"
+                  },
+                  "mrf-movement": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "daily-log",
+                  "pickup",
+                  "statutory-document",
+                  "documentary-evidence",
+                  "mrf-movement"
+                ]
+              },
+              "limit": {
+                "const": 50
+              }
+            },
+            "required": [
+              "records",
+              "hasMore",
+              "nextOffset",
+              "filters",
+              "sections",
+              "limit"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminReportFilters": {
+        "type": "object",
+        "properties": {
+          "dateFrom": {
+            "type": "string"
+          },
+          "dateTo": {
+            "type": "string"
+          },
+          "clientId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "facilityId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "categoryId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "all",
+              "daily-log",
+              "pickup",
+              "statutory-document",
+              "documentary-evidence",
+              "mrf-movement"
+            ]
+          },
+          "q": {
+            "type": "string"
+          },
+          "documentDateMode": {
+            "type": "string",
+            "enum": [
+              "validity",
+              "uploaded"
+            ]
+          }
+        },
+        "required": [
+          "dateFrom",
+          "dateTo",
+          "clientId",
+          "facilityId",
+          "categoryId",
+          "section",
+          "q",
+          "documentDateMode"
+        ]
+      },
+      "AdminInsightsFilterOptionsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "clients": {
+                "type": "array",
+                "maxItems": 500,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string",
+                      "format": "email"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "email"
+                  ]
+                }
+              },
+              "facilities": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "facilityName": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "facilityName",
+                    "status"
+                  ]
+                }
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "clients",
+              "facilities",
+              "categories"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminReportOverviewResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "quantitiesKg": {
+                "type": "object",
+                "properties": {
+                  "generatedKg": {
+                    "type": "string"
+                  },
+                  "collectedKg": {
+                    "type": "string"
+                  },
+                  "receivedKg": {
+                    "type": "string"
+                  },
+                  "dispatchedKg": {
+                    "type": "string"
+                  },
+                  "closingKg": {
+                    "type": "string"
+                  },
+                  "recoveredKg": {
+                    "type": "string"
+                  },
+                  "postAcceptanceRejectedKg": {
+                    "type": "string"
+                  },
+                  "processingLossKg": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "generatedKg",
+                  "collectedKg",
+                  "receivedKg",
+                  "dispatchedKg",
+                  "closingKg",
+                  "recoveredKg",
+                  "postAcceptanceRejectedKg",
+                  "processingLossKg"
+                ]
+              }
+            },
+            "required": [
+              "quantitiesKg"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminReportSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "filters": {
+                "$ref": "#/components/schemas/AdminReportFilters"
+              },
+              "quantitiesKg": {
+                "type": "object",
+                "properties": {
+                  "generatedKg": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "collectedKg": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "receivedKg": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "dispatchedKg": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "openingKg": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "closingKg": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "recoveredKg": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "postAcceptanceRejectedKg": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "processingLossKg": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "generatedKg",
+                  "collectedKg",
+                  "receivedKg",
+                  "dispatchedKg",
+                  "openingKg",
+                  "closingKg",
+                  "recoveredKg",
+                  "postAcceptanceRejectedKg",
+                  "processingLossKg"
+                ]
+              },
+              "materialFlowByCategory": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "categoryId": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "categoryName": {
+                      "type": "string"
+                    },
+                    "inwardKg": {
+                      "type": "string"
+                    },
+                    "outwardKg": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "categoryId",
+                    "categoryName",
+                    "inwardKg",
+                    "outwardKg"
+                  ]
+                }
+              },
+              "reconciliation": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "facilityId": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "facilityName": {
+                      "type": "string"
+                    },
+                    "categoryId": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "categoryName": {
+                      "type": "string"
+                    },
+                    "ledgerKg": {
+                      "type": "string"
+                    },
+                    "sourceLotKg": {
+                      "type": "string"
+                    },
+                    "differenceKg": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "facilityId",
+                    "facilityName",
+                    "categoryId",
+                    "categoryName",
+                    "ledgerKg",
+                    "sourceLotKg",
+                    "differenceKg"
+                  ]
+                }
+              },
+              "definitions": {
+                "type": "object",
+                "properties": {
+                  "generatedKg": {
+                    "type": "string"
+                  },
+                  "collectedKg": {
+                    "type": "string"
+                  },
+                  "receivedKg": {
+                    "type": "string"
+                  },
+                  "dispatchedKg": {
+                    "type": "string"
+                  },
+                  "recoveredKg": {
+                    "type": "string"
+                  },
+                  "postAcceptanceRejectedKg": {
+                    "type": "string"
+                  },
+                  "processingLossKg": {
+                    "type": "string"
+                  },
+                  "openingKg": {
+                    "type": "string"
+                  },
+                  "closingKg": {
+                    "type": "string"
+                  },
+                  "unsupported": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "generatedKg",
+                  "collectedKg",
+                  "receivedKg",
+                  "dispatchedKg",
+                  "recoveredKg",
+                  "postAcceptanceRejectedKg",
+                  "processingLossKg",
+                  "openingKg",
+                  "closingKg",
+                  "unsupported"
+                ]
+              }
+            },
+            "required": [
+              "filters",
+              "quantitiesKg",
+              "materialFlowByCategory",
+              "reconciliation",
+              "definitions"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "MrfFileLink": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "originalName": {
+            "type": "string"
+          },
+          "documentType": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "originalName",
+          "documentType",
+          "url"
+        ]
+      },
+      "MrfFacilityRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "facilityName": {
+            "type": "string"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "facilityName",
+          "address",
+          "status"
+        ]
+      },
+      "MrfCategoryRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "MrfInventoryBalance": {
+        "type": "object",
+        "properties": {
+          "facilityId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "facilityName": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "onHandKg": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "facilityId",
+          "facilityName",
+          "categoryId",
+          "categoryName",
+          "onHandKg"
+        ]
+      },
+      "MrfMovementRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "facilityId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "facilityName": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "movementType": {
+            "type": "string"
+          },
+          "quantityKg": {
+            "type": "string"
+          },
+          "pickupId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "operationId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stockEffect": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "in",
+                  "out"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "referenceNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "facilityId",
+          "facilityName",
+          "categoryName",
+          "movementType",
+          "quantityKg",
+          "pickupId",
+          "operationId",
+          "stockEffect",
+          "counterparty",
+          "referenceNumber",
+          "remarks",
+          "createdAt",
+          "createdBy"
+        ]
+      },
+      "MrfEligiblePickup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "streamCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "collectedKg": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "clientName",
+          "streamCount",
+          "collectedKg"
+        ]
+      },
+      "MrfOperationRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "transactionType": {
+            "type": "string"
+          },
+          "pickupId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "categoryId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outputCategoryId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receivedKg": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "acceptedKg": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rejectedKg": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "processingInputKg": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recoveredKg": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lossKg": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rejectionDestination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "correctsOperationId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "corrected": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "facilityName": {
+            "type": "string"
+          },
+          "categoryName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outputCategoryName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdBy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "transactionType",
+          "pickupId",
+          "categoryId",
+          "outputCategoryId",
+          "receivedKg",
+          "acceptedKg",
+          "rejectedKg",
+          "processingInputKg",
+          "recoveredKg",
+          "lossKg",
+          "rejectionDestination",
+          "counterparty",
+          "reason",
+          "remarks",
+          "correctsOperationId",
+          "createdAt",
+          "corrected",
+          "facilityName",
+          "categoryName",
+          "outputCategoryName",
+          "createdBy"
+        ]
+      },
+      "MrfQualityAssessmentRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "facilityId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sourceMovementId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "grade": {
+            "type": "string"
+          },
+          "sampledKg": {
+            "type": "string"
+          },
+          "contaminatedKg": {
+            "type": "string"
+          },
+          "moisturePercent": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sampleMethod": {
+            "type": "string"
+          },
+          "findings": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assessedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "facilityName": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "assessedBy": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MrfFileLink"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "facilityId",
+          "sourceMovementId",
+          "grade",
+          "sampledKg",
+          "contaminatedKg",
+          "moisturePercent",
+          "sampleMethod",
+          "findings",
+          "assessedAt",
+          "facilityName",
+          "categoryName",
+          "assessedBy",
+          "files"
+        ]
+      },
+      "MrfRecyclerReceiptRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "dispatchMovementId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "recyclerName": {
+            "type": "string"
+          },
+          "recyclerAuthorization": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receiptReference": {
+            "type": "string"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "dispatchedKg": {
+            "type": "string"
+          },
+          "receivedKg": {
+            "type": "string"
+          },
+          "varianceKg": {
+            "type": "string"
+          },
+          "varianceReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "facilityName": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recordedBy": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MrfFileLink"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "dispatchMovementId",
+          "recyclerName",
+          "recyclerAuthorization",
+          "receiptReference",
+          "receivedOn",
+          "dispatchedKg",
+          "receivedKg",
+          "varianceKg",
+          "varianceReason",
+          "remarks",
+          "facilityName",
+          "categoryName",
+          "createdAt",
+          "recordedBy",
+          "files"
+        ]
+      },
+      "MrfQualitySourceRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "facilityId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "facilityName": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "movementType": {
+            "type": "string"
+          },
+          "stockEffect": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "in",
+                  "out"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantityKg": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "facilityId",
+          "facilityName",
+          "categoryName",
+          "movementType",
+          "stockEffect",
+          "quantityKg"
+        ]
+      },
+      "MrfPendingRecyclerDispatchRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "facilityId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "facilityName": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "movementType": {
+            "type": "string"
+          },
+          "stockEffect": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "in",
+                  "out"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantityKg": {
+            "type": "string"
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "facilityId",
+          "facilityName",
+          "categoryName",
+          "movementType",
+          "stockEffect",
+          "quantityKg",
+          "counterparty"
+        ]
+      },
+      "AdminMrfReadResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "facilities": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MrfFacilityRecord"
+                }
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MrfCategoryRecord"
+                }
+              },
+              "inventory": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MrfInventoryBalance"
+                }
+              },
+              "movements": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MrfMovementRecord"
+                },
+                "maxItems": 100
+              },
+              "eligiblePickups": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MrfEligiblePickup"
+                },
+                "maxItems": 100
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MrfOperationRecord"
+                },
+                "maxItems": 100
+              },
+              "qualityAssessments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MrfQualityAssessmentRecord"
+                },
+                "maxItems": 100
+              },
+              "recyclerReceipts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MrfRecyclerReceiptRecord"
+                },
+                "maxItems": 100
+              },
+              "qualitySources": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MrfQualitySourceRecord"
+                },
+                "maxItems": 500
+              },
+              "pendingRecyclerDispatches": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MrfPendingRecyclerDispatchRecord"
+                },
+                "maxItems": 500
+              }
+            },
+            "required": [
+              "facilities",
+              "categories",
+              "inventory",
+              "movements",
+              "eligiblePickups",
+              "operations",
+              "qualityAssessments",
+              "recyclerReceipts",
+              "qualitySources",
+              "pendingRecyclerDispatches"
             ]
           }
         },
@@ -6552,7 +9853,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminClientDetailResponse"
                 }
               }
             }
@@ -6824,7 +10125,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminStatutoryDocumentsResponse"
                 }
               }
             }
@@ -6911,7 +10212,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminDocumentReviewResponse"
                 }
               }
             }
@@ -7057,7 +10358,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminAuditLogResponse"
                 }
               }
             }
@@ -7556,7 +10857,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminDailyWasteLogsResponse"
                 }
               }
             }
@@ -7618,7 +10919,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ClientPickupsReadResponse"
                 }
               }
             }
@@ -8747,7 +12048,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminMrfReadResponse"
                 }
               }
             }
@@ -9264,7 +12565,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminInsightsFilterOptionsResponse"
                 }
               }
             }
@@ -9303,7 +12604,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminReportOverviewResponse"
                 }
               }
             }
@@ -9342,7 +12643,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminReportSummaryResponse"
                 }
               }
             }
@@ -9433,7 +12734,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminEvidenceSearchResponse"
                 }
               }
             }
@@ -10364,7 +13665,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ClientDocumentaryEvidenceResponse"
                 }
               }
             }
@@ -10845,7 +14146,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminDocumentaryEvidenceResponse"
                 }
               }
             }
@@ -10922,7 +14223,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminDocumentaryEvidenceReviewResponse"
                 }
               }
             }
