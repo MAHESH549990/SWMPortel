@@ -54,7 +54,7 @@ router.get('/findings', async (req, res, next) => {
 router.post('/run', requireCsrf, async (req, res, next) => {
   try {
     const result = await runComplianceReminders({ actorId: req.user.id, requestId: req.requestId });
-    res.json({ data: result, message: result.skipped ? 'The daily compliance run has already completed.' : 'Compliance reminders processed.' });
+    res.json({ data: result, message: result.skipped ? 'This alert-check interval has already completed.' : 'Scheduled compliance and pickup alerts processed.' });
   } catch (error) { next(error); }
 });
 

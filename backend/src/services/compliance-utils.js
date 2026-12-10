@@ -46,4 +46,19 @@ export function reminderEventKey({ ruleId, kind, sourceId, repeatEveryDays = nul
   return `${base}:period${Math.floor(dayNumber / interval)}`;
 }
 
+export function reminderRunKey(date = new Date(), timeZone = 'Asia/Kolkata') {
+  const timestamp = date instanceof Date ? date.valueOf() : new Date(date).valueOf();
+  if (!Number.isFinite(timestamp)) throw new TypeError('Reminder run time must be a valid date.');
+  return `compliance:${dateInTimeZone(new Date(timestamp), timeZone)}:${Math.floor(timestamp / (15 * 60_000))}`;
+}
+
+export function operationalAlertEventKey({ kind, sourceId, userId }) {
+  if (!['pickup_overdue', 'pickup_gps_stale'].includes(kind)
+      || !Number.isSafeInteger(Number(sourceId)) || Number(sourceId) < 1
+      || !Number.isSafeInteger(Number(userId)) || Number(userId) < 1) {
+    throw new TypeError('Operational alert identifiers must be valid.');
+  }
+  return `operational:${kind}:${Number(sourceId)}:u${Number(userId)}`;
+}
+
 export { dateOnly };

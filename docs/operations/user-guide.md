@@ -23,7 +23,7 @@ The portal records measured dates and presents business dates in India Standard 
 
 - **My pickups** lists only collections assigned to the signed-in driver.
 - Open the assigned request, verify the source, and enter actual per-source weights and the collection details requested by the form.
-- GPS is a one-time foreground reading. The browser asks for location permission; the portal does not continuously track the driver. A reading that is missing, stale, inaccurate, outside the approved geofence, or inconsistent with the requested weight may be routed for review.
+- A driver can explicitly start and pause GPS sharing for an assigned pickup. In the current web app, updates are sent while the pickup page is open; background sharing after the phone locks or the app closes requires native Android/iPhone apps and is not yet available. A location outside the approved client geofence is shown to authorized reviewers.
 - Attach the requested pickup photo and submit. Keep the device online until the submission is confirmed. Do not submit a second copy just because the page is still responding; refresh and check the request status first.
 
 ## Supervisor and municipal workspaces

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dateInTimeZone, documentExpirySeverity, exceedsWeightThreshold, reminderEventKey } from '../../backend/src/services/compliance-utils.js';
+import { dateInTimeZone, documentExpirySeverity, exceedsWeightThreshold, operationalAlertEventKey, reminderEventKey, reminderRunKey } from '../../backend/src/services/compliance-utils.js';
 
 test('compliance date calculations use the configured business date', () => {
   assert.equal(dateInTimeZone(new Date('2026-12-09T19:00:00.000Z'), 'Asia/Kolkata'), '2026-12-10');
@@ -28,4 +28,15 @@ test('reminder event keys are stable in a repeat window and reject invalid ident
   assert.notEqual(start, nextInterval);
   assert.match(reminderEventKey({ ...common, repeatEveryDays: null, date: new Date('2026-12-07T06:00:00Z') }), /:once$/);
   assert.throws(() => reminderEventKey({ ...common, ruleId: -1 }), /identifiers/);
+});
+
+test('scheduled alert checks deduplicate to a 15-minute bucket and operational alerts are one per recipient', () => {
+  const first = new Date('2026-12-10T06:00:00.000Z');
+  const sameWindow = new Date('2026-12-10T06:14:59.000Z');
+  const nextWindow = new Date('2026-12-10T06:15:00.000Z');
+  assert.equal(reminderRunKey(first), reminderRunKey(sameWindow));
+  assert.notEqual(reminderRunKey(first), reminderRunKey(nextWindow));
+  const event = operationalAlertEventKey({ kind: 'pickup_gps_stale', sourceId: 25, userId: 7 });
+  assert.equal(event, 'operational:pickup_gps_stale:25:u7');
+  assert.throws(() => operationalAlertEventKey({ kind: 'other', sourceId: 25, userId: 7 }), /identifiers/);
 });
