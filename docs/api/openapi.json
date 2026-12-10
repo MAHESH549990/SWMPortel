@@ -3080,6 +3080,920 @@
             "type": "string"
           }
         }
+      },
+      "StaffAccessResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "role",
+              "tabKeys",
+              "clientUserIds",
+              "facilityIds"
+            ],
+            "properties": {
+              "role": {
+                "type": "string",
+                "enum": [
+                  "supervisor",
+                  "nagar_nigam"
+                ]
+              },
+              "tabKeys": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "clientUserIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "facilityIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "ScopedStaffClient": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "disabled"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "company_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "onboarding_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "draft",
+              "pending_review",
+              "approved",
+              "changes_requested",
+              null
+            ]
+          }
+        }
+      },
+      "StaffClientListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "clients"
+            ],
+            "properties": {
+              "clients": {
+                "type": "array",
+                "maxItems": 300,
+                "items": {
+                  "$ref": "#/components/schemas/ScopedStaffClient"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SupervisorAssignmentPickup": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "desiredDate",
+          "requestedAt",
+          "clientName",
+          "sourceCount",
+          "requestedKg"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "desiredDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "sourceCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requestedKg": {
+            "type": "number"
+          }
+        }
+      },
+      "StaffDriverOption": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SupervisorPickupAssignmentListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "pickups",
+              "drivers"
+            ],
+            "properties": {
+              "pickups": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/components/schemas/SupervisorAssignmentPickup"
+                }
+              },
+              "drivers": {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "$ref": "#/components/schemas/StaffDriverOption"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ScopedFacility": {
+        "type": "object",
+        "required": [
+          "id",
+          "facilityName",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "facilityName": {
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          }
+        }
+      },
+      "StaffFacilityListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "facilities"
+            ],
+            "properties": {
+              "facilities": {
+                "type": "array",
+                "maxItems": 300,
+                "items": {
+                  "$ref": "#/components/schemas/ScopedFacility"
+                }
+              }
+            }
+          }
+        }
+      },
+      "StaffFacilityMovement": {
+        "type": "object",
+        "required": [
+          "id",
+          "categoryId",
+          "categoryName",
+          "movementType",
+          "quantityKg",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "categoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "movementType": {
+            "type": "string"
+          },
+          "quantityKg": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StaffFacilityMovementListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "movements"
+            ],
+            "properties": {
+              "movements": {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "$ref": "#/components/schemas/StaffFacilityMovement"
+                }
+              }
+            }
+          }
+        }
+      },
+      "StaffPickupReview": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "client_name",
+          "actual_weight_kg",
+          "gps_check",
+          "gps_accuracy_m",
+          "gps_captured_at",
+          "photo_status",
+          "review_status",
+          "requested_kg",
+          "collected_kg",
+          "photo_count",
+          "actualWeightKg",
+          "requestedKg",
+          "collectedKg",
+          "photoCount"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "vehicle_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scheduled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "client_name": {
+            "type": "string"
+          },
+          "driver_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actual_weight_kg": {
+            "type": "string"
+          },
+          "gps_check": {
+            "type": "string"
+          },
+          "gps_accuracy_m": {
+            "type": "string"
+          },
+          "gps_captured_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "photo_status": {
+            "type": "string"
+          },
+          "review_status": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requested_kg": {
+            "type": "string"
+          },
+          "collected_kg": {
+            "type": "string"
+          },
+          "photo_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "actualWeightKg": {
+            "type": "number"
+          },
+          "requestedKg": {
+            "type": "number"
+          },
+          "collectedKg": {
+            "type": "number"
+          },
+          "photoCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "StaffPickupReviewListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "pickups"
+            ],
+            "properties": {
+              "pickups": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/components/schemas/StaffPickupReview"
+                }
+              }
+            }
+          }
+        }
+      },
+      "MunicipalClientSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "measured_kg",
+          "log_count",
+          "measuredKg",
+          "logCount"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "company_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "measured_kg": {
+            "type": "string"
+          },
+          "log_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "measuredKg": {
+            "type": "number"
+          },
+          "logCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "MunicipalFacilitySummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "facilityName",
+          "categoryId",
+          "categoryName",
+          "stock_kg",
+          "stockKg"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "facilityName": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "categoryName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stock_kg": {
+            "type": "string"
+          },
+          "stockKg": {
+            "type": "number"
+          }
+        }
+      },
+      "MunicipalSummaryResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "clients",
+              "facilities"
+            ],
+            "properties": {
+              "clients": {
+                "type": "array",
+                "maxItems": 300,
+                "items": {
+                  "$ref": "#/components/schemas/MunicipalClientSummary"
+                }
+              },
+              "facilities": {
+                "type": "array",
+                "maxItems": 1000,
+                "items": {
+                  "$ref": "#/components/schemas/MunicipalFacilitySummary"
+                }
+              }
+            }
+          }
+        }
+      },
+      "DriverPickupAllocation": {
+        "type": "object",
+        "required": [
+          "dailyLogId",
+          "categoryName",
+          "measuredOn",
+          "requestedWeightKg"
+        ],
+        "properties": {
+          "dailyLogId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "measuredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "requestedWeightKg": {
+            "type": "number"
+          }
+        }
+      },
+      "DriverPickupItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "desiredDate",
+          "vehicleNumber",
+          "scheduledAt",
+          "clientName",
+          "submitted",
+          "photoUploaded",
+          "allocations"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "desiredDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "vehicleNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scheduledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "submitted": {
+            "type": "boolean"
+          },
+          "photoUploaded": {
+            "type": "boolean"
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DriverPickupAllocation"
+            }
+          }
+        }
+      },
+      "DriverPickupListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "pickups"
+            ],
+            "properties": {
+              "pickups": {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "$ref": "#/components/schemas/DriverPickupItem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AdminPickupAllocation": {
+        "type": "object",
+        "required": [
+          "dailyLogId",
+          "measuredOn",
+          "categoryName",
+          "requestedWeightKg",
+          "collectedWeightKg"
+        ],
+        "properties": {
+          "dailyLogId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "measuredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "requestedWeightKg": {
+            "type": "number"
+          },
+          "collectedWeightKg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "AdminPickupSubmission": {
+        "type": "object",
+        "required": [
+          "actualWeightKg",
+          "moisturePercent",
+          "gpsLat",
+          "gpsLng",
+          "gpsAccuracyM",
+          "gpsCapturedAt",
+          "gpsCheck",
+          "clientConfirmationStatus",
+          "clientConfirmationRemarks",
+          "photoStatus",
+          "reviewStatus",
+          "reviewRemarks",
+          "notes"
+        ],
+        "properties": {
+          "actualWeightKg": {
+            "type": "number"
+          },
+          "moisturePercent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "gpsLat": {
+            "type": "number"
+          },
+          "gpsLng": {
+            "type": "number"
+          },
+          "gpsAccuracyM": {
+            "type": "number"
+          },
+          "gpsCapturedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "gpsCheck": {
+            "type": "string"
+          },
+          "clientConfirmationStatus": {
+            "type": "string"
+          },
+          "clientConfirmationRemarks": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photoStatus": {
+            "type": "string"
+          },
+          "reviewStatus": {
+            "type": "string"
+          },
+          "reviewRemarks": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AdminPickupItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "desiredDate",
+          "scheduledAt",
+          "vehicleNumber",
+          "requestedAt",
+          "assignedAt",
+          "clientUserId",
+          "clientName",
+          "driverUserId",
+          "driverName",
+          "photoUploaded",
+          "allocations",
+          "submission"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "desiredDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "scheduledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "vehicleNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "assignedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "clientUserId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "driverUserId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "driverName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photoUploaded": {
+            "type": "boolean"
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminPickupAllocation"
+            }
+          },
+          "submission": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminPickupSubmission"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AdminPickupDriver": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "AdminPickupScheduleResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "pickups",
+              "drivers"
+            ],
+            "properties": {
+              "pickups": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AdminPickupItem"
+                }
+              },
+              "drivers": {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "$ref": "#/components/schemas/AdminPickupDriver"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -4955,7 +5869,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminPickupScheduleResponse"
                 }
               }
             }
@@ -5130,7 +6044,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/DriverPickupListResponse"
                 }
               }
             }
@@ -5169,7 +6083,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/StaffAccessResponse"
                 }
               }
             }
@@ -5208,7 +6122,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/StaffClientListResponse"
                 }
               }
             }
@@ -5247,7 +6161,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/StaffFacilityListResponse"
                 }
               }
             }
@@ -5296,7 +6210,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/StaffFacilityMovementListResponse"
                 }
               }
             }
@@ -5331,7 +6245,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Pickups and active driver names in the supervisor's client scope."
+            "description": "Pickups and active driver names in the supervisor's client scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupervisorPickupAssignmentListResponse"
+                }
+              }
+            }
           },
           "401": {
             "description": "Authentication required."
@@ -5432,7 +6353,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/StaffPickupReviewListResponse"
                 }
               }
             }
@@ -5539,7 +6460,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/MunicipalSummaryResponse"
                 }
               }
             }
