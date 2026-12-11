@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "SWM Driver",
+    "slug": "swm-driver",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "swmportal",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "org.swmportal.driver",
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIBackgroundModes": ["location"],
+        "NSLocationWhenInUseUsageDescription": "Your location is used to record an assigned waste pickup after you choose to share it.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "With your permission, location continues during an active pickup while the phone is locked so the organization can monitor collection progress."
+      }
+    },
+    "android": {
+      "package": "org.swmportal.driver",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#143b35"
+      }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow SWM Driver to record the pickup location when you start sharing.",
+          "locationAlwaysAndWhenInUsePermission": "Allow SWM Driver to send location updates during an active pickup, including while the phone is locked.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      "expo-secure-store"
+    ]
+  }
+}

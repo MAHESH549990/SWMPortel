@@ -14,9 +14,10 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | PATCH | `/api/v1/admin/documentary-evidence/{id}/review` | Admin + CSRF | Approve or return Form 5 evidence |
 | POST | `/api/v1/admin/documentary-evidence/export.csv` | Admin + CSRF | Export filtered Form 5 evidence |
 | GET | `/api/v1/admin/documents` | Admin | List statutory documents with pending, approved, changes-requested, expired, expiring or all filters |
+| POST | `/api/v1/admin/documents/{id}/ai-analysis` | Admin + CSRF + explicit external-processing confirmation | Send a pending Form 4 file to configured OpenAI for advisory extraction; stores the result separately and never changes review status |
 | PATCH | `/api/v1/admin/documents/{id}/review` | Admin + CSRF | Approve a document or request changes with a required note; append audit event |
 | GET | `/api/v1/admin/drivers` | Admin | List driver accounts and access counts |
-| POST | `/api/v1/admin/drivers` | Admin + CSRF | Create an active driver account using a bcrypt-hashed password and audit the action |
+| POST | `/api/v1/admin/drivers` | Admin + CSRF | Create an active driver account, hash its password, and queue work-email verification when email is enabled |
 | PATCH | `/api/v1/admin/drivers/{id}/status` | Admin + CSRF | Disable or restore driver access; append audit event |
 | GET | `/api/v1/admin/insights/evidence` | Admin | Search the evidence register |
 | POST | `/api/v1/admin/insights/evidence/export.csv` | Admin + CSRF | Export filtered evidence records as CSV |
@@ -55,11 +56,13 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | PATCH | `/api/v1/admin/waste/fields/{id}` | Admin + CSRF | Archive a dynamic field without deleting history |
 | GET | `/api/v1/admin/waste/settings` | Admin | Read waste categories and dynamic fields |
 | GET | `/api/v1/auth/csrf` | Public session | Issue the session CSRF token |
+| POST | `/api/v1/auth/mobile/login` | Public + rate limits | Create a short-lived bearer session for an active driver; the returned token is stored only as a keyed hash on the server |
+| POST | `/api/v1/auth/mobile/logout` | Active driver + bearer token | Revoke the current driver mobile session |
 | POST | `/api/v1/auth/email-verification/complete` | Public + CSRF | Complete email verification |
 | POST | `/api/v1/auth/email-verification/request` | Public + CSRF | Request an email verification link |
 | POST | `/api/v1/auth/login` | Public + CSRF + rate limits | Authenticate active account and rotate session |
 | POST | `/api/v1/auth/logout` | Signed in + CSRF | Revoke current session |
-| GET | `/api/v1/auth/me` | Signed in | Return current active user |
+| GET | `/api/v1/auth/me` | Signed in with web cookie or driver bearer | Return current active user |
 | POST | `/api/v1/auth/password-reset/complete` | Public + CSRF | Complete a password reset |
 | POST | `/api/v1/auth/password-reset/request` | Public + CSRF | Request a password reset email |
 | POST | `/api/v1/auth/password/change` | Signed in + CSRF | Change the signed-in account password |
@@ -84,10 +87,11 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | POST | `/api/v1/clients/me/waste-disclosures` | Active client + CSRF | Submit a Form 2 disclosure or edit request |
 | PUT | `/api/v1/clients/me/waste-disclosures/{id}` | Active client + CSRF | Request a change to a Form 2 disclosure |
 | GET | `/api/v1/document-files/{id}` | Owning client or admin | Download private evidence after an ownership check |
-| GET | `/api/v1/driver/pickups` | Active driver | Read only pickups assigned to the signed-in driver |
-| POST | `/api/v1/driver/pickups/{pickupId}/tracking/start` | Assigned driver + consent + CSRF | Start or resume a pickup-scoped location session; returns a short-lived upload token once |
-| POST | `/api/v1/driver/pickups/{pickupId}/tracking/stop` | Assigned driver + CSRF | Pause location sharing and revoke the current upload token |
+| GET | `/api/v1/driver/pickups` | Active driver + web cookie or mobile bearer | Read only pickups assigned to the signed-in driver |
+| POST | `/api/v1/driver/pickups/{pickupId}/tracking/start` | Assigned driver + consent + web CSRF or mobile bearer | Start/resume pickup-scoped location sharing and return its capability once |
+| POST | `/api/v1/driver/pickups/{pickupId}/tracking/stop` | Assigned driver + web CSRF or mobile bearer | Pause location sharing and revoke the current upload token |
 | POST | `/api/v1/location-ingest/{sessionId}` | Native location capability | Receive validated, rate-limited coordinates without a user session; capability is pickup-specific and stored as a hash |
+| POST | `/api/v1/location-ingest/{sessionId}/stop` | Pickup location capability | Stop sharing and revoke that upload capability even if the short-lived mobile login has expired |
 | POST | `/api/v1/driver/pickups/{pickupId}/photo` | Assigned driver + CSRF | Upload one JPEG, PNG or WebP pickup photo (5 MB max); development-only private local storage with signature validation and SHA-256 |
 | POST | `/api/v1/driver/pickups/{pickupId}/submit` | Assigned driver + CSRF | Submit actual per-source weights and one-time foreground GPS; stale, inaccurate, out-of-geofence and weight-variance cases are marked for exception review |
 | GET | `/api/v1/evidence-files/{id}` | Admin or scoped MRF supervisor | Download authorized private MRF evidence |
@@ -109,7 +113,7 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | GET | `/ready` | Public | Database and required-schema readiness |
 Form 1 currently supports the company/facility fields, three contacts with verification kept explicitly separate, optional complete geofence bounds, initial submissions, versioned edit requests, admin approval/return remarks and audit events. Dynamic administrator-defined fields are included in the current implementation and require migration `011_remaining_workflows.sql`.
 
-Form 4 has a document-register slice. Clients can submit versioned statutory documents with validity dates and renewal-applied status. Admins can approve or request changes, and authorized users can download evidence. Migration `009_statutory_documents.sql` is required. Local files are supported only in development; production object storage and AI document analysis remain pending. Document expiry rules and measured-weight alerts are configurable by admins. Opt-in checks also create idempotent alerts for overdue assigned pickups and active GPS sessions without recent updates (`ENABLE_COMPLIANCE_REMINDERS=true`).
+Form 4 has a document-register slice. Clients can submit versioned statutory documents with validity dates and renewal-applied status. Admins can approve or request changes, and authorized users can download evidence. Migration `009_statutory_documents.sql` is required for the document register. Optional AI document analysis is disabled by default; when configured and explicitly authorized for a pending file, the backend sends it to OpenAI and stores an advisory separately. It never approves a document. Migration `015_statutory_document_ai_analysis.sql` stores attempts and results. Provider charges and data handling must be approved by the organization. Local files are supported only in development; production object storage is required. Document expiry rules and measured-weight alerts are configurable by admins. Opt-in checks also create idempotent alerts for overdue assigned pickups and active GPS sessions without recent updates (`ENABLE_COMPLIANCE_REMINDERS=true`).
 
 Form 3 generation, pickup requests, driver submission, photo evidence and client confirmation are implemented: clients can append measurements and request pickup from their own approved streams; drivers can submit actual weights, consented one-time GPS and private photo evidence; admins review records; clients confirm receipt or dispute with a note. Accepted evidence only completes after client confirmation. Migrations `004_daily_waste_logs.sql` through `008_pickup_client_confirmation.sql` are required in order.
 
@@ -121,6 +125,7 @@ Driver submissions record actual weights, a consented one-time GPS reading and o
 - Form 5 endpoints are `GET/POST /api/v1/clients/me/documentary-evidence`, `PUT /api/v1/clients/me/documentary-evidence/:id`, `POST /api/v1/clients/me/documentary-evidence/:id/attachments`, `POST /api/v1/clients/me/documentary-evidence/:id/submit`, `GET /api/v1/admin/documentary-evidence`, `PATCH /api/v1/admin/documentary-evidence/:id/review`, and `POST /api/v1/admin/documentary-evidence/export.csv`. Attachments use private storage and ownership checks.
 - Scoped supervisors can review assigned pickups and inspect their private photos. Municipal staff have a read-only Form 3 and facility stock summary. Both features require explicit tab permission plus server-checked client/facility scopes.
 - The notification inbox and durable email outbox have an API and client header UI. The email worker requires configured Resend credentials and migration `011`; reminder processing checks every 15 minutes while the service is awake when `ENABLE_COMPLIANCE_REMINDERS=true`.
-- MRF quality assessment, private evidence, and recycler receipt reconciliation use migration `013_mrf_quality_and_recycler_receipts.sql`. Database-backed end-to-end workflows have passed on disposable MySQL 9.3; production object storage and TiDB acceptance remain. The user guide and cost-planning worksheet are in `docs/operations/`. OpenAPI currently inventories 89 paths / 98 operations; the five GPS operations listed above still need to be added to that contract. Detailed response data shapes and some filter parameters also need a separate contract pass.
+- MRF quality assessment, private evidence, and recycler receipt reconciliation use migration `013_mrf_quality_and_recycler_receipts.sql`. Database-backed end-to-end workflows have passed on disposable MySQL 9.3; production object storage and TiDB acceptance remain. The user guide and cost-planning worksheet are in `docs/operations/`. OpenAPI inventories 98 paths / 107 operations, with validator-aligned request schemas and typed success responses.
 - GPS tracking tables use migration `014_driver_live_location.sql`. The admin page reads the latest consented position every 15 seconds. Browser GPS is foreground-only; native background tracking and locked-phone testing remain unimplemented.
+- Optional Form 4 AI advice uses migration `015_statutory_document_ai_analysis.sql` and an administrator's per-document confirmation. `ENABLE_AI=false` is the default. Configure `AI_PROVIDER=openai`, `AI_API_KEY`, and `AI_MODEL` only after approving provider data handling and spend. The external provider has not been live-tested with organization documents.
 - API presence and local tests do not establish that a migration is applied or that a cloud database is safe for test writes. Apply migration `011` only to confirmed staging with a verified backup and restore plan.
