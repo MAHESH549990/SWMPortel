@@ -2,6 +2,14 @@
 
 This document tracks implementation of the owner-supplied master requirements. A feature is not called accepted until its runtime and database-dependent paths have been exercised against an isolated staging database.
 
+## Latest live-service and TiDB checks — 2026-12-11
+
+- Render reports the service live. A read-only request to `/ready` returned HTTP 200 with `{"status":"ready"}`, and the public `/login` route rendered. The production startup fix is deployed on `main` in commit `d9b8972` and is included in the later live deployment.
+- A read-only connection through the configured database pool confirmed the target is `swm_portal` on TiDB Serverless v8.5.3. Required tables for account scopes, Form 3, pickups, GPS tracking, MRF operations, quality/recycler receipts, statutory documents and Form 4 analysis were present. No customer rows were read; no production rows or schema were changed.
+- The connected DB account has no `CREATE DATABASE` grant and `swm_portal_staging` does not exist. TiDB staging replay and authenticated workflow acceptance therefore remain open; production was not used as a test fixture.
+- Render is running in explicit reduced mode. Its environment variable names do not include an S3 bucket/endpoint/credentials or Resend API key, and the local `.env` has no S3, SMTP, Resend or OpenAI credentials. Private document storage, outbound email, and recipient-code delivery have not been accepted with real providers. Pickup OTP remains required; do not claim pickup completion is operational until email delivery is configured.
+- This Windows workstation has Java but no Android SDK/ADB in `PATH` or the standard Android Studio/SDK locations; iPhone builds still require macOS/Xcode. Expo dependency installation stalled and was stopped. Native locked-screen GPS has not been tested on either platform.
+
 ## Implemented in the current Node application
 
 - Node/Express API, React/Vite client, session authentication, CSRF checks, role middleware, rate limits, secure headers and health/readiness endpoints.
@@ -12,7 +20,7 @@ This document tracks implementation of the owner-supplied master requirements. A
 - Role-aware notification inbox, database outbox and email adapter; private local/S3-compatible file adapters; versioned dynamic-field services; MRF ledger and lot allocation foundations.
 - Administrator-configurable versioned dynamic field definitions and server-side validation are implemented for Forms 1–5; Form 5 private file fields use the private attachment flow.
 - MRF operations now include pre-acceptance rejection, post-acceptance stock outflow, balanced processing input/output/loss, FIFO outflow allocation, and append-only compensating corrections. The admin page has these forms and an operation register; migration 012 extends operation/allocation enums. Reconciliation and reports include signed ledger movements and processing/rejection totals.
-- Production startup requires secure URL, DB TLS CA, trusted proxy, private S3-compatible storage, transactional email and pickup OTP. Development OTP can be disabled only outside production.
+- Production startup requires secure URL, DB TLS CA, trusted proxy and pickup OTP. Private S3-compatible storage and transactional email are mandatory by default; `ALLOW_DEGRADED_PRODUCTION=true` allows the service to start without them while private-file and email operations remain unavailable. Use strict mode with real provider credentials before claiming full production acceptance.
 - Admin compliance rules and findings cover statutory document expiry, Form 3 threshold breaches, overdue assigned pickups and stale active GPS sessions. The 15-minute reminder worker is idempotent, auditable and opt-in (`ENABLE_COMPLIANCE_REMINDERS=true`); notification and email-outbox work uses the existing durable services.
 - MRF quality assessments record a grade, sample size, contaminated weight, optional moisture and private supporting evidence against an inbound ledger lot. Recycler receipt records reconcile received weight to an existing dispatch and require a reason for any variance; neither record silently changes inventory.
 - Recent request error handling now logs safe development route/stack details for database errors. Pool reads without bound values use plain queries rather than TiDB prepared execution with an empty argument list; statements with values remain parameter-bound. Auth challenge expiry uses a bounded interval literal.
@@ -32,7 +40,7 @@ This document tracks implementation of the owner-supplied master requirements. A
 - [ ] Run browser acceptance at mobile and desktop sizes with real staged role accounts and no console/API errors; remove all staged users, rows, queued email and files afterward.
 - [x] Repeat the build and focused unit verification using required Node 24 runtime.
 - [x] Split frontend vendor chunks to remove the large main-chunk warning.
-- [ ] Production cutover, live migration, secret changes and DNS/deployment are separate owner-controlled activities; none are performed here.
+- [ ] Production DB migration/cutover and secret changes still need a controlled owner-approved process. The code was deployed to Render in reduced mode; no production database schema or row changes were made.
 
 ## Work recorded on 2026-12-09
 
