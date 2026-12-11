@@ -1,0 +1,26 @@
+-- Form 4 statutory document register. Preserve prior versions; never overwrite evidence.
+CREATE TABLE client_statutory_documents (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  client_user_id BIGINT UNSIGNED NOT NULL,
+  document_type VARCHAR(100) NOT NULL,
+  document_name VARCHAR(180) NOT NULL,
+  valid_from DATE NULL,
+  valid_until DATE NULL,
+  renewal_applied TINYINT(1) NOT NULL DEFAULT 0,
+  storage_key VARCHAR(80) NOT NULL UNIQUE,
+  mime_type VARCHAR(40) NOT NULL,
+  byte_size INT UNSIGNED NOT NULL,
+  sha256 CHAR(64) NOT NULL,
+  version INT UNSIGNED NOT NULL,
+  status ENUM('pending_review','approved','changes_requested') NOT NULL DEFAULT 'pending_review',
+  review_remarks VARCHAR(1000) NULL,
+  reviewer_user_id BIGINT UNSIGNED NULL,
+  reviewed_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_client_document_version (client_user_id, document_type, version),
+  INDEX idx_statutory_client_status (client_user_id, status, created_at),
+  INDEX idx_statutory_expiry (valid_until, status),
+  CONSTRAINT fk_statutory_document_client FOREIGN KEY (client_user_id) REFERENCES users(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_statutory_document_reviewer FOREIGN KEY (reviewer_user_id) REFERENCES users(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

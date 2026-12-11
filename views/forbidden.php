@@ -1,1 +1,0 @@
-<div class="empty-state"><div class="empty-icon">⌑</div><div class="eyebrow">ACCESS RESTRICTED</div><h1>You do not have access to this page</h1><p>Your account role does not allow this action. Contact your administrator if you need access.</p><a class="primary-button link-button" href="/dashboard">Return to overview →</a></div>

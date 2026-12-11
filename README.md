@@ -1,31 +1,85 @@
-# SWM Compliance Portal
+# SWM Compliance & EBWGR Portal
 
-Stage 1 foundation for an organization-facing solid waste management portal. The application uses PHP 8.2+, MySQL 8, server-rendered pages, and a role-aware session foundation.
+This repository now runs on Node.js + Express with a React/Vite frontend. The retired PHP source has been removed from this branch. The Node service reuses the existing `users` and `login_attempts` tables; it does not create a parallel authentication table.
+
+## Runtime
+
+Use Node.js `24.23.0` (pinned in `.nvmrc`) and npm 10 or newer. The project uses the same-origin model in production: Express serves the built frontend and `/api/v1` API from one service.
 
 ## Local setup
 
-1. Install PHP 8.2+ with PDO MySQL.
-2. Create a MySQL database and import `database/schema.sql`.
-3. Copy `.env.example` to `.env` and set the database credentials.
-4. Point the web server document root to `public/` and route requests through `public/index.php`.
-5. From the project root, run `php bin/create-admin.php "Organization Admin" admin@example.org` and choose a strong password when prompted. This script runs only in the command line and refuses to bootstrap if an active administrator already exists.
+1. Install Node.js 24.23.0.
+2. Install dependencies from the lockfile:
 
-For a quick local PHP server, run `php -S 127.0.0.1:8080 -t public public/index.php` after configuration. This is for development only, not production hosting.
+   ```sh
+   npm ci
+   ```
 
-## Security foundation
+3. Configure the database and a long random `SESSION_SECRET` in `.env`. A new checkout can copy `.env.example`; in an existing checkout, merge the Node settings into the current `.env` instead of overwriting database credentials. `.env` is ignored by Git.
+4. Apply SQL migrations `001` through `014` in numeric order to an isolated development/staging database. Migrations are not run automatically. The current `/ready` check verifies the schema introduced by migrations `011`–`014`. Migration 014 creates consented, pickup-scoped GPS tracking sessions and route points. For any organization database, create a restorable backup and verify migrations on staging before scheduling a controlled production change. See the [migration baseline and plan](docs/migration/baseline-and-plan.md). Never apply local-development instructions directly to production.
+5. Start the API in one terminal:
 
-- Passwords are checked with PHP's password hashing APIs.
-- Database calls use PDO prepared statements and native prepares.
-- POST requests require a session CSRF token.
-- Session cookies are HttpOnly and SameSite Lax; enable `SESSION_SECURE_COOKIE=true` behind HTTPS.
-- Session ID rotates after login; authorization checks use server-side role data.
-- Error details are hidden when `APP_DEBUG=false`.
-- Secrets belong in the host's environment settings, never in source control.
+   ```sh
+   npm run dev
+   ```
 
-This is an incremental foundation, not a finished or production-approved compliance system. Before organizational records are onboarded, continue with account lifecycle controls, stronger abuse monitoring, audit logging, and production deployment configuration.
+6. Start the React frontend in a second terminal:
 
-Public sign-up creates a pending client account request. An active administrator must approve it from Administration before the user can sign in. If you imported an earlier version of the schema, update the status column once with:
+   ```sh
+   npm run dev:web
+   ```
 
-```sql
-ALTER TABLE users MODIFY status ENUM('pending','active','disabled') NOT NULL DEFAULT 'pending';
+7. Open `http://localhost:5173`. Vite forwards `/api` requests to the Express server on port 8080. Express exposes liveness at `/health` and database/schema readiness at `/ready`.
+
+The Node service expects `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` and `SESSION_SECRET`. For TiDB Cloud, provide `DB_SSL_CA` or `DB_SSL_CA_BASE64`; certificate verification is always enabled. Never place production credentials in `.env.example`, Git, screenshots, or logs.
+
+## Build and run the same-origin service
+
+```sh
+npm ci
+npm run build
+npm start
 ```
+
+Set `PORT` to the port provided by the host. Set `NODE_ENV=production`, `APP_URL` to the HTTPS service URL, `TRUST_PROXY=1` behind a single trusted reverse proxy, and provide a new strong `SESSION_SECRET` plus production database credentials as host environment variables. Do not use the local test database or local file storage for organization records.
+
+## Create the first administrator
+
+```sh
+npm run create-admin -- "Organization Admin" admin@example.org
+```
+
+This command refuses to create another bootstrap admin if an active admin already exists. It prompts for the password without echoing it. Keep any existing production deployment unchanged until the Node service passes staging acceptance and the owner approves a cutover.
+
+## Current scope
+
+The Node application includes login, pending client signup, admin access decisions, client onboarding and review workflows, Forms 1–5, pickup assignment/evidence/client confirmation, staff scopes, reports, audit history, compliance alerts, MRF inventory operations, and a consent-based live pickup location API with an admin location register. Opt-in scheduled alerts cover document expiry, weight thresholds, overdue assigned pickups and stale active GPS sessions. Migration `014` adds GPS sessions and route points. The web driver page can send updates while open; it cannot guarantee background tracking after the phone locks or the page closes. Native Android/iPhone builds and device acceptance remain required for that behavior. Fresh isolated MySQL 9.3 HTTP journeys cover the main account, client, driver, supervisor, municipal, evidence, reporting, and MRF flows, but those results do not replace TiDB staging acceptance. AI document analysis, live-provider email/object-storage/OTP, backup and restore, concurrent-stock acceptance, and responsive browser acceptance also remain unverified. See the [migration baseline and plan](docs/migration/baseline-and-plan.md) and [project completion audit](docs/project-completion-status.md).
+
+## Checks
+
+```sh
+npm test
+npm run build
+```
+
+The automated suite covers liveness, readiness migration gates, CSRF and role middleware, production TLS/proxy configuration, workflow validators, ledger calculations and synthetic PHP-style bcrypt compatibility. Database-backed journeys were run on a disposable MySQL 9.3 server and removed after each run. TiDB staging, live provider, browser, concurrency, backup/restore, and deployment acceptance remains pending. See the [project completion audit](docs/project-completion-status.md) for the latest command results and gates.
+
+## Operator documentation
+
+- [Role-based user guide](docs/operations/user-guide.md)
+- [Hosting and service cost planning](docs/operations/cost-planning.md)
+- [Operations runbook](docs/operations/runbook.md)
+- [Implemented API routes](docs/api/implemented-routes.md)
+- [OpenAPI contract](docs/api/openapi.json)
+
+## Production cautions
+
+- Keep the current organization service running until a separate Node staging service passes acceptance.
+- Back up and restore-test the database before an approved migration or cutover.
+- Run versioned migrations once as a controlled release step, never per request.
+- Use a least-privilege app database account, a separate migration account, verified TLS, a durable private session store, and private object storage for uploads.
+- No production migrations, deployments, DNS changes, paid subscriptions, or external notifications are performed by this branch.
+
+## Author
+
+*Mahesh Bhatt*

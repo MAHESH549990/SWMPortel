@@ -1,0 +1,97 @@
+# SWM Portal completion audit
+
+This document tracks implementation of the owner-supplied master requirements. A feature is not called accepted until its runtime and database-dependent paths have been exercised against an isolated staging database.
+
+## Implemented in the current Node application
+
+- Node/Express API, React/Vite client, session authentication, CSRF checks, role middleware, rate limits, secure headers and health/readiness endpoints.
+- Client signup, admin approval, profile/edit approval, Form 2 disclosure review, Form 3 measured daily logs, pickup allocation/cancellation, driver submissions with GPS/photo, pickup review and client confirmation.
+- Form 4 statutory documents and administrator review; Form 5 transfer evidence, private attachments, review, search and CSV export.
+- Administrator client/driver/staff directory, operational overview, pickup scheduling, document and evidence review, MRF inventory, reports and audit history.
+- Supervisor/municipal staff account provisioning with client/facility scopes and tab-level permissions. Supervisors granted `pickup_assignments` can schedule new requests only for assigned clients. Supervisors granted `mrf_operations` can perform MRF transactions only within assigned facilities; pickup receipt and pre-acceptance rejection also require the linked client scope. Municipal MRF views remain read-only. Server checks cover each mutation and private evidence download.
+- Role-aware notification inbox, database outbox and email adapter; private local/S3-compatible file adapters; versioned dynamic-field services; MRF ledger and lot allocation foundations.
+- Administrator-configurable versioned dynamic field definitions and server-side validation are implemented for Forms 1–5; Form 5 private file fields use the private attachment flow.
+- MRF operations now include pre-acceptance rejection, post-acceptance stock outflow, balanced processing input/output/loss, FIFO outflow allocation, and append-only compensating corrections. The admin page has these forms and an operation register; migration 012 extends operation/allocation enums. Reconciliation and reports include signed ledger movements and processing/rejection totals.
+- Production startup requires secure URL, DB TLS CA, trusted proxy, private S3-compatible storage, transactional email and pickup OTP. Development OTP can be disabled only outside production.
+- Admin compliance rules and findings cover statutory document expiry, Form 3 threshold breaches, overdue assigned pickups and stale active GPS sessions. The 15-minute reminder worker is idempotent, auditable and opt-in (`ENABLE_COMPLIANCE_REMINDERS=true`); notification and email-outbox work uses the existing durable services.
+- MRF quality assessments record a grade, sample size, contaminated weight, optional moisture and private supporting evidence against an inbound ledger lot. Recycler receipt records reconcile received weight to an existing dispatch and require a reason for any variance; neither record silently changes inventory.
+- Recent request error handling now logs safe development route/stack details for database errors. Pool reads without bound values use plain queries rather than TiDB prepared execution with an empty argument list; statements with values remain parameter-bound. Auth challenge expiry uses a bounded interval literal.
+- `/ready` now distinguishes missing schema objects (`MIGRATION_REQUIRED`) from database authorization failures (`DATABASE_ACCESS_DENIED`), connectivity failures (`DATABASE_UNAVAILABLE`) and other readiness-query failures (`DATABASE_CHECK_FAILED`). This prevents a permission or connection issue from instructing an operator to rerun a migration.
+
+## Still required before project handover
+
+- [ ] Run the complete authenticated workflow against a separate TiDB staging database and object-storage bucket. The matching local MySQL 9.3 HTTP workflows passed on 2026-12-10; TiDB-specific acceptance remains outstanding.
+- [ ] Build and test native Android and iPhone driver apps for background GPS. The current browser workflow only shares while the page is open; locked-screen behavior, force-quit behavior, platform permissions, app signing and device acceptance are not implemented or certified here.
+- [ ] Add and verify AI-assisted statutory document analysis with a selected provider, human review controls and provider credentials. Document uploads and review exist; AI extraction/classification is not implemented.
+- [ ] Add the five GPS routes and schemas to `docs/api/openapi.json`; the human-readable route inventory already lists them.
+- [ ] Complete remaining negative/authorization cases against isolated TiDB staging, especially expired/replayed OTP and provider failures. Local HTTP tests covered invalid CSRF, cross-client private-file access, unassigned facility access, cross-role denials, disabled-session revocation, and simultaneous stock dispatch without overselling.
+- [ ] Validate migrations 011–014 and schema-dependent routes on isolated TiDB staging. Migrations 001–013 previously replayed cleanly on a fresh temporary MySQL 9.3 database; migration 014 and GPS journeys have not yet been run against a database. The configured live TiDB database is not used for migration tests.
+- [ ] Confirm verified email delivery, private object upload/download across redeploy, opt-in reminder scheduling/retries, backup and restore, and service readiness on staging.
+- [ ] Verify supervisor pickup scheduling, facility-scoped MRF operations and full ledger report reconciliation against TiDB staging. Supervisor assignment and review plus municipal scope restrictions passed against the isolated local MySQL fixture.
+- [x] Complete the pre-GPS API contract: OpenAPI inventories 89 paths / 98 operations with unique operation IDs, validator-backed request schemas, typed descriptions for all 41 query parameters, and typed success responses for every JSON response. It covers liveness/readiness, authentication, notifications, admin access/overview, waste settings/reviews, compliance rules/findings, client Forms 1–5, supervisor/municipal scopes, driver worklists, MRF transactions, reports, and evidence. The five newer GPS operations are listed in `docs/api/implemented-routes.md` and still need to be added to the OpenAPI file. The role-based user guide and cost-planning worksheet are present at `docs/operations/user-guide.md` and `docs/operations/cost-planning.md`.
+- [ ] Run browser acceptance at mobile and desktop sizes with real staged role accounts and no console/API errors; remove all staged users, rows, queued email and files afterward.
+- [x] Repeat the build and focused unit verification using required Node 24 runtime.
+- [x] Split frontend vendor chunks to remove the large main-chunk warning.
+- [ ] Production cutover, live migration, secret changes and DNS/deployment are separate owner-controlled activities; none are performed here.
+
+## Work recorded on 2026-12-09
+
+- Added supervisor-only, client-scope-limited pickup review endpoints and UI. Acceptance now requires an inside-geofence result, matching requested/collected quantity, and uploaded photo evidence. Exceptions require a reason and are audited.
+- Added municipal-only, read-only summary of assigned clients' Form 3 quantities and assigned facility stock. Summary does not accept client or facility IDs from the request.
+- Added role-specific permission choices and server-side denial between municipal reports and supervisor review. Supervisor photo downloads require both pickup client scope and the `pickup_review` permission; access is audited.
+- Pickup OTP behavior is controlled by `REQUIRE_PICKUP_OTP`; production configuration rejects disabling it, while local development can test the confirmation journey without a configured email provider.
+- Pool calls without bound values now use normal text queries to avoid TiDB `ER_WRONG_ARGUMENTS`; values remain bound for filtered statements. Authentication challenge expiry is a bounded numeric SQL interval. Development error logs include route/stack frames without SQL, request data or secrets.
+- No live database writes, schema changes, synthetic users, temporary records or uploaded test files were created. Database-backed acceptance remains unverified because the configured target has previously been identified as live organization data.
+- Added MRF rejection/processing/correction forms and an operation register; exact milli-kg and FIFO allocation unit tests; compensation allocations that consume reversed inbound lots; and report metrics for accepted receipts, recovered output, post-acceptance rejection and process loss.
+
+## Verification evidence
+
+- `node --check` passed for the changed backend routes, validators and app bootstrap.
+- Previous `npm test`: 33 passed, 0 failed. This older suite included role-specific supervisor/municipal denial, MySQL parameter execution, MRF decimal/FIFO allocation, validators and private-file checks. It is unit/integration-without-database coverage, not end-to-end workflow acceptance.
+- Previous `npm run build`: passed with a 586.28 kB chunk warning. The 2026-12-10 build uses vendor splitting and no longer reports that warning.
+- No authenticated browser or database-backed workflow was run in this verification pass. No test data exists to clean up.
+
+## Work recorded on 2026-12-10
+
+- Added the admin compliance rules/findings page and API for document expiry and Form 3 threshold alerts, with CSRF protection and audit events for rule changes and reminder runs.
+- Reminder execution is opt-in and idempotent by organization-local day; it writes client notifications and optional email-outbox entries. No reminder job was run against the live database.
+- Added precision-safe threshold/date/idempotency tests. Node 24 full suite passed (36 tests); the production frontend build passed without a bundle-size warning. Full end-to-end and database-backed acceptance remains pending isolated staging.
+
+## Work recorded on 2026-12-10 (continued)
+
+- Added migration 013, admin MRF quality assessment and recycler receipt workflows, private PDF/image evidence with admin-only downloads, audit events, and readiness reporting for the new schema.
+- No schema migration or data writes were run. Migration 013 and database-backed routes must be exercised on isolated TiDB staging before the feature is released.
+
+## Work recorded on 2026-12-10 (GPS and reporting follow-up)
+
+- Added admin overview measures for daily generation, confirmed collection, pending collection weight, expiring documents and seven-day collection totals. Visible dashboard data refreshes periodically.
+- Added a zero-dependency OOXML `.xlsx` export for operational reports and tests for workbook structure and XML escaping. The existing print control remains the browser's Save as PDF path.
+- Added migration 014 for pickup location sessions and route points, consent/start/pause endpoints, a token-only location ingest endpoint, geofence classification, rate limiting, duplicate-point handling, driver-disable/completion revocation, admin tracking UI and a client-scoped supervisor read endpoint.
+- The browser driver screen sends GPS updates only while open. It does not satisfy the owner's request for guaranteed tracking when a phone is locked or the app is closed; native Android/iPhone implementations and device testing remain required.
+- Verification after these changes: Node 24 automated suite passed 50/50; Vite production build passed; changed backend modules passed `node --check`; `git diff --check` found no whitespace errors. Migration 014 was not applied to any database, and the live TiDB database was not used for testing.
+
+## Work recorded on 2026-12-10 (scheduled operational alerts)
+
+- Extended the existing opt-in 15-minute alert worker to include pickups still assigned 15 minutes past schedule and active GPS sessions with no location for at least two minutes. It sends deduplicated notifications to the client, assigned driver and active administrators; configured email delivery uses the existing outbox.
+- The admin findings view now includes these operational alerts. The alert run key is scoped to a 15-minute interval, while each operational notification remains once-per-pickup/session per recipient.
+- Node 24 test suite passed 51/51 and the Vite production build passed after the alert change. Database-backed notification delivery and TiDB scheduling were not exercised; the existing `ENABLE_COMPLIANCE_REMINDERS=true` setting is required for automatic runs.
+
+## Verification recorded on 2026-12-10 (current checkout)
+
+- The local Node service's configured database returned HTTP 200 from `/ready` with `{"status":"ready"}`; this is a read-only schema probe and includes the migration 013 tables. The admin MRF, compliance, reports, and overview pages rendered in the authenticated admin browser. The overview showed 3 clients (3 active), 1 active driver, and empty review queues; MRF operational sections were empty. No form was submitted and no database rows or files were created.
+- This earlier readiness result was superseded at the time by the owner's later `/ready` response: HTTP 503 `MIGRATION_REQUIRED` with `requiredMigration: 013_mrf_quality_and_recycler_receipts.sql`. That response indicated the backend did not see both migration 013 tables in its selected database. The newest local probe is recorded below; do not treat either older result as current acceptance evidence.
+- A later local, read-only probe on 2026-12-10 returned HTTP 200 from `/health`, then HTTP 503 `DATABASE_UNAVAILABLE` from `/ready`. A direct `SELECT 1` through the configured pool failed with `ENOTFOUND`. This indicates the configured database hostname could not be resolved at probe time; migration state cannot be determined until DNS/connectivity is restored. No SQL migration or test record was issued.
+- A subsequent read-only probe against the configured database returned HTTP 200 from `/ready` with `{"status":"ready"}`. Read-only `INFORMATION_SCHEMA` queries confirmed the migration 012 `transaction_type` and `allocation_type` enums and both migration 013 tables (`mrf_quality_assessments`, `mrf_recycler_receipts`). This verifies current schema readiness on the configured live database; no production migration or data write was issued.
+- `npm test` passed 45/45 tests, including readiness responses for missing migrations 011, 012 and 013; supervisor MRF facility/client-scope allow/deny checks; role denial; and the production build under the pinned Node 24.23.0 runtime. The temporary Node binary was downloaded from the official Node archive and verified against its published SHA-256 checksum; the system-wide Node 22 installation was not changed.
+- `npm audit --audit-level=moderate` reported zero vulnerabilities.
+- A fresh temporary MySQL 9.3 database replayed `database/schema.sql` and migrations 001–013. Real HTTP API journeys passed for signup → pending denial → admin approval → client access; Form 1 review; Form 2 approval; Form 3 measurement and pickup; supervisor-scoped assignment/review; driver-only worklist, private photo and GPS submission; client pickup confirmation; MRF receipt, quality assessment, dispatch and recycler receipt; and municipal read-only scope. Role denials, invalid CSRF, cross-client and facility file/scope checks, and session revocation after disable also passed.
+- A second isolated run passed Form 4 private upload, administrator review, owner/admin downloads and cross-client denial; Form 5 draft, weighbridge attachment, submission, approval, owner/admin downloads and cross-client denial; notification inbox; report overview/summary; evidence search; both CSV exports; and audit log.
+- A third isolated run replayed the schema and migrations 001–013, then passed real HTTP MRF processing mass-balance validation, post-acceptance rejection, dispatch, oversell denial, append-only dispatch correction, duplicate-correction denial, and denial of correction to an already allocated operation. The output-category ledger returned to 18 kg after the compensating dispatch entry.
+- A fourth isolated run tested two concurrent 7 kg dispatch requests against 10 kg of stock. The API returned one success and one conflict and the final stock remained 3 kg; the temporary server, database, and records were removed.
+- These runs used generated accounts and files in temporary local MySQL and private storage only. Each isolated database was shut down and its temporary directory removal verified. These are MySQL 9.3 results, not TiDB staging acceptance. Production email, S3 storage, OTP delivery, backup/restore, reminder scheduling and browser responsive acceptance are still unverified.
+
+## Environment handling
+
+- Never print `.env`, provider credentials, database passwords, OTPs, session IDs or private evidence into chat or logs.
+- Keep staging DB and private storage separate from the organization's live data. Do not run migrations on the live target without the owner's explicit cutover and verified backup/rollback plan.
+- New migrations must be reviewed and tested on TiDB staging, including interrupted/partial execution recovery, before live application.

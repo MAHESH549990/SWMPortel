@@ -1,5 +1,11 @@
 .env
-/vendor/
+.env.*
+!.env.example
+/node_modules/
+/coverage/
+/frontend/dist/
+/backend/logs/
+/var/private-uploads/
 /uploads/*
 !/uploads/.gitkeep
 /storage/logs/*

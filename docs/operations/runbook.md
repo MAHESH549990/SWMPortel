@@ -1,0 +1,49 @@
+# SWM Portal operations runbook
+
+## Local development
+
+1. Install the Node version from `.nvmrc` (currently Node 24.23.0) and npm 10+.
+2. Run `npm ci` from the repository root.
+3. Copy `.env.example` to `.env` for a new environment. In an existing environment, merge keys instead of overwriting working credentials. Keep `.env` out of Git and chat.
+4. Use an isolated development database and private test storage. Do not point test forms at the organization's live TiDB database.
+5. Apply reviewed SQL migrations `001`–`014` in numeric order to that isolated database. Stop on the first error and inspect table/column state before retrying; the MySQL client can continue after an error and leave a partially migrated schema. Migration 014 has not yet been validated on TiDB staging.
+6. Start the API with `npm run dev`. For Vite hot reload in a second terminal, run `npm run dev:web` and open the local address printed by Vite. For one-origin testing, build with `npm run build` and run `npm start`.
+
+## Readiness and diagnostics
+
+- `GET /health` confirms that the Node process responds; it does not check the database.
+- `GET /ready` performs read-only database/schema checks. A `MIGRATION_REQUIRED` response names the required migration; it does not apply it.
+- Database error logs include a request ID, route and safe development stack frame. They never need raw SQL parameters or `.env` values. Match the browser's request ID to the corresponding server line.
+- Database reads with no bound values use the plain query path for TiDB compatibility; user-provided filters continue to use bound parameters. `ER_WRONG_ARGUMENTS` after updating code should be checked against the currently running Node process before investigating data/schema state.
+- After code changes, restart the Node process and hard-refresh the browser. Vite and the API are separate processes during hot-reload development.
+- Production startup refuses unsafe TLS, HTTP app URLs, proxy configuration, local file storage, disabled email verification dependencies or disabled pickup OTP.
+
+## Environment keys
+
+Required connections are `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, one of `DB_SSL_CA` or `DB_SSL_CA_BASE64`, `APP_URL`, `SESSION_SECRET`, `TRUST_PROXY`, and `APP_TIMEZONE=Asia/Kolkata`. Production also requires `NODE_ENV=production`, an HTTPS app URL, private S3-compatible storage (`STORAGE_PROVIDER=s3` plus bucket, HTTPS endpoint and credentials), Resend email (`ENABLE_EMAIL=true`, `EMAIL_PROVIDER=resend`, `EMAIL_API_KEY`, `MAIL_FROM`), and `REQUIRE_PICKUP_OTP=true`.
+
+Set secrets in the deployment platform's secret/environment panel. Generate `SESSION_SECRET` locally. Never reuse production keys in staging or commit them. Restart/redeploy after changing variables.
+
+## Staging release checklist
+
+1. Use a separate staging database, storage bucket, email sender and domain.
+2. Take a provider backup/snapshot and confirm a restore into a separate database before migrations.
+3. Review each migration against the live schema and test both clean application and recovery from an interrupted migration in staging. Do not rerun a partially applied migration blindly.
+4. Apply migrations once as a controlled release operation, never from normal web requests.
+5. Confirm `/health`, `/ready`, account flows, uploads/downloads, email delivery, role-scope denials, reports, logs and alert/outbox health.
+6. Run end-to-end acceptance with unique synthetic accounts and files. Remove those records and files after the run, then verify cleanup.
+7. Keep the old service and database unchanged until explicit cutover approval. Record rollback steps and retain a verified pre-change backup.
+
+## Backup and restore
+
+Back up database and object storage together because database rows refer to private files. Use the managed database's consistent backup/export procedure, retain encrypted copies with restricted access, and test restoring to a separate instance. Do not use a local laptop copy as the only backup. Record backup time, schema version, object-store version and restore result. Define retention and recovery objectives with the organization owner before production launch.
+
+## Deployment notes
+
+The Node service serves `frontend/dist` when present. Build command: `npm ci && npm run build`; start command: `npm start`. Configure the platform to bind `PORT` and allow outbound TLS to the database, object store and email provider. Set one trusted proxy hop only when the hosting topology has one. The outbox worker currently polls in the application process; dependable reminders and retries on sleep-prone free tiers need a durable scheduled worker or an explicitly accepted manual process.
+
+## Known gates
+
+- Staging database and storage acceptance has not been recorded in `project-completion-status.md`.
+- Migrations 011 and 012 were reported as partially applied / manually repaired against the live TiDB target. A later owner report showed migration 013 required, while the latest local read-only probe returned `DATABASE_UNAVAILABLE` and the configured pool reported DNS `ENOTFOUND`; readiness and migration state are currently unconfirmed. Keep inspection read-only and do not apply migrations or create test data on that live target.
+- No production deployment, migration, secret rotation, domain switch or test data creation is authorized by this runbook.
