@@ -16,6 +16,7 @@ const schema = z.object({
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(8),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
   APP_TIMEZONE: z.string().default('Asia/Kolkata'),
+  ALLOW_DEGRADED_PRODUCTION: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_PATH: z.string().trim().min(1).default('var/private-uploads'),
   STORAGE_BUCKET: z.string().trim().default(''),
@@ -50,24 +51,27 @@ const schema = z.object({
     if (values.TRUST_PROXY < 1) {
       context.addIssue({ code: 'custom', path: ['TRUST_PROXY'], message: 'Set the number of trusted reverse proxies in production.' });
     }
-    if (values.STORAGE_PROVIDER !== 's3' || !values.STORAGE_BUCKET || !values.STORAGE_ENDPOINT || !values.STORAGE_ACCESS_KEY || !values.STORAGE_SECRET_KEY) {
+    const storageConfigured = values.STORAGE_PROVIDER === 's3' && values.STORAGE_BUCKET && values.STORAGE_ENDPOINT && values.STORAGE_ACCESS_KEY && values.STORAGE_SECRET_KEY;
+    if (!storageConfigured && !values.ALLOW_DEGRADED_PRODUCTION) {
       context.addIssue({ code: 'custom', path: ['STORAGE_PROVIDER'], message: 'Production requires a configured private S3-compatible object store.' });
     }
     if (values.STORAGE_ENDPOINT) {
       try { if (new URL(values.STORAGE_ENDPOINT).protocol !== 'https:') throw new Error(); }
       catch { context.addIssue({ code: 'custom', path: ['STORAGE_ENDPOINT'], message: 'S3 storage endpoint must be an HTTPS URL.' }); }
     }
-    if (!values.ENABLE_EMAIL || values.EMAIL_PROVIDER !== 'resend' || !values.EMAIL_API_KEY || !values.MAIL_FROM) {
+    const emailConfigured = values.ENABLE_EMAIL && values.EMAIL_PROVIDER === 'resend' && values.EMAIL_API_KEY && values.MAIL_FROM;
+    if (!emailConfigured && !values.ALLOW_DEGRADED_PRODUCTION) {
       context.addIssue({ code: 'custom', path: ['ENABLE_EMAIL'], message: 'Production requires a configured transactional email provider for verification and recovery.' });
     }
     if (!values.REQUIRE_PICKUP_OTP) {
       context.addIssue({ code: 'custom', path: ['REQUIRE_PICKUP_OTP'], message: 'Production pickup completion requires verified-recipient OTP.' });
     }
-  } else if (values.STORAGE_PROVIDER === 's3') {
+  }
+  if (values.STORAGE_PROVIDER === 's3') {
     for (const [key, value] of [['STORAGE_BUCKET', values.STORAGE_BUCKET], ['STORAGE_ENDPOINT', values.STORAGE_ENDPOINT], ['STORAGE_ACCESS_KEY', values.STORAGE_ACCESS_KEY], ['STORAGE_SECRET_KEY', values.STORAGE_SECRET_KEY]]) {
       if (!value) context.addIssue({ code: 'custom', path: [key], message: `${key} is required when S3 storage is enabled.` });
     }
-    if (values.NODE_ENV !== 'production' && values.STORAGE_ENDPOINT) {
+    if (values.STORAGE_ENDPOINT) {
       try { if (new URL(values.STORAGE_ENDPOINT).protocol !== 'https:') throw new Error(); }
       catch { context.addIssue({ code: 'custom', path: ['STORAGE_ENDPOINT'], message: 'S3 storage endpoint must be an HTTPS URL.' }); }
     }
@@ -101,6 +105,7 @@ if (values.DB_SSL_CA_BASE64) {
 export const env = Object.freeze({
   mode: values.NODE_ENV,
   production: values.NODE_ENV === 'production',
+  allowDegradedProduction: values.ALLOW_DEGRADED_PRODUCTION,
   port: values.PORT,
   appUrl: values.APP_URL,
   appTimezone: values.APP_TIMEZONE,

@@ -6,6 +6,15 @@ import { runComplianceReminders } from './services/compliance.js';
 
 const server = createApp().listen(env.port, '0.0.0.0', () => {
   console.log(JSON.stringify({ level: 'info', event: 'server_listening', port: env.port, mode: env.mode }));
+  if (env.production) {
+    const unavailable = [];
+    if (env.storage.provider !== 's3') unavailable.push('private_document_storage');
+    if (!env.email.enabled) unavailable.push('transactional_email');
+    if (!env.requirePickupOtp) unavailable.push('pickup_recipient_otp');
+    if (unavailable.length) {
+      console.warn(JSON.stringify({ level: 'warn', event: 'production_features_unavailable', features: unavailable }));
+    }
+  }
 });
 
 // Durable email work is retried by the database outbox. Do not start a polling
