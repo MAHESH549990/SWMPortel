@@ -2,6 +2,14 @@
 
 This document tracks implementation of the owner-supplied master requirements. A feature is not called accepted until its runtime and database-dependent paths have been exercised against an isolated staging database.
 
+## Current isolated staging acceptance — 2026-12-11
+
+- A separate TiDB schema, `swm_portal_stage_6fb16081`, was initialized with the base schema and migrations 001–015. Chrome confirmed `/ready` returns `{"status":"ready"}` for the local Node service on port 8081. The live organization schema and records were not used for this run.
+- In the staging browser, client signup and sign-in succeeded; Form 1 was submitted and approved; the client profile then showed its approved status. The Form 2 disclosure was submitted successfully and appeared in the client register as “In review” with the sample 12.5 kg/day electrical/electronic stream, Recycle route, and weekly frequency.
+- The remaining Form 2 administrator decision and dependent Form 3/pickup/driver paths are waiting on confirmation to provision a temporary administrator in this isolated schema. The existing bootstrap test administrator password is not available. No additional administrator access has been created.
+- `frontend/src/App.jsx` no longer sends the server-owned Form 1 `customFieldsVersion` value in strict API payloads. The 72-test suite and Vite production build passed after this fix. Commit `235fc83` was pushed to `codex/node-migration`; it has not been merged into `main`.
+- The workstation has no Android SDK/ADB available, so background GPS on a physical Android device remains unverified. Production email/object storage, OTP delivery, and iPhone native acceptance remain unverified as recorded below.
+
 ## Latest live-service and TiDB checks — 2026-12-11
 
 - Render reports the service live. A read-only request to `/ready` returned HTTP 200 with `{"status":"ready"}`, and the public `/login` route rendered. The production startup fix is deployed on `main` in commit `d9b8972` and is included in the later live deployment.
