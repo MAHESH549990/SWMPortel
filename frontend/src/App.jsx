@@ -1177,7 +1177,7 @@ function AdminPickupTrackingPage() {
   </section>;
 }
 
-const blankProfile = () => ({ companyName: '', address: '', geofence: { minLat: null, minLng: null, maxLat: null, maxLng: null }, contacts: Array.from({ length: 3 }, () => ({ name: '', designation: '', mobile: '', email: '' })), productsManufactured: '', productionCapacity: null, productionCapacityUnit: 'tonnes/year', cpcbPortalId: '', manpower: null, otherDetails: '', customFields: {}, customFieldsVersion: 1, reason: '', version: null });
+const blankProfile = () => ({ companyName: '', address: '', geofence: { minLat: null, minLng: null, maxLat: null, maxLng: null }, contacts: Array.from({ length: 3 }, () => ({ name: '', designation: '', mobile: '', email: '' })), productsManufactured: '', productionCapacity: null, productionCapacityUnit: 'tonnes/year', cpcbPortalId: '', manpower: null, otherDetails: '', customFields: {}, reason: '', version: null });
 
 function ClientProfilePage() {
   const [profile, setProfile] = useState(blankProfile);
@@ -1200,7 +1200,7 @@ function ClientProfilePage() {
         const p = response.data.profile;
         const rejected = response.data.lastReview?.status === 'rejected' ? response.data.lastReview.proposed_profile : null;
         const source = rejected || p;
-        setProfile({ ...blankProfile(), companyName: source.companyName ?? p.companyName, address: source.address ?? p.address, geofence: source.geofence || p.geofence, contacts: (source.contacts || p.contacts).map(({ mobileVerified, emailVerified, mobile_verified_at, email_verified_at, ...contact }) => contact), productsManufactured: source.productsManufactured ?? p.productsManufactured, productionCapacity: source.productionCapacity ?? p.productionCapacity, productionCapacityUnit: source.productionCapacityUnit ?? p.productionCapacityUnit, cpcbPortalId: source.cpcbPortalId ?? p.cpcbPortalId, manpower: source.manpower ?? p.manpower, otherDetails: source.otherDetails ?? p.otherDetails, customFields: source.customFields || p.customFields, customFieldsVersion: source.customFieldsVersion || p.customFieldsVersion || 1, version: p.version });
+        setProfile({ ...blankProfile(), companyName: source.companyName ?? p.companyName, address: source.address ?? p.address, geofence: source.geofence || p.geofence, contacts: (source.contacts || p.contacts).map(({ mobileVerified, emailVerified, mobile_verified_at, email_verified_at, ...contact }) => contact), productsManufactured: source.productsManufactured ?? p.productsManufactured, productionCapacity: source.productionCapacity ?? p.productionCapacity, productionCapacityUnit: source.productionCapacityUnit ?? p.productionCapacityUnit, cpcbPortalId: source.cpcbPortalId ?? p.cpcbPortalId, manpower: source.manpower ?? p.manpower, otherDetails: source.otherDetails ?? p.otherDetails, customFields: source.customFields || p.customFields, version: p.version });
         setProfileStatus(p.onboardingStatus); setReviewMessage(p.reviewRemarks || '');
       } else { setProfile(blankProfile()); setProfileStatus('not_started'); setReviewMessage(''); }
       setPending(response.data.pendingRequest);
