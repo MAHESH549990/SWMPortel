@@ -114,6 +114,7 @@ This document tracks implementation of the owner-supplied master requirements. A
 - A fresh disposable MySQL 9.3 instance replayed `database/schema.sql` and all migrations 001–015 in order. All 16 SQL files exited successfully; the resulting schema had 37 tables and migration 015 had all 9 expected columns. The server and temporary data directory were removed afterward.
 - These checks used mocked AI calls and isolated local MySQL only. No real provider key, live TiDB migration, customer records, or production data were used. TiDB staging acceptance, real provider approval and spend controls, signed Android/iPhone builds, device GPS checks, and third-party production services remain open.
 - On 2026-12-11, the owner reported applying migration 015 manually. The database target and resulting `/ready` response are not yet verified: no API process was listening on `localhost:8080` during the follow-up check. This report does not establish TiDB staging acceptance or authorize additional production schema changes.
+- Later on 2026-12-11, the owner reported opening `http://localhost:8080/ready` and seeing `{"status":"ready"}`. This supersedes the earlier no-listener observation as an owner report; the execution-shell probe timed out and could not independently reproduce it. Treat the database target and readiness result as owner-reported, not as isolated TiDB staging or workflow acceptance.
 
 ## Environment handling
 
