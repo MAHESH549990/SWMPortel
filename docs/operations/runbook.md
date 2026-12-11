@@ -6,7 +6,7 @@
 2. Run `npm ci` from the repository root.
 3. Copy `.env.example` to `.env` for a new environment. In an existing environment, merge keys instead of overwriting working credentials. Keep `.env` out of Git and chat.
 4. Use an isolated development database and private test storage. Do not point test forms at the organization's live TiDB database.
-5. Apply reviewed SQL migrations `001`–`014` in numeric order to that isolated database. Stop on the first error and inspect table/column state before retrying; the MySQL client can continue after an error and leave a partially migrated schema. Migration 014 has not yet been validated on TiDB staging.
+5. Apply reviewed SQL migrations `001`–`015` in numeric order to that isolated database. Stop on the first error and inspect table/column state before retrying; the MySQL client can continue after an error and leave a partially migrated schema. Migrations 014 and 015 have not yet been validated on TiDB staging.
 6. Start the API with `npm run dev`. For Vite hot reload in a second terminal, run `npm run dev:web` and open the local address printed by Vite. For one-origin testing, build with `npm run build` and run `npm start`.
 
 ## Readiness and diagnostics
@@ -21,6 +21,8 @@
 ## Environment keys
 
 Required connections are `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, one of `DB_SSL_CA` or `DB_SSL_CA_BASE64`, `APP_URL`, `SESSION_SECRET`, `TRUST_PROXY`, and `APP_TIMEZONE=Asia/Kolkata`. Production also requires `NODE_ENV=production`, an HTTPS app URL, private S3-compatible storage (`STORAGE_PROVIDER=s3` plus bucket, HTTPS endpoint and credentials), Resend email (`ENABLE_EMAIL=true`, `EMAIL_PROVIDER=resend`, `EMAIL_API_KEY`, `MAIL_FROM`), and `REQUIRE_PICKUP_OTP=true`.
+
+Optional Form 4 AI advice stays off unless `ENABLE_AI=true`, `AI_PROVIDER=openai`, `AI_API_KEY`, and `AI_MODEL` are set. The file is sent only after an administrator confirms that specific analysis. OpenAI API usage may incur charges; approve provider processing and data handling before enabling it. Never add the key to Git, frontend variables, or chat.
 
 Set secrets in the deployment platform's secret/environment panel. Generate `SESSION_SECRET` locally. Never reuse production keys in staging or commit them. Restart/redeploy after changing variables.
 

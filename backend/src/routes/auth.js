@@ -7,6 +7,9 @@ import { requireCsrf, issueCsrf } from '../middleware/csrf.js';
 import { requireUser } from '../middleware/auth.js';
 import { env } from '../config/env.js';
 import { enqueueEmail } from '../services/notifications.js';
+import { mobileSessionId } from '../auth/mobile-session.js';
+import { emailVerificationRequired } from '../auth/login-policy.js';
+import { requireRole } from '../middleware/authorization.js';
 
 const router = Router();
 const signupSchema = z.object({
@@ -18,6 +21,7 @@ const loginSchema = z.object({
   email: z.string().trim().email().max(190).transform((value) => value.toLowerCase()),
   password: z.string().min(1).max(128),
 });
+const mobileLoginSchema = loginSchema.strict();
 const passwordValue = z.string().min(12).max(128).refine((value) => Buffer.byteLength(value, 'utf8') <= 72);
 const passwordChangeSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword: passwordValue }).strict();
 const resetRequestSchema = z.object({ email: z.string().trim().email().max(190).transform((value) => value.toLowerCase()) }).strict();
@@ -41,6 +45,45 @@ const toPublicUser = (user) => ({
   id: Number(user.id), name: user.name, email: user.email,
   role: user.role, status: user.status, emailVerified: Boolean(user.email_verified_at),
 });
+
+async function authenticateLogin(email, password, req) {
+  const ipHash = createHash('sha256').update(req.ip || 'unknown').digest('hex');
+  const [attempts] = await pool.execute(
+    'SELECT COUNT(*) AS account_total, COALESCE(SUM(ip_hash = ?), 0) AS ip_total FROM login_attempts WHERE email = ? AND attempted_at > (UTC_TIMESTAMP() - INTERVAL 15 MINUTE)',
+    [ipHash, email],
+  );
+  if (Number(attempts[0].account_total) >= 30 || Number(attempts[0].ip_total) >= 8) {
+    return { error: { status: 429, code: 'LOGIN_RATE_LIMITED', message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' } };
+  }
+
+  const [rows] = await pool.execute(
+    'SELECT id, name, email, password_hash, role, status, email_verified_at FROM users WHERE email = ? LIMIT 1', [email],
+  );
+  const user = rows[0];
+  const passwordMatches = user ? await verifyPassword(password, user.password_hash) : false;
+  if (!user) await performDummyPasswordCheck(password);
+  if (!user || !passwordMatches) {
+    await pool.execute('INSERT INTO login_attempts (email, ip_hash) VALUES (?, ?)', [email, ipHash]);
+    return { error: { status: 401, code: 'INVALID_CREDENTIALS', message: 'The email or password was not recognized.' } };
+  }
+  if (user.status !== 'active') {
+    const message = user.status === 'pending'
+      ? 'Your account request is awaiting administrator approval.'
+      : 'This account is currently disabled. Contact your organization administrator.';
+    return { error: { status: 403, code: 'ACCOUNT_NOT_ACTIVE', message } };
+  }
+  // Public client signups and admin-provisioned staff must verify ownership.
+  // The bootstrap administrator is created only by the trusted CLI command.
+  if (emailVerificationRequired(user, env.email.enabled)) {
+    return { error: { status: 403, code: 'EMAIL_NOT_VERIFIED', message: 'Verify your work email before signing in. Request a new verification link if needed.' } };
+  }
+
+  await pool.execute('DELETE FROM login_attempts WHERE email = ? AND ip_hash = ?', [email, ipHash]);
+  if (passwordNeedsRehash(user.password_hash)) {
+    await pool.execute('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(password), user.id]);
+  }
+  return { user };
+}
 
 router.get('/csrf', issueCsrf);
 
@@ -75,48 +118,42 @@ router.post('/signup', requireCsrf, async (req, res, next) => {
 router.post('/login', requireCsrf, async (req, res, next) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) return res.status(422).json({ error: { code: 'VALIDATION_ERROR', message: 'Enter your work email and password.' } });
-  const { email, password } = parsed.data;
-  const ipHash = createHash('sha256').update(req.ip || 'unknown').digest('hex');
   try {
-    const [attempts] = await pool.execute(
-      'SELECT COUNT(*) AS account_total, COALESCE(SUM(ip_hash = ?), 0) AS ip_total FROM login_attempts WHERE email = ? AND attempted_at > (UTC_TIMESTAMP() - INTERVAL 15 MINUTE)',
-      [ipHash, email],
-    );
-    if (Number(attempts[0].account_total) >= 30 || Number(attempts[0].ip_total) >= 8) {
-      return res.status(429).json({ error: { code: 'LOGIN_RATE_LIMITED', message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' } });
-    }
-
-    const [rows] = await pool.execute(
-      'SELECT id, name, email, password_hash, role, status, email_verified_at FROM users WHERE email = ? LIMIT 1', [email],
-    );
-    const user = rows[0];
-    const passwordMatches = user ? await verifyPassword(password, user.password_hash) : false;
-    if (!user) {
-      // Keep the unknown-account path close in cost to a normal bcrypt check.
-      await performDummyPasswordCheck(password);
-    }
-    if (!user || !passwordMatches) {
-      await pool.execute('INSERT INTO login_attempts (email, ip_hash) VALUES (?, ?)', [email, ipHash]);
-      return res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'The email or password was not recognized.' } });
-    }
-    if (user.status !== 'active') {
-      const message = user.status === 'pending'
-        ? 'Your account request is awaiting administrator approval.'
-        : 'This account is currently disabled. Contact your organization administrator.';
-      return res.status(403).json({ error: { code: 'ACCOUNT_NOT_ACTIVE', message } });
-    }
-    if (env.email.enabled && !user.email_verified_at) {
-      return res.status(403).json({ error: { code: 'EMAIL_NOT_VERIFIED', message: 'Verify your work email before signing in. Request a new verification link if needed.' } });
-    }
-
-    await pool.execute('DELETE FROM login_attempts WHERE email = ? AND ip_hash = ?', [email, ipHash]);
-    if (passwordNeedsRehash(user.password_hash)) {
-      await pool.execute('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(password), user.id]);
-    }
+    const authenticated = await authenticateLogin(parsed.data.email, parsed.data.password, req);
+    if (authenticated.error) return res.status(authenticated.error.status).json({ error: { code: authenticated.error.code, message: authenticated.error.message } });
+    const { user } = authenticated;
     await new Promise((resolve, reject) => req.session.regenerate((error) => error ? reject(error) : resolve()));
     req.session.userId = Number(user.id);
     req.session.csrfToken = randomBytes(32).toString('base64url');
     res.json({ data: { user: toPublicUser(user), csrfToken: req.session.csrfToken }, message: `Welcome back, ${user.name}.` });
+  } catch (error) { next(error); }
+});
+
+router.post('/mobile/login', async (req, res, next) => {
+  const parsed = mobileLoginSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(422).json({ error: { code: 'VALIDATION_ERROR', message: 'Enter your work email and password.' } });
+  try {
+    const authenticated = await authenticateLogin(parsed.data.email, parsed.data.password, req);
+    if (authenticated.error) return res.status(authenticated.error.status).json({ error: { code: authenticated.error.code, message: authenticated.error.message } });
+    const { user } = authenticated;
+    if (user.role !== 'driver') return res.status(403).json({ error: { code: 'DRIVER_APP_ONLY', message: 'The mobile app is available to driver accounts only.' } });
+
+    const accessToken = randomBytes(32).toString('base64url');
+    const sessionId = mobileSessionId(accessToken, env.session.secret);
+    const expiresAt = Date.now() + env.session.ttlMs;
+    await pool.execute(
+      'INSERT INTO web_sessions (session_id,expires_at,data) VALUES (?,?,?)',
+      [sessionId, expiresAt, JSON.stringify({ userId: Number(user.id), mobile: true })],
+    );
+    res.json({ data: { user: toPublicUser(user), accessToken, tokenType: 'Bearer', expiresAt: new Date(expiresAt).toISOString() }, message: 'Driver signed in securely.' });
+  } catch (error) { next(error); }
+});
+
+router.post('/mobile/logout', requireUser, requireRole('driver'), async (req, res, next) => {
+  if (!req.deviceAuth || !req.mobileSessionId) return res.status(401).json({ error: { code: 'MOBILE_SESSION_REQUIRED', message: 'Use the mobile session to sign out.' } });
+  try {
+    await pool.execute('DELETE FROM web_sessions WHERE session_id=?', [req.mobileSessionId]);
+    res.json({ data: { signedOut: true }, message: 'Driver signed out on this device.' });
   } catch (error) { next(error); }
 });
 

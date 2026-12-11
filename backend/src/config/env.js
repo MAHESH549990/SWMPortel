@@ -29,7 +29,17 @@ const schema = z.object({
   MAIL_FROM: z.string().trim().default(''),
   REQUIRE_PICKUP_OTP: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   ENABLE_COMPLIANCE_REMINDERS: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  ENABLE_AI: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  AI_PROVIDER: z.string().trim().default('none').transform((value) => value || 'none'),
+  AI_API_KEY: z.string().trim().default(''),
+  AI_MODEL: z.string().trim().default(''),
 }).superRefine((values, context) => {
+  if (!['none', 'openai'].includes(values.AI_PROVIDER)) {
+    context.addIssue({ code: 'custom', path: ['AI_PROVIDER'], message: 'AI_PROVIDER must be none or openai.' });
+  }
+  if (values.ENABLE_AI && (values.AI_PROVIDER !== 'openai' || !values.AI_API_KEY || !values.AI_MODEL)) {
+    context.addIssue({ code: 'custom', path: ['ENABLE_AI'], message: 'AI document analysis requires AI_PROVIDER=openai, AI_API_KEY and AI_MODEL.' });
+  }
   if (values.NODE_ENV === 'production') {
     if (new URL(values.APP_URL).protocol !== 'https:') {
       context.addIssue({ code: 'custom', path: ['APP_URL'], message: 'Production APP_URL must use HTTPS.' });
@@ -119,4 +129,5 @@ export const env = Object.freeze({
   email: Object.freeze({ enabled: values.ENABLE_EMAIL, provider: values.EMAIL_PROVIDER, apiKey: values.EMAIL_API_KEY, from: values.MAIL_FROM }),
   requirePickupOtp: values.REQUIRE_PICKUP_OTP,
   complianceRemindersEnabled: values.ENABLE_COMPLIANCE_REMINDERS,
+  aiAnalysis: Object.freeze({ enabled: values.ENABLE_AI, provider: values.AI_PROVIDER, apiKey: values.AI_API_KEY, model: values.AI_MODEL }),
 });

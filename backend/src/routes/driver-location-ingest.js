@@ -71,4 +71,39 @@ router.post('/:sessionId', ingestLimiter, async (req, res, next) => {
   finally { connection.release(); }
 });
 
+export async function stopTrackingCapability(req, res, next) {
+  const sessionId = Number(req.params.sessionId);
+  const uploadToken = String(req.get('x-swm-tracking-token') || '');
+  if (!Number.isSafeInteger(sessionId) || sessionId < 1 || !/^[A-Za-z0-9_-]{40,50}$/.test(uploadToken)) {
+    return res.status(401).json({ error: { code: 'TRACKING_TOKEN_INVALID', message: 'A valid pickup tracking token is required.' } });
+  }
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [[session]] = await connection.execute(
+      `SELECT s.id,s.pickup_id,s.driver_user_id,p.client_user_id FROM pickup_location_tracking_sessions s
+       JOIN pickups p ON p.id=s.pickup_id
+       WHERE s.id=? AND s.token_hash=? AND s.status='active' FOR UPDATE`,
+      [sessionId, hashTrackingToken(uploadToken)],
+    );
+    if (!session) {
+      await connection.rollback();
+      return res.status(409).json({ error: { code: 'TRACKING_ALREADY_STOPPED', message: 'This pickup location session is already stopped or expired.' } });
+    }
+    await connection.execute(
+      "UPDATE pickup_location_tracking_sessions SET status='paused',token_hash=NULL WHERE id=?",
+      [session.id],
+    );
+    await connection.execute(
+      'INSERT INTO audit_events (actor_user_id,target_user_id,event_type,details,request_id) VALUES (?,?,?,?,?)',
+      [session.driver_user_id, session.client_user_id, 'pickup.location_tracking_paused', JSON.stringify({ pickupId: Number(session.pickup_id), sessionId: Number(session.id), source: 'mobile_capability' }), req.requestId],
+    );
+    await connection.commit();
+    res.json({ data: { sessionId, pickupId: Number(session.pickup_id), trackingStatus: 'paused' }, message: 'Location sharing stopped for this pickup.' });
+  } catch (error) { await connection.rollback(); next(error); }
+  finally { connection.release(); }
+}
+
+router.post('/:sessionId/stop', ingestLimiter, stopTrackingCapability);
+
 export default router;
