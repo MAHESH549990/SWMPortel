@@ -6,6 +6,9 @@ export function issueCsrf(req, res) {
 }
 
 export function requireCsrf(req, res, next) {
+  // Native clients use a non-cookie bearer session, so browsers cannot attach
+  // their credentials cross-site and the session does not need CSRF tokens.
+  if (req.deviceAuth === true) return next();
   const supplied = req.get('x-csrf-token');
   const expected = req.session?.csrfToken;
   if (typeof supplied !== 'string' || typeof expected !== 'string') {

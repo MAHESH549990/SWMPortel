@@ -19,6 +19,8 @@ erDiagram
   PICKUPS ||--o| PICKUP_DRIVER_SUBMISSIONS : reports
   PICKUPS ||--o{ PICKUP_PHOTOS : evidence
   USERS ||--o{ CLIENT_STATUTORY_DOCUMENTS : uploads
+  CLIENT_STATUTORY_DOCUMENTS ||--o{ STATUTORY_DOCUMENT_AI_ANALYSES : advisory_history
+  USERS ||--o{ STATUTORY_DOCUMENT_AI_ANALYSES : requests
   USERS ||--o{ CLIENT_DOCUMENTARY_EVIDENCE : submits
   CLIENT_DOCUMENTARY_EVIDENCE ||--o{ PRIVATE_EVIDENCE_FILES : attaches
   MRF_FACILITIES ||--o{ MRF_INVENTORY_MOVEMENTS : records
@@ -46,4 +48,6 @@ erDiagram
 - Private file metadata stores opaque storage keys, not public file paths. Downloads perform a separate ownership/scope check and audit the access.
 - Audit events preserve workflow actors and request IDs. Corrections should be represented as compensating records, not silent history deletion.
 
-For authoritative column definitions, read `database/schema.sql` and migrations `001` through `014` in order, then verify the exact target schema with read-only catalog queries.
+AI advisory output is private administrator-only data. It remains distinct from the document's human review status and from the statutory document itself.
+
+For authoritative column definitions, read `database/schema.sql` and migrations `001` through `015` in order, then verify the exact target schema with read-only catalog queries.

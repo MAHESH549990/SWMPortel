@@ -1,11 +1,13 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db/pool.js';
+import { env } from '../config/env.js';
 import { requireCsrf } from '../middleware/csrf.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
 import { hashPassword } from '../auth/passwords.js';
-import { notifyUser } from '../services/notifications.js';
+import { enqueueEmail, notifyUser } from '../services/notifications.js';
 import { dateInTimeZone } from '../services/compliance-utils.js';
 
 const router = Router();
@@ -51,12 +53,26 @@ router.post('/drivers', requireCsrf, async (req, res, next) => {
         [parsed.data.name, parsed.data.email, passwordHash],
       );
       const id = Number(result.insertId);
+      if (env.email.enabled) {
+        const token = randomBytes(32).toString('base64url');
+        const tokenHash = createHash('sha256').update(`${env.session.secret}:${token}`).digest('hex');
+        await connection.execute(
+          "INSERT INTO auth_challenges (user_id,purpose,token_hash,expires_at) VALUES (?,'email_verification',?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE))",
+          [id, tokenHash],
+        );
+        await enqueueEmail(connection, {
+          eventKey: `driver-verify:${id}:${tokenHash.slice(0, 20)}`,
+          to: parsed.data.email,
+          subject: 'Verify your SWM Portal driver email',
+          text: `Your organization administrator created a driver account. Verify your work email within 30 minutes: ${env.appUrl.replace(/\/$/, '')}/verify-email?token=${encodeURIComponent(token)}\n\nIf you did not expect this account, contact your organization administrator.`,
+        });
+      }
       await connection.execute(
         'INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)',
         [req.user.id, id, 'driver.created', JSON.stringify({ email: parsed.data.email }), req.requestId],
       );
       await connection.commit();
-      res.status(201).json({ data: { driver: { id, name: parsed.data.name, email: parsed.data.email, status: 'active' } }, message: 'Driver account created and activated.' });
+      res.status(201).json({ data: { driver: { id, name: parsed.data.name, email: parsed.data.email, status: 'active', emailVerificationRequired: env.email.enabled } }, message: env.email.enabled ? 'Driver account created. A verification link was queued for the driver’s work email.' : 'Driver account created and activated.' });
     } catch (error) {
       await connection.rollback();
       if (error.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: { code: 'ACCOUNT_EXISTS', message: 'An account already uses this email address.' } });
@@ -117,7 +133,7 @@ router.get('/overview', async (_req, res, next) => {
          JOIN pickup_log_allocations a ON a.pickup_id=p.id
          WHERE p.status='completed' AND s.client_confirmation_status='confirmed'
            AND s.client_confirmed_at>=? AND s.client_confirmed_at<?
-         GROUP BY DATE(DATE_ADD(s.client_confirmed_at, INTERVAL 330 MINUTE))`,
+         GROUP BY CAST(DATE(DATE_ADD(s.client_confirmed_at, INTERVAL 330 MINUTE)) AS CHAR)`,
         [istDayStartUtc(weekStart), istDayStartUtc(tomorrow)],
       ),
     ]);

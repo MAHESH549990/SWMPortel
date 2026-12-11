@@ -135,6 +135,11 @@ export function createApp() {
     } catch (error) {
       return readinessFailure(res, error, '014_driver_live_location.sql');
     }
+    try {
+      await pool.query('SELECT id, status, result_json FROM statutory_document_ai_analyses LIMIT 1');
+    } catch (error) {
+      return readinessFailure(res, error, '015_statutory_document_ai_analysis.sql');
+    }
     res.json({ status: 'ready' });
   });
 

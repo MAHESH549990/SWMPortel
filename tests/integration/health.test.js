@@ -17,7 +17,7 @@ test('liveness and protected role routes work without opening an unauthenticated
     assert.deepEqual(body, { status: 'ok' });
     assert.ok(response.headers.get('x-request-id'));
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
-    for (const path of ['/api/v1/clients/me/documentary-evidence', '/api/v1/admin/documentary-evidence', '/api/v1/admin/compliance/rules', '/api/v1/admin/compliance/findings', '/api/v1/admin/mrf/quality-assessments', '/api/v1/admin/mrf/recycler-receipts', '/api/v1/admin/pickups/tracking', '/api/v1/staff/pickup-tracking', '/api/v1/staff/clients', '/api/v1/driver/pickups']) {
+    for (const path of ['/api/v1/clients/me/documentary-evidence', '/api/v1/admin/documentary-evidence', '/api/v1/admin/documents', '/api/v1/admin/documents/1/ai-analysis', '/api/v1/admin/compliance/rules', '/api/v1/admin/compliance/findings', '/api/v1/admin/mrf/quality-assessments', '/api/v1/admin/mrf/recycler-receipts', '/api/v1/admin/pickups/tracking', '/api/v1/staff/pickup-tracking', '/api/v1/staff/clients', '/api/v1/driver/pickups']) {
       const denied = await fetch(`http://127.0.0.1:${address.port}${path}`);
       const payload = await denied.json();
       assert.equal(denied.status, 401, `${path} must require a session`);
@@ -47,6 +47,7 @@ test('readiness reports the first missing workflow migration and accepts the com
     if (missingMigration === '011_remaining_workflows.sql' && statement.includes('email_verified_at')) throw Object.assign(new Error('simulated missing 011 column'), { code: 'ER_BAD_FIELD_ERROR' });
     if (missingMigration === '013_mrf_quality_and_recycler_receipts.sql' && statement.includes('mrf_quality_assessments')) throw Object.assign(new Error('simulated missing 013 table'), { code: 'ER_NO_SUCH_TABLE' });
     if (missingMigration === '014_driver_live_location.sql' && statement.includes('pickup_location_tracking_sessions')) throw Object.assign(new Error('simulated missing 014 table'), { code: 'ER_NO_SUCH_TABLE' });
+    if (missingMigration === '015_statutory_document_ai_analysis.sql' && statement.includes('statutory_document_ai_analyses')) throw Object.assign(new Error('simulated missing 015 table'), { code: 'ER_NO_SUCH_TABLE' });
     if (statement.includes('INFORMATION_SCHEMA.COLUMNS')) {
       const operationType = missingMigration === '012_mrf_dispatch_corrections.sql'
         ? "enum('receipt','processing')"
@@ -66,7 +67,7 @@ test('readiness reports the first missing workflow migration and accepts the com
   try {
     await new Promise((resolve) => server.once('listening', resolve));
     const address = server.address();
-    for (const migration of ['011_remaining_workflows.sql', '012_mrf_dispatch_corrections.sql', '013_mrf_quality_and_recycler_receipts.sql', '014_driver_live_location.sql']) {
+    for (const migration of ['011_remaining_workflows.sql', '012_mrf_dispatch_corrections.sql', '013_mrf_quality_and_recycler_receipts.sql', '014_driver_live_location.sql', '015_statutory_document_ai_analysis.sql']) {
       missingMigration = migration;
       const response = await fetch(`http://127.0.0.1:${address.port}/ready`);
       assert.equal(response.status, 503);
