@@ -6,6 +6,8 @@ import { requireRole } from '../middleware/authorization.js';
 import { dailyWasteLogSchema } from '../validators/daily-waste-log.js';
 import { loadDynamicFieldDefinitions, validateDynamicFieldValues } from '../services/dynamic-fields.js';
 
+import { packLog } from '../services/bags.js';
+
 const router = Router();
 router.use(requireUser, requireRole('client'));
 
@@ -19,7 +21,7 @@ function todayInIndia() {
 
 router.get('/me/daily-waste-logs', async (req, res, next) => {
   try {
-    const [[logs], [fields]] = await Promise.all([pool.execute(
+    const [[logs], [fields], [bagTypes], [bags]] = await Promise.all([pool.execute(
       `SELECT l.id, l.disclosure_id, l.measured_on, l.measured_weight_kg, l.moisture_percent, l.notes, l.custom_fields, l.custom_fields_version, l.created_at,
         c.name AS category_name
        FROM client_daily_waste_logs l
@@ -27,9 +29,14 @@ router.get('/me/daily-waste-logs', async (req, res, next) => {
        JOIN waste_categories c ON c.id=d.category_id
        WHERE l.client_user_id=? ORDER BY l.measured_on DESC, l.id DESC LIMIT 100`,
       [req.user.id],
-    ), pool.execute("SELECT field_key,label,field_type,is_required,options,schema_version FROM dynamic_field_definitions WHERE form_key='form3' AND active=1 ORDER BY sort_order,id LIMIT 40")]);
-    res.json({ data: { fields: fields.map((field) => ({ ...field, isRequired: Boolean(field.is_required), schemaVersion: Number(field.schema_version), options: typeof field.options === 'string' ? JSON.parse(field.options) : field.options || [] })), logs: logs.map((row) => ({
+    ), pool.execute("SELECT field_key,label,field_type,is_required,options,schema_version FROM dynamic_field_definitions WHERE form_key='form3' AND active=1 ORDER BY sort_order,id LIMIT 40"),
+      pool.execute('SELECT id,category_id,colour,capacity_kg,supply_mode,issued,used,damaged FROM waste_bag_types WHERE client_user_id=? AND active=1', [req.user.id]),
+      pool.execute(`SELECT b.id,b.log_id,b.net_kg,b.pickup_id,RIGHT(b.label_code,6) AS suffix FROM waste_bags b
+        JOIN (SELECT id FROM client_daily_waste_logs WHERE client_user_id=? ORDER BY measured_on DESC,id DESC LIMIT 100) l ON l.id=b.log_id ORDER BY b.id`, [req.user.id]),
+    ]);
+    res.json({ data: { bagTypes, fields: fields.map((field) => ({ ...field, isRequired: Boolean(field.is_required), schemaVersion: Number(field.schema_version), options: typeof field.options === 'string' ? JSON.parse(field.options) : field.options || [] })), logs: logs.map((row) => ({
       ...row,
+      bags: bags.filter(bag => bag.log_id === row.id),
       id: Number(row.id),
       disclosureId: Number(row.disclosure_id),
       measuredWeightKg: Number(row.measured_weight_kg),
@@ -56,7 +63,7 @@ router.post('/me/daily-waste-logs', requireCsrf, async (req, res, next) => {
     const custom = validateDynamicFieldValues(definitions, parsed.data.customFields || {});
     if (custom.error) { await connection.rollback(); return res.status(422).json({ error: { code: 'INVALID_CUSTOM_FIELDS', message: custom.error } }); }
     const [[disclosure]] = await connection.execute(
-      "SELECT id FROM client_waste_disclosures WHERE id=? AND client_user_id=? AND status='approved' FOR UPDATE",
+      "SELECT id,category_id FROM client_waste_disclosures WHERE id=? AND client_user_id=? AND status='approved' FOR UPDATE",
       [parsed.data.disclosureId, req.user.id],
     );
     if (!disclosure) {
@@ -70,12 +77,13 @@ router.post('/me/daily-waste-logs', requireCsrf, async (req, res, next) => {
       [req.user.id, disclosure.id, parsed.data.measuredOn, parsed.data.measuredWeightKg,
         parsed.data.moisturePercent ?? null, parsed.data.notes || null, req.user.id, JSON.stringify(custom.values), custom.schemaVersion],
     );
+    const packing = await packLog(connection, req.user.id, disclosure.category_id, result.insertId, parsed.data);
     await connection.execute(
       'INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)',
-      [req.user.id, req.user.id, 'waste.daily_log_recorded', JSON.stringify({ logId: Number(result.insertId), disclosureId: Number(disclosure.id) }), req.requestId],
+      [req.user.id, req.user.id, 'waste.daily_log_recorded', JSON.stringify({ logId: Number(result.insertId), disclosureId: Number(disclosure.id), packing }), req.requestId],
     );
     await connection.commit();
-    res.status(201).json({ data: { id: Number(result.insertId) }, message: 'Daily waste measurement recorded.' });
+    res.status(201).json({ data: { id: Number(result.insertId), packing }, message: packing ? 'Measurement saved. Open Bag register to print the labels.' : 'Daily waste measurement recorded.' });
   } catch (error) {
     await connection.rollback();
     next(error);

@@ -1,6 +1,6 @@
 // Run explicitly with a disposable, migrated staging schema. No external email.
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -145,15 +145,65 @@ async function journey() {
   const categoryId = Number(category.id);
   const { id: disclosureId } = await client('clients/me/waste-disclosures', 'POST', {
     intent: 'submit', categoryId, estimatedGenerationKgDay: 10, disposalMode: 'Recycle', agencyName: 'Test recycler',
-    disposalFrequency: 'weekly', customIntervalDays: null, weightThresholdKg: 9, agencySelection: 'direct',
+    disposalFrequency: 'weekly', customIntervalDays: null, weightThresholdKg: 10, agencySelection: 'direct',
   }, 202);
   const pending = (await admin('admin/waste/disclosure-requests')).requests.find(row => row.disclosureId === disclosureId);
   await admin('admin/waste/disclosure-requests/' + pending.requestId + '/review', 'PATCH', approved);
-  const { id: dailyLogId } = await client('clients/me/daily-waste-logs', 'POST', { disclosureId, measuredOn: today, measuredWeightKg: 10 });
-  const allocation = { allocations: [{ dailyLogId, requestedWeightKg: 10 }] };
+  const bagRule = { clientId, categoryId, colour: 'Test blue', capacityKg: 6, supplyMode: 'issued', reorderAt: 3 };
+  await client('bags/types', 'POST', bagRule, 403);
+  const { typeId } = await admin('bags/types', 'POST', bagRule);
+  await admin('bags/types', 'POST', bagRule, 409);
+  const issue = { typeId, action: 'issued', quantity: 5, reason: 'Test supply', reference: randomUUID() };
+  await client('bags/stock', 'POST', issue, 403);
+  await admin('bags/stock', 'POST', issue);
+  await admin('bags/stock', 'POST', issue, 409);
+  await client('bags/stock', 'POST', { ...issue, action: 'damaged', quantity: 1, reference: randomUUID() });
+  const logPath = 'clients/me/daily-waste-logs';
+  const baseLog = { disclosureId, measuredOn: today, measuredWeightKg: 10 };
+  await client(logPath, 'POST', baseLog, 422);
+  const makeLog = weights => ({ ...baseLog, packing: { typeId, weights, reference: randomUUID() } });
+  await client(logPath, 'POST', makeLog([7,3]), 422);
+  await client(logPath, 'POST', makeLog([6,3]), 422);
+  await client(logPath, 'POST', makeLog([2,2,2,2,2]), 409);
+  const packed = makeLog([4,6]);
+  const { id: dailyLogId } = await client(logPath, 'POST', packed);
+  await client(logPath, 'POST', packed, 409);
+  const register = 'bags?date=' + today;
+  await client(register + '&clientId=' + (clientId + 1), 'GET', undefined, 403);
+  const { bags, rules, summary: bagSummary } = await client(register);
+  assert.equal(bags.length, 2);
+  assert.equal(Number(bagSummary[0].kg), 10);
+  assert.equal(rules[0].issued - rules[0].used - rules[0].damaged, 2);
+  // Add a second tenant only to the private, transient MySQL rehearsal.
+  let unrelated;
+  if (process.env.DB_HOST === '127.0.0.1' && process.env.DB_USER === 'swm_test') {
+    const other = fixture('unrelated');
+    await db.execute("INSERT INTO users(name,email,password_hash,role,status,email_verified_at) VALUES (?,?,?,'client','active',UTC_TIMESTAMP())",
+      [other.name,other.email,await hashPassword(other.password)]);
+    unrelated = session();
+    await unrelated('auth/csrf');
+    await unrelated('auth/login','POST',credentials(other));
+    const view = await unrelated(register);
+    assert.deepEqual([view.bags.length,view.rules.length,view.events.length,view.summary.length],[0,0,0,0]);
+    await unrelated('bags/' + bags[0].id + '/stamps','GET',undefined,404);
+    await unrelated('bags/stock','POST',{ ...issue,action:'damaged',quantity:1,reference:randomUUID() },404);
+  }
+  const bagCodes = bags.map(b => b.label_code);
+  const bagIds = bags.map(b => Number(b.id));
+  const allocation = { allocations: [{ dailyLogId, requestedWeightKg: 10, bagIds }] };
+  await client('clients/me/pickups', 'POST', { allocations: [{ dailyLogId, requestedWeightKg: 10 }] }, 409);
+  const partial = { allocations: [{dailyLogId, requestedWeightKg: Number(bags[0].net_kg), bagIds: [bagIds[0]]}] };
+  const reserved = await client('clients/me/pickups', 'POST', partial);
+  await client('clients/me/pickups', 'POST', partial, 409);
+  await client('clients/me/pickups/' + reserved.id + '/cancel', 'PATCH', {});
+  await admin('admin/compliance/rules', 'POST', {
+    ruleKey:'staging_threshold', ruleType:'waste_threshold', subjectType:'all', daysBefore:0, repeatEveryDays:null, enabled:true,
+  });
+  const pendingFindings = async () => (await admin('admin/compliance/findings')).findings.filter(f => f.sourceType === 'daily_waste_log');
   const { id: pickupId } = await client('clients/me/pickups', 'POST', allocation, 201);
   await client('clients/me/pickups', 'POST', allocation, 409);
   assert.equal((await client('clients/me/pickups')).logs.find(row => row.id === dailyLogId).availableWeightKg, 0);
+  assert.equal(Number((await pendingFindings())[0].measuredKg), 10);
   console.log('Forms 2 and 3, pickup and allocation checks passed');
 
   const { id: facilityId } = await admin('admin/mrf/facilities', 'POST', { facilityName: 'Staging ' + run });
@@ -188,6 +238,13 @@ async function journey() {
   await supervisor('staff/pickup-assignments/' + pickupId, 'PATCH', assign);
   assert.ok((await phone('driver/pickups')).pickups.some(row => row.id === pickupId));
   const pickup = 'driver/pickups/' + pickupId;
+  const issueReport = {counted:1,reason:'One label not visible'};
+  await client(pickup + '/bag-issue','POST',issueReport,403);
+  await phone(pickup + '/bag-issue','POST',issueReport,201);
+  await phone(pickup + '/bag-issue','POST',issueReport,201);
+  const notices = (await admin('notifications/me')).notifications;
+  assert.equal(notices.filter(n => n.event_key.startsWith('bag.issue:')).length,1);
+  assert.equal(notices.filter(n => n.event_key.startsWith('bag.stock:')).length,1);
   await phone(pickup + '/tracking/start', 'POST', { consent: false }, 422);
   const tracking = await phone(pickup + '/tracking/start', 'POST', { consent: true });
   const point = { latitude: 10.5, longitude: 10.5, accuracy: 5, time: Date.now() };
@@ -211,6 +268,10 @@ async function journey() {
   await phone(pickup + '/photo', 'POST', png, 201, metadata({}));
   const evidence = 'pickup-evidence/' + pickupId;
   await admin(evidence + '/photo?copy=stamped', 'GET', undefined, 409);
+  await phone(register, 'GET', undefined, 403);
+  await phone(pickup + '/submit', 'POST', proof, 409);
+  await phone(pickup + '/submit', 'POST', { ...proof, bagCodes: [bagCodes[0],bagCodes[0]] }, 409);
+  proof.bagCodes = bagCodes;
   assert.equal((await phone(pickup + '/submit', 'POST', proof)).status, 'driver_picked');
   assert.deepEqual(await client(evidence + '/photo'), png);
   const stamped = await supervisor(evidence + '/photo?copy=stamped');
@@ -256,7 +317,14 @@ async function journey() {
   const receive = mrf + '/receipts/' + pickupId;
   await municipal(receive, 'POST', { facilityId }, 403);
   await supervisor(receive, 'POST', { facilityId: otherFacility }, 404);
-  await supervisor(receive, 'POST', { facilityId }, 201);
+  await supervisor(receive, 'POST', { facilityId }, 409);
+  await supervisor(receive, 'POST', { facilityId, bagCodes }, 201);
+  assert.equal(Number((await admin(register)).collected[0].collected), 2);
+  const bagHistory = await client('bags/' + bagIds[0] + '/stamps');
+  assert.deepEqual(bagHistory.stamps.map(row => row.stage), ['packed','requested','cancelled','requested','assigned','collected','reviewed','confirmed','facility_checked']);
+  await municipal('bags/' + bagIds[0] + '/stamps', 'GET', undefined, 403);
+  await admin('bags/stock', 'POST', { ...issue, quantity: 0, action: 'disabled', reference: randomUUID() });
+  console.log('Bag issue, packing, reservation, scans and nine custody stamps passed');
   await supervisor(receive, 'POST', { facilityId }, 409);
   const inventory = await supervisor(mrf);
   assert.deepEqual(inventory.facilities.map(row => Number(row.id)), [facilityId]);
@@ -312,11 +380,21 @@ async function journey() {
   await admin('admin/compliance/run', 'POST', {});
   assert.equal((await admin('admin/compliance/run', 'POST', {})).skipped, true);
   await client('notifications/me');
+  assert.equal((await pendingFindings()).length, 0, 'confirmed pickup must clear the threshold');
   const additionalLogs = [];
   for (const measuredWeightKg of [3, 2]) {
     const row = await client('clients/me/daily-waste-logs', 'POST', { disclosureId, measuredOn: today, measuredWeightKg });
     additionalLogs.push({ dailyLogId: row.id, requestedWeightKg: measuredWeightKg });
   }
+  const previousDay = new Date(Date.parse(today) - 86400000).toISOString().slice(0,10);
+  for (const kg of [4,2]) {
+    await client(logPath, 'POST', { disclosureId, measuredOn:previousDay, measuredWeightKg:kg });
+  }
+  const remaining = await pendingFindings();
+  assert.equal(remaining.length,1);
+  assert.equal(Number(remaining[0].measuredKg),11);
+  assert.equal(remaining[0].measuredOn, previousDay);
+  console.log('Threshold at 10 kg, confirmed subtraction and 11 kg accumulated across days passed');
   const second = await client('clients/me/pickups', 'POST', { allocations: additionalLogs }, 201);
   await supervisor('staff/pickup-assignments/' + second.id, 'PATCH', assign);
   const deviceLogin = await session()('auth/mobile/login', 'POST', credentials(driverAccount));
@@ -327,7 +405,7 @@ async function journey() {
   await liveSample(202);
   await device(followUp + '/photo', 'POST', png, 201, metadata({}));
   const record = weights => device(followUp + '/submit', 'POST', {
-    ...proof, gpsLat: 11.5, gpsCapturedAt: new Date().toISOString(),
+    ...proof, bagCodes: [], gpsLat: 11.5, gpsCapturedAt: new Date().toISOString(),
     allocations: additionalLogs.map(({ dailyLogId }, i) => ({ dailyLogId, collectedWeightKg: weights[i] })),
   }, [201, 422]);
   assert.equal((await record([4, 1])).error.code, 'SOURCE_WEIGHT_EXCEEDED');
@@ -335,10 +413,46 @@ async function journey() {
   await supervisor('staff/pickup-reviews/' + second.id, 'PATCH', { decision: 'reviewed' }, 409);
   await admin('admin/pickups/' + second.id + '/review', 'PATCH', { decision: 'reviewed' }, 409);
   await supervisor('staff/pickup-reviews/' + second.id, 'PATCH', { decision: 'exception', remarks: 'Verify reported collection point.' });
-  console.log('Private original, stamped copy, timeline, source weight and exception checks passed');
+  const correctPath = 'staff/pickup-reviews/' + second.id;
+  await supervisor(correctPath, 'PATCH', {decision:'correction'}, 422);
+  const {revision} = await supervisor(correctPath,'PATCH',{decision:'correction', remarks:'Collect new photo and location at the approved point.'});
+  const revisionPhoto = 'pickup-evidence/' + second.id + '/photo?revision=' + revision;
+  assert.deepEqual(await client(revisionPhoto), png);
+  await municipal(revisionPhoto, 'GET', undefined, 404);
+  if (unrelated) {
+    await unrelated(revisionPhoto,'GET',undefined,404);
+    await unrelated('pickup-evidence/' + second.id + '/timeline','GET',undefined,404);
+    await unrelated('pickup-evidence/' + second.id + '/photo','GET',undefined,404);
+    await unrelated('document-files/' + doc.id,'GET',undefined,404);
+    await unrelated('evidence-files/' + file.id,'GET',undefined,404);
+    console.log('Isolation checks passed for unrelated client, original and archived photos and private files');
+  }
+  const retry = { ...proof, bagCodes: [], revision, gpsCapturedAt:new Date().toISOString(),
+    allocations: additionalLogs.map(({ dailyLogId, requestedWeightKg }) => ({ dailyLogId, collectedWeightKg:requestedWeightKg })) };
+  await device(followUp + '/submit', 'POST', retry, 422);
+  await device(followUp + '/photo', 'POST', png, 409, metadata({}));
+  const replacement = await (await import('sharp')).default(png).resize(24,24).png().toBuffer();
+  await device(followUp + '/photo?revision=' + revision, 'POST', replacement, 201, metadata({}));
+  await admin('pickup-evidence/' + second.id + '/photo?copy=stamped', 'GET', undefined, 409);
+  assert.equal((await device(followUp + '/submit', 'POST', retry)).status,'driver_picked');
+  assert.deepEqual(await client(revisionPhoto), png);
+  assert.deepEqual(await client('pickup-evidence/' + second.id + '/photo'),replacement);
+  const previous = (await supervisor('pickup-evidence/' + second.id + '/timeline')).corrections;
+  assert.equal(previous[0].gpsCheck,'outside');
+  assert.equal(previous[0].allocations.length,2);
+  await supervisor(correctPath,'PATCH',{decision:'reviewed'},409);
+  await supervisor(correctPath,'PATCH',{decision:'reviewed',revision},200);
+  console.log('Archive, original and replacement, stale review rejection and corrected pickup checks passed');
   if (browserChecks) {
     const { checkPortal } = await import('./staging-browser.mjs');
-    await checkPortal(origin, logins);
+    await admin('bags/stock', 'POST', { ...issue,quantity:0,action:'enabled', reference:randomUUID() });
+    const thirdLog = await client(logPath, 'POST', makeLog([6,4]));
+    const bagsToCheck = (await client(register)).bags.filter(b => Number(b.log_id) === thirdLog.id);
+    const third = await client('clients/me/pickups', 'POST', {allocations:[{
+      dailyLogId:thirdLog.id, requestedWeightKg:10, bagIds:bagsToCheck.map(b=>Number(b.id)),
+    }]});
+    await admin('admin/pickups/' + third.id + '/assign','PATCH',assign);
+    await checkPortal(origin, logins, bagsToCheck.map(b => b.label_code));
   }
   await device('auth/mobile/logout', 'POST', {});
   await liveSample(401);

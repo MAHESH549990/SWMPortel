@@ -11,11 +11,14 @@ import { allocateFifoLots, kilogramsToMilli, milliToKilograms } from '../service
 import { kilogramsToMilliExact, mrfEvidenceMetadataSchema, qualityAssessmentSchema, recyclerReceiptSchema } from '../validators/mrf-quality.js';
 import { detectPrivateDocument, removePrivateDocument, savePrivateDocument } from '../storage/private-documents.js';
 
+import { checkHandover, labelList, stampBags } from '../services/bags.js';
+
 const router = Router();
 router.use(requireUser);
 const quantityPattern = /^(?:0|[1-9]\d{0,12})(?:\.\d{1,3})?$/;
 const facilitySchema = z.object({ facilityName: z.string().trim().min(2).max(190), address: z.string().trim().max(500).default('') }).strict();
-const receiptSchema = z.object({ facilityId: z.number().int().positive() }).strict();
+
+const receiptSchema = z.object({ bagCodes: labelList, facilityId: z.number().int().positive() }).strict();
 const dispatchSchema = z.object({ facilityId: z.number().int().positive(), categoryId: z.number().int().positive(), quantityKg: z.string().regex(quantityPattern).refine((value) => /[1-9]/.test(value), 'Dispatch quantity must be greater than zero.'), counterparty: z.string().trim().min(2).max(190), referenceNumber: z.string().trim().max(100).default(''), remarks: z.string().trim().max(1000).default('') }).strict();
 const preAcceptanceRejectionSchema = z.object({ facilityId: z.number().int().positive(), pickupId: z.number().int().positive(), categoryId: z.number().int().positive(), quantityKg: z.string().regex(quantityPattern).refine((value) => /[1-9]/.test(value)), destination: z.enum(['return_to_source','transfer_elsewhere','authorized_disposal']), counterparty: z.string().trim().max(190).default(''), recipientAddress: z.string().trim().max(500).default(''), weighbridgeSlipNumber: z.string().trim().max(120).default(''), reason: z.string().trim().min(3).max(1000) }).strict();
 const postAcceptanceRejectionSchema = z.object({ facilityId: z.number().int().positive(), categoryId: z.number().int().positive(), quantityKg: z.string().regex(quantityPattern).refine((value) => /[1-9]/.test(value)), destination: z.enum(['return_to_source','transfer_elsewhere','authorized_disposal']), counterparty: z.string().trim().min(2).max(190), recipientAddress: z.string().trim().max(500).default(''), weighbridgeSlipNumber: z.string().trim().max(120).default(''), reason: z.string().trim().min(3).max(1000) }).strict();
@@ -145,7 +148,7 @@ router.get('/', requireMrfRead, async (req, res, next) => {
         m.remarks, m.created_at AS createdAt, u.name AS createdBy
         FROM mrf_inventory_movements m JOIN mrf_facilities f ON f.id=m.facility_id JOIN waste_categories c ON c.id=m.category_id JOIN users u ON u.id=m.created_by
         ${movementWhere} ORDER BY m.id DESC LIMIT 100`, supervisor ? facilityIds : []),
-      pool.execute(`SELECT p.id, u.name AS clientName, COUNT(a.id) AS streamCount, CAST(COALESCE(SUM(a.collected_weight_kg),0) AS CHAR) AS collectedKg
+      pool.execute(`SELECT p.id, u.name AS clientName, (SELECT COUNT(*) FROM waste_bags b WHERE b.pickup_id=p.id) AS bagCount, COUNT(a.id) AS streamCount, CAST(COALESCE(SUM(a.collected_weight_kg),0) AS CHAR) AS collectedKg
         FROM pickups p JOIN users u ON u.id=p.client_user_id JOIN pickup_driver_submissions s ON s.pickup_id=p.id
         JOIN pickup_log_allocations a ON a.pickup_id=p.id
         WHERE p.status='completed' AND s.review_status='accepted' AND s.client_confirmation_status='confirmed' AND s.photo_status='uploaded'
@@ -309,6 +312,8 @@ router.post('/receipts/:pickupId', requireCsrf, receiptScope, async (req, res, n
     }
     const [already] = await connection.execute("SELECT id FROM mrf_inventory_movements WHERE pickup_id=? AND movement_type='receipt' LIMIT 1", [pickupId]);
     if (already.length) { await connection.rollback(); return res.status(409).json({ error: { code: 'PICKUP_ALREADY_RECEIVED', message: 'This completed pickup has already been entered in the MRF ledger.' } }); }
+    await checkHandover(connection, pickupId, parsed.data.bagCodes);
+    await stampBags(connection, pickupId, req.user.id, 'facility_checked');
     const [[preRejectFacility]] = await connection.execute("SELECT facility_id FROM mrf_operations WHERE pickup_id=? AND transaction_type='rejection_pre_acceptance' LIMIT 1", [pickupId]);
     if (preRejectFacility && Number(preRejectFacility.facility_id) !== Number(facility.id)) { await connection.rollback(); return res.status(409).json({ error: { code: 'REJECTION_FACILITY_MISMATCH', message: 'Receive this pickup at the same facility where its pre-acceptance rejection was recorded.' } }); }
     const [sources] = await connection.execute(`SELECT wd.category_id AS categoryId, CAST(SUM(a.collected_weight_kg) AS CHAR) AS collectedKg,

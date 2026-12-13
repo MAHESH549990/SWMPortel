@@ -32,6 +32,9 @@ import adminComplianceRoutes from './routes/admin-compliance.js';
 import evidenceFileAccessRoutes from './routes/evidence-file-access.js';
 import { documentaryEvidenceAdminRoutes, documentaryEvidenceClientRoutes } from './routes/documentary-evidence.js';
 
+import bagRoutes from './routes/bags.js';
+import { BagError } from './services/bags.js';
+
 function readinessFailure(res, error, migration) {
   const errorCode = String(error?.code || '');
   if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR', 'ER_BAD_TABLE_ERROR'].includes(errorCode)) {
@@ -140,6 +143,16 @@ export function createApp() {
     } catch (error) {
       return readinessFailure(res, error, '015_statutory_document_ai_analysis.sql');
     }
+    try {
+      await pool.query('SELECT t.capacity_kg,e.reference_code,b.label_code,s.stage FROM waste_bag_types t, waste_bag_events e, waste_bags b, waste_bag_stamps s WHERE 1=0');
+    } catch (error) {
+      return readinessFailure(res, error, '016_bag_custody.sql');
+    }
+    try {
+      await pool.query('SELECT id,pickup_id,submission_json,allocations_json,storage_key FROM pickup_corrections LIMIT 1');
+    } catch (error) {
+      return readinessFailure(res, error, '017_pickup_corrections.sql');
+    }
     res.json({ status: 'ready' });
   });
 
@@ -178,6 +191,7 @@ export function createApp() {
     const limiter = ['GET', 'HEAD'].includes(req.method) ? sessionReadLimiter : authLimiter;
     return limiter(req, res, next);
   }, authRoutes);
+  app.use('/api/v1/bags', bagRoutes);
   app.use('/api/v1/notifications', notificationRoutes);
   // The MRF router authorizes both admins and scoped supervisors. Mount
   // it before the admin-only catch-all so its scope checks can run.
@@ -211,6 +225,7 @@ export function createApp() {
     app.get('/{*splat}', (_req, res) => res.sendFile(resolve(frontendDist, 'index.html')));
   }
   app.use((error, req, res, _next) => {
+    if (error instanceof BagError) return res.status(error.status).json({ error: { code: error.code, message: error.message } });
     // Keep secrets, SQL and personal data out of application logs and responses.
     const diagnostic = { level: 'error', event: 'request_failed', requestId: req.requestId, code: error.code || 'INTERNAL_ERROR' };
     // INTERNAL_ERROR alone is too coarse to diagnose development failures such

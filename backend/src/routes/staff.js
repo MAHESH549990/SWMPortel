@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { stampBags } from '../services/bags.js';
+import { reviewRevision } from '../services/pickup-corrections.js';
 import { canAcceptPickup } from '../services/pickup-review.js';
 import { pool } from '../db/pool.js';
 import { requireUser } from '../middleware/auth.js';
@@ -78,6 +80,7 @@ router.patch('/pickup-assignments/:pickupId', requireStaffTab('pickup_assignment
     if (pickup.status !== 'requested') { await connection.rollback(); return res.status(409).json({ error: { code: 'PICKUP_NOT_ASSIGNABLE', message: 'Only a new pickup request can be assigned.' } }); }
     const [[driver]] = await connection.execute("SELECT id FROM users WHERE id=? AND role='driver' AND status='active' FOR UPDATE", [parsed.data.driverUserId]);
     if (!driver) { await connection.rollback(); return res.status(422).json({ error: { code: 'INVALID_DRIVER', message: 'Select an active driver account.' } }); }
+    await stampBags(connection, pickupId, req.user.id, 'assigned');
     await connection.execute(`UPDATE pickups SET status='assigned',driver_user_id=?,vehicle_number=?,scheduled_at=?,assigned_at=UTC_TIMESTAMP(),assigned_by=? WHERE id=?`,
       [driver.id, parsed.data.vehicleNumber, scheduledAt.toISOString().slice(0, 19).replace('T', ' '), req.user.id, pickupId]);
     await connection.execute('INSERT INTO audit_events (actor_user_id,target_user_id,event_type,details,request_id) VALUES (?,?,?,?,?)',
@@ -150,6 +153,7 @@ router.get('/pickup-reviews', requireStaffTab('pickup_review', ['supervisor']), 
       `SELECT p.id,p.status,p.vehicle_number,p.scheduled_at,c.name AS client_name,
         d.name AS driver_name,s.actual_weight_kg,s.gps_check,s.gps_accuracy_m,s.gps_captured_at,
         s.photo_status,s.review_status,s.notes,
+        (SELECT MAX(cr.id) FROM pickup_corrections cr WHERE cr.pickup_id=p.id) AS revision,
         COALESCE((SELECT SUM(a.requested_weight_kg) FROM pickup_log_allocations a WHERE a.pickup_id=p.id),0) AS requested_kg,
         COALESCE((SELECT SUM(a.collected_weight_kg) FROM pickup_log_allocations a WHERE a.pickup_id=p.id),0) AS collected_kg,
         (SELECT COUNT(*) FROM pickup_photos ph WHERE ph.pickup_id=p.id) AS photo_count
@@ -177,6 +181,7 @@ router.patch('/pickup-reviews/:pickupId', requireStaffTab('pickup_review', ['sup
     );
     if (!pickup || !['driver_picked','exception'].includes(pickup.status)) { await connection.rollback(); return res.status(404).json({ error: { code: 'PICKUP_NOT_REVIEWABLE', message: 'No assigned pickup is awaiting supervisor review.' } }); }
     let status = 'exception';
+    if (await reviewRevision(connection,req,res,pickup,parsed.data)) return;
     let reviewStatus = 'exception';
     if (parsed.data.decision === 'reviewed') {
       if (!await canAcceptPickup(connection, pickup)) {
@@ -186,6 +191,7 @@ router.patch('/pickup-reviews/:pickupId', requireStaffTab('pickup_review', ['sup
       status = 'supervisor_reviewed';
       reviewStatus = 'accepted';
     }
+    await stampBags(connection, pickupId, req.user.id, reviewStatus === 'accepted' ? 'reviewed' : 'exception');
     await connection.execute('UPDATE pickups SET status=? WHERE id=?', [status, pickupId]);
     await connection.execute('UPDATE pickup_driver_submissions SET review_status=?,reviewer_user_id=?,reviewed_at=UTC_TIMESTAMP(),review_remarks=? WHERE pickup_id=?', [reviewStatus, req.user.id, parsed.data.remarks || null, pickupId]);
     if (reviewStatus === 'accepted') await connection.execute("UPDATE pickup_driver_submissions SET client_confirmation_status='pending',client_confirmed_at=NULL WHERE pickup_id=?", [pickupId]);

@@ -4,6 +4,14 @@ The diagram shows the current relational ownership and workflow links. Some migr
 
 ```mermaid
 erDiagram
+  USERS ||--o{ WASTE_BAG_TYPES : receives
+  WASTE_CATEGORIES ||--o{ WASTE_BAG_TYPES : configures
+  WASTE_BAG_TYPES ||--o{ WASTE_BAG_EVENTS : records
+  WASTE_BAG_TYPES ||--o{ WASTE_BAGS : labels
+  CLIENT_DAILY_WASTE_LOGS ||--o{ WASTE_BAGS : packs
+  PICKUPS o|--o{ WASTE_BAGS : reserves
+  WASTE_BAGS ||--o{ WASTE_BAG_STAMPS : traces
+  PICKUPS ||--o{ PICKUP_CORRECTIONS : archives
   USERS ||--o| CLIENT_PROFILES : owns
   CLIENT_PROFILES ||--o{ CLIENT_PROFILE_CONTACTS : has
   CLIENT_PROFILES ||--o{ CLIENT_PROFILE_REQUESTS : changes
@@ -50,4 +58,4 @@ erDiagram
 
 AI advisory output is private administrator-only data. It remains distinct from the document's human review status and from the statutory document itself.
 
-For authoritative column definitions, read `database/schema.sql` and migrations `001` through `015` in order, then verify the exact target schema with read-only catalog queries.
+For authoritative column definitions, read `database/schema.sql` and migrations `001` through `017` in order, then verify the exact target schema with read-only catalog queries.

@@ -3,16 +3,16 @@ import { chromium } from 'playwright-core';
 
 const pages = {
   admin: ['/admin', '/admin/drivers', '/admin/reports', '/admin/audit', '/admin/pickup-tracking',
-    '/admin/clients', '/admin/staff-access', '/admin/mrf', '/admin/daily-waste-logs', '/admin/compliance',
+    '/admin/clients', '/admin/bags', '/admin/staff-access', '/admin/mrf', '/admin/daily-waste-logs', '/admin/compliance',
     '/admin/evidence', '/admin/documents', '/admin/documentary-evidence', '/admin/waste/reviews', '/admin/waste/settings'],
-  client: ['/dashboard', '/client/profile', '/client/daily-waste-logs', '/client/waste-disclosures', '/client/documents', '/client/evidence'],
+  client: ['/dashboard', '/client/profile', '/client/bags', '/client/daily-waste-logs', '/client/waste-disclosures', '/client/documents', '/client/evidence'],
   driver: ['/driver/pickups'],
   supervisor: ['/staff/workspace'],
   nagar_nigam: ['/staff/workspace'],
 };
 
 // Only used by the isolated staging suite. Never attach to a signed-in profile.
-export async function checkPortal(origin, accounts) {
+export async function checkPortal(origin, accounts, sampleLabels = []) {
   assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const problems = [];
@@ -68,6 +68,39 @@ export async function checkPortal(origin, accounts) {
           await page.locator('.position-map .leaflet-overlay-pane path').first().waitFor();
           await page.getByRole('button', { name: 'Fit pickup area' }).click();
           await page.locator('.position-details').getByText(/Reported accuracy/).waitFor();
+        }
+        if (path.endsWith('/bags')) {
+          await page.getByRole('button', {name:'View stamps'}).last().click();
+          await page.getByRole('dialog').getByText(/facility checked/i).waitFor();
+          await page.keyboard.press('Escape');
+          await page.getByRole('button', {name:'QR label'}).first().click();
+          await page.getByRole('dialog').getByRole('img').waitFor();
+          await page.emulateMedia({media:'print'});
+          await page.locator('.bag-print-only img').waitFor();
+          await page.emulateMedia({media:'screen'});
+          await page.keyboard.press('Escape');
+          if (role === 'admin') {
+            await page.getByRole('button',{name:'Set bag rule'}).click();
+            await page.getByRole('dialog').getByText('Bag colour').waitFor();
+            await page.keyboard.press('Escape');
+          }
+        }
+        if (path === '/client/daily-waste-logs' && sampleLabels.length) {
+          await page.getByLabel('Colour and maximum net weight').selectOption({index:1});
+          await page.getByRole('button',{name:'Add bag',exact:true}).click();
+          await page.getByLabel('Bag 1 (kg)').fill('4');
+          await page.getByLabel('Bag 2 (kg)').fill('6');
+          await page.getByText(/10 of .* kg packed/).waitFor();
+        }
+        if (role==='driver' && sampleLabels.length) {
+          const entry = page.getByLabel('Printed code');
+          const add = page.getByRole('button',{name:'Add code'});
+          for (const code of [sampleLabels[0], ...sampleLabels]) {
+            await entry.fill(code);
+            await add.click();
+          }
+          await page.getByText('Check bag labels · 2/2').waitFor();
+          await page.getByText('Report missing bags or a label issue').click();
         }
         if (path.endsWith('/daily-waste-logs')) {
           await page.getByLabel('Pickup status').selectOption('completed');

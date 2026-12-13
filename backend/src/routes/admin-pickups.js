@@ -5,6 +5,8 @@ import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
 import { pickupAssignmentSchema, pickupReviewSchema } from '../validators/pickup.js';
 import { approvedBounds, getLatestPickupPoints } from '../services/pickup-location.js';
+import { stampBags } from '../services/bags.js';
+import { reviewRevision } from '../services/pickup-corrections.js';
 import { canAcceptPickup } from '../services/pickup-review.js';
 
 const router = Router();
@@ -21,6 +23,7 @@ router.get('/', async (_req, res, next) => {
           s.actual_weight_kg, s.moisture_percent AS actual_moisture_percent, s.gps_lat, s.gps_lng,
           s.gps_accuracy_m, s.gps_captured_at, s.gps_check, s.client_confirmation_status,
           s.photo_status, s.review_status, s.review_remarks, s.client_confirmation_status, s.client_confirmation_remarks, s.notes AS driver_notes,
+          (SELECT MAX(cr.id) FROM pickup_corrections cr WHERE cr.pickup_id=p.id) AS revision,
           ph.id AS photo_id, ph.mime_type AS photo_mime_type,
           wc.name AS category_name
          FROM pickups p JOIN users c ON c.id=p.client_user_id
@@ -41,7 +44,7 @@ router.get('/', async (_req, res, next) => {
     for (const row of items) {
       let pickup = byId.get(Number(row.id));
       if (!pickup) {
-        pickup = { id: Number(row.id), status: row.status, desiredDate: row.desired_date, scheduledAt: row.scheduled_at, vehicleNumber: row.vehicle_number, requestedAt: row.requested_at, assignedAt: row.assigned_at, clientUserId: Number(row.client_user_id), clientName: row.client_name, driverUserId: row.driver_user_id == null ? null : Number(row.driver_user_id), driverName: row.driver_name, photoUploaded: row.photo_id != null, allocations: [], submission: row.actual_weight_kg == null ? null : { actualWeightKg: Number(row.actual_weight_kg), moisturePercent: row.actual_moisture_percent == null ? null : Number(row.actual_moisture_percent), gpsLat: Number(row.gps_lat), gpsLng: Number(row.gps_lng), gpsAccuracyM: Number(row.gps_accuracy_m), gpsCapturedAt: row.gps_captured_at, gpsCheck: row.gps_check, clientConfirmationStatus: row.client_confirmation_status, clientConfirmationRemarks: row.client_confirmation_remarks, photoStatus: row.photo_status, reviewStatus: row.review_status, reviewRemarks: row.review_remarks, notes: row.driver_notes } };
+        pickup = { id: Number(row.id), status: row.status, desiredDate: row.desired_date, scheduledAt: row.scheduled_at, vehicleNumber: row.vehicle_number, requestedAt: row.requested_at, assignedAt: row.assigned_at, clientUserId: Number(row.client_user_id), clientName: row.client_name, driverUserId: row.driver_user_id == null ? null : Number(row.driver_user_id), driverName: row.driver_name, revision: Number(row.revision) || undefined, photoUploaded: row.photo_id != null, allocations: [], submission: row.actual_weight_kg == null ? null : { actualWeightKg: Number(row.actual_weight_kg), moisturePercent: row.actual_moisture_percent == null ? null : Number(row.actual_moisture_percent), gpsLat: Number(row.gps_lat), gpsLng: Number(row.gps_lng), gpsAccuracyM: Number(row.gps_accuracy_m), gpsCapturedAt: row.gps_captured_at, gpsCheck: row.gps_check, clientConfirmationStatus: row.client_confirmation_status, clientConfirmationRemarks: row.client_confirmation_remarks, photoStatus: row.photo_status, reviewStatus: row.review_status, reviewRemarks: row.review_remarks, notes: row.driver_notes } };
         byId.set(pickup.id, pickup);
       }
       pickup.allocations.push({ dailyLogId: Number(row.daily_waste_log_id), measuredOn: row.measured_on, categoryName: row.category_name, requestedWeightKg: Number(row.requested_weight_kg), collectedWeightKg: row.collected_weight_kg == null ? null : Number(row.collected_weight_kg) });
@@ -93,6 +96,7 @@ router.patch('/:pickupId/assign', requireCsrf, async (req, res, next) => {
     if (pickup.status !== 'requested') { await connection.rollback(); return res.status(409).json({ error: { code: 'PICKUP_NOT_ASSIGNABLE', message: 'Only a new pickup request can be assigned.' } }); }
     const [[driver]] = await connection.execute("SELECT id FROM users WHERE id=? AND role='driver' AND status='active' FOR UPDATE", [parsed.data.driverUserId]);
     if (!driver) { await connection.rollback(); return res.status(422).json({ error: { code: 'INVALID_DRIVER', message: 'Select an active driver account.' } }); }
+    await stampBags(connection, pickupId, req.user.id, 'assigned');
     await connection.execute(
       `UPDATE pickups SET status='assigned', driver_user_id=?, vehicle_number=?, scheduled_at=?, assigned_at=UTC_TIMESTAMP(), assigned_by=? WHERE id=?`,
       [driver.id, parsed.data.vehicleNumber, scheduledAt.toISOString().slice(0, 19).replace('T', ' '), req.user.id, pickupId],
@@ -121,6 +125,7 @@ router.patch('/:pickupId/review', requireCsrf, async (req, res, next) => {
     );
     if (!pickup || !['driver_picked', 'exception'].includes(pickup.status)) { await connection.rollback(); return res.status(409).json({ error: { code: 'PICKUP_NOT_REVIEWABLE', message: 'Only a submitted pickup awaiting review can be reviewed.' } }); }
     let nextStatus = 'exception';
+    if (await reviewRevision(connection,req,res,pickup,parsed.data)) return;
     let reviewStatus = 'exception';
     if (parsed.data.decision === 'reviewed') {
       if (!await canAcceptPickup(connection, pickup)) {
@@ -130,6 +135,7 @@ router.patch('/:pickupId/review', requireCsrf, async (req, res, next) => {
       nextStatus = 'supervisor_reviewed';
       reviewStatus = 'accepted';
     }
+    await stampBags(connection, pickupId, req.user.id, reviewStatus === 'accepted' ? 'reviewed' : 'exception');
     await connection.execute('UPDATE pickups SET status=? WHERE id=?', [nextStatus, pickupId]);
     await connection.execute(
       'UPDATE pickup_driver_submissions SET review_status=?, reviewer_user_id=?, reviewed_at=UTC_TIMESTAMP(), review_remarks=? WHERE pickup_id=?',

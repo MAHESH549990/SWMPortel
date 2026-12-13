@@ -4,6 +4,11 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 
 | Method | Route | Access | Purpose |
 |---|---|---|---|
+| GET | `/api/v1/bags?date=YYYY-MM-DD` | Admin or owner | Daily register, totals, current stock and paginated labels. Optional clientId and page |
+| GET | `/api/v1/bags/{bagId}/stamps` | Admin or owner | Chronological custody stages |
+| POST | `/api/v1/bags/types` | Admin + CSRF | Activate client, colour, maximum weight and supply settings |
+| POST | `/api/v1/bags/stock` | Admin or owning client + CSRF | Issue bags, report damage, enable or disable rules. Clients may only report damage |
+| POST | `/api/v1/driver/pickups/{pickupId}/bag-issue` | Assigned driver | Report expected versus observed counts before collection |
 | GET | `/api/v1/admin/audit-log` | Admin | Read the latest account audit events |
 | GET | `/api/v1/admin/compliance/findings` | Admin | List current compliance findings |
 | GET | `/api/v1/admin/compliance/rules` | Admin | List compliance alert rules |
@@ -39,7 +44,7 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | GET | `/api/v1/admin/pickups` | Admin | Read pickup queue and active driver choices |
 | GET | `/api/v1/admin/pickups/tracking` | Admin | Read the latest consented driver locations and pickup geofence status |
 | PATCH | `/api/v1/admin/pickups/{pickupId}/assign` | Admin + CSRF | Assign one active driver, vehicle and future schedule to a new request |
-| PATCH | `/api/v1/admin/pickups/{pickupId}/review` | Admin + CSRF | Review exact-weight, in-geofence driver submissions or record a reasoned exception; acceptance sends it to the client for confirmation |
+| PATCH | `/api/v1/admin/pickups/{pickupId}/review` | Admin + CSRF | Accept matched evidence, flag a discrepancy or request correction with a reason and current revision |
 | GET | `/api/v1/admin/profile-requests` | Admin | List pending Form 1 profile requests |
 | PATCH | `/api/v1/admin/profile-requests/{requestId}` | Admin + CSRF | Approve or return a client profile request; audit the decision |
 | GET | `/api/v1/admin/staff-access` | Admin | List scoped supervisor and municipal accounts |
@@ -99,7 +104,7 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | GET | `/api/v1/notifications/me` | Signed in | Read the current user’s latest 50 notifications and unread count |
 | PATCH | `/api/v1/notifications/me/{id}/read` | Signed in + CSRF | Mark one owned notification as read |
 | PATCH | `/api/v1/notifications/me/read-all` | Signed in + CSRF | Mark the current user’s unread notifications as read |
-| GET | `/api/v1/pickup-evidence/{pickupId}/photo` | Pickup client, assigned driver, admin, or scoped supervisor with `pickup_review` | Verify the original checksum and audit access. Add `?copy=stamped` to render a JPEG with driver-reported GPS, client and IST time |
+| GET | `/api/v1/pickup-evidence/{pickupId}/photo` | Pickup client, assigned driver, admin, or scoped supervisor with `pickup_review` | Verify the original checksum and audit access. Use `?copy=stamped` for the GPS copy or `?revision=<id>` for an authorized archived version |
 | GET | `/api/v1/pickup-evidence/{pickupId}/timeline` | Pickup client, assigned driver, admin, or scoped supervisor with `pickup_review` | Read workflow event times. Client and admin also see the MRF receipt weight when available |
 | GET | `/api/v1/staff/clients` | Scoped supervisor/municipal staff | Read assigned client directory entries only |
 | GET | `/api/v1/staff/facilities` | Scoped supervisor/municipal staff | Read assigned MRF facility directory only |

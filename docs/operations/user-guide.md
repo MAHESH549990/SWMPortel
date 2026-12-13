@@ -2,6 +2,8 @@
 
 This guide describes the Node portal screens and workflows in this branch. It does not replace organization policy, statutory advice, or the permissions assigned by an administrator. The EBWGR and compliance material is operational decision support; the portal does not file returns or certify regulatory compliance.
 
+See the [bag register and pickup correction guide](bag-custody.md) for packing rules, QR labels, client stock, facility checks, exception reports and collection reminders.
+
 ## Sign in and access
 
 - A public sign-up requests a **client** account. It stays pending until an administrator approves it. Public sign-up cannot create an administrator, driver, supervisor, or municipal account.

@@ -17,16 +17,18 @@ export function PickupTimeline({ id }) {
   const dialog = useRef(null);
   const heading = useId();
   const [events, setEvents] = useState(null);
+  const [versions,setVersions] = useState([]);
   const [error, setError] = useState('');
   const sequence = useRef(0);
   async function open() {
     if (!dialog.current.open) dialog.current.showModal();
     const request = ++sequence.current;
     setEvents(null);
+    setVersions([]);
     setError('');
     try {
       const { data } = await apiGet('/api/v1/pickup-evidence/' + id + '/timeline');
-      if (request === sequence.current) setEvents(data.events);
+      if (request === sequence.current) { setEvents(data.events); setVersions(data.corrections || []); }
     } catch (caught) {
       if (request === sequence.current) setError(caught.message);
     }
@@ -45,6 +47,17 @@ export function PickupTimeline({ id }) {
           <strong>{event.label}{event.weightKg != null && ' · ' + event.weightKg + ' kg'}</strong>
           <time dateTime={event.at}>{dateTime.format(new Date(event.at))}</time>
         </li>)}</ol>}
+      {versions.length > 0 && <section><h3>Earlier submissions</h3>
+        {versions.map(v => <article key={v.id} className="bag-panel">
+          <strong>{dateTime.format(new Date(v.at))} · {v.actualKg} kg · GPS {v.gpsCheck}</strong>
+          <span>{v.allocations.map(a => 'Log #' + a.logId + ' · ' + a.kg + ' kg').join(' / ')}</span>
+          <p>{v.reason}</p>
+          <div className="bag-actions">
+            <a className="pickup-photo-link" target="_blank" rel="noreferrer" href={'/api/v1/pickup-evidence/' + id + '/photo?revision=' + v.id}>Previous photo</a>
+            <a className="pickup-photo-link" target="_blank" rel="noreferrer" href={'/api/v1/pickup-evidence/' + id + '/photo?revision=' + v.id + '&copy=stamped'}>Previous GPS copy</a>
+          </div>
+        </article>)}
+      </section>}
     </dialog>
   </>;
 }

@@ -4,6 +4,14 @@ This document tracks implementation of the owner-supplied master requirements. A
 
 The [remaining work checklist](operations/remaining-work.md) separates code gaps, release checks and recommended additions. A green readiness response does not establish full acceptance.
 
+## Bag register, collection reminders and corrections on 2026-12-13
+
+- Added [configurable packing, stock, QR and correction workflows](operations/bag-custody.md), migrations 016 and 017, and a contract covering 105 paths and 114 operations. No colours, weights, suppliers or legal seal rules are preselected.
+- The five-role TiDB rehearsal passed **191 HTTP checks and 84 browser viewport checks**. It included cancellation and rebooking, matching bag codes at collection and intake, a nine-stamp trail, an exact 10 kg threshold, subtraction after confirmation and 11 kg outstanding across two dates. The second pickup was returned to the driver. The suite checked old and replacement photos and rejection of an outdated review. After rollback, a separate count across 42 tables found eight default categories and zero other rows.
+- The expanded disposable MySQL 9.3 run passed **210 HTTP checks and 84 browser viewport checks**. This includes the later bag alerts, denial of another client's attempts to access labels, stamps, private files and archived photos, and interactive packing and printed-code controls. Browser checks used isolated Chrome at 360, 768 and 1366 pixels. Counts overlap with the TiDB run. The suite checked rollback across 42 tables and then tested the last remaining empty bag using two simultaneous transactions. Exactly one record was committed in the disposable database. The runner shut down the private test server and removed the directory.
+- All **86 Node 24 tests** passed, including an encoded QR image decoded locally, precision checks and calendar intervals. The production frontend build passed. The npm application dependency audit found zero vulnerabilities. Migrations 016 and 017 were replayed on the temporary MySQL instance.
+- No production changes were made. Physical QR labels and mobile camera scanning still need field checks. Email was simulated, photos were temporary, GPS was synthetic and no real third-party AI document processing occurred. The customer handover still depends on the [remaining checklist](operations/remaining-work.md).
+
 ## Pickup evidence and tracking follow-up on 2026-12-13
 
 - All 80 Node 24 tests and the Vite production build passed. The application dependency audit reported zero vulnerabilities. The Docker image build still needs verification.

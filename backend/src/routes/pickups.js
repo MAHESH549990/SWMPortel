@@ -8,6 +8,8 @@ import { createPickupConfirmationCode, digestPickupConfirmationCode, matchesPick
 import { sendEmail } from '../integrations/email.js';
 import { env } from '../config/env.js';
 
+import { reserveBags, stampBags } from '../services/bags.js';
+
 const router = Router();
 async function verifiedRecipient(connection, userId, pickupId) {
   const [[contact]] = await connection.execute(
@@ -206,6 +208,7 @@ router.patch('/me/pickups/:pickupId/confirm', requireUser, requireRole('client')
       [decision, remarks || null, pickupId],
     );
     await connection.execute('UPDATE pickups SET status=? WHERE id=?', [nextStatus, pickupId]);
+    await stampBags(connection, pickupId, req.user.id, decision);
     if (nextStatus === 'completed') {
       await connection.execute(
         "UPDATE pickup_location_tracking_sessions SET status='completed',token_hash=NULL,ended_at=UTC_TIMESTAMP() WHERE pickup_id=? AND status IN ('active','paused')",
@@ -263,6 +266,7 @@ router.post('/me/pickups', requireUser, requireRole('client'), requireCsrf, asyn
       'INSERT INTO pickups (client_user_id, status, desired_date) VALUES (?, \'requested\', ?)',
       [req.user.id, desiredDate || null],
     );
+    await reserveBags(connection, pickupResult.insertId, checked, req.user.id);
     for (const item of checked) await connection.execute(
       'INSERT INTO pickup_log_allocations (pickup_id, daily_waste_log_id, requested_weight_kg) VALUES (?, ?, ?)',
       [pickupResult.insertId, item.dailyLogId, (Number(item.requestedMilliKg) / 1000).toFixed(3)],
@@ -288,6 +292,8 @@ router.patch('/me/pickups/:pickupId/cancel', requireUser, requireRole('client'),
     const [[pickup]] = await connection.execute('SELECT id, status FROM pickups WHERE id=? AND client_user_id=? FOR UPDATE', [pickupId, req.user.id]);
     if (!pickup) { await connection.rollback(); return res.status(404).json({ error: { code: 'PICKUP_NOT_FOUND', message: 'Pickup request was not found.' } }); }
     if (pickup.status !== 'requested') { await connection.rollback(); return res.status(409).json({ error: { code: 'PICKUP_CANNOT_CANCEL', message: 'A request can only be cancelled before driver assignment. Contact the administrator to change a scheduled pickup.' } }); }
+    await stampBags(connection, pickupId, req.user.id, 'cancelled');
+    await connection.execute('UPDATE waste_bags SET pickup_id=NULL WHERE pickup_id=?', [pickupId]);
     await connection.execute("UPDATE pickups SET status='cancelled' WHERE id=?", [pickupId]);
     await connection.execute(
       'INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)',
