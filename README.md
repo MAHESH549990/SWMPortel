@@ -8,6 +8,10 @@ Use Node.js `24.23.0` (pinned in `.nvmrc`) and npm 10 or newer. The project uses
 
 ## Local setup
 
+The [bag register and correction guide](docs/operations/bag-custody.md) covers migrations 016 and 017, QR printing, bag checks and pickup revisions. This branch requires both migrations before release.
+
+For a full rehearsal, follow the [isolated TiDB acceptance guide](docs/operations/staging-acceptance.md). It includes synthetic five-role tests with automatic rollback and an optional browser check.
+
 1. Install Node.js 24.23.0.
 2. Install dependencies from the lockfile:
 
@@ -16,7 +20,7 @@ Use Node.js `24.23.0` (pinned in `.nvmrc`) and npm 10 or newer. The project uses
    ```
 
 3. Configure the database and a long random `SESSION_SECRET` in `.env`. A new checkout can copy `.env.example`; in an existing checkout, merge the Node settings into the current `.env` instead of overwriting database credentials. `.env` is ignored by Git.
-4. Apply SQL migrations `001` through `015` in numeric order to an isolated development/staging database. Migrations are not run automatically. The current `/ready` check verifies the schema introduced by migrations `011`–`015`. Migration 014 creates consented, pickup-scoped GPS tracking sessions and route points; migration 015 stores opt-in AI analysis attempts separately from human Form 4 decisions. For any organization database, create a restorable backup and verify migrations on staging before scheduling a controlled production change. See the [migration baseline and plan](docs/migration/baseline-and-plan.md). Never apply local-development instructions directly to production.
+4. Apply SQL migrations `001` through `017` in numeric order to an isolated development/staging database. Migrations are not run automatically. The current `/ready` check verifies the schema introduced by migrations `011`–`017`. Migration 014 creates consented, pickup-scoped GPS tracking sessions and route points; migration 015 stores opt-in AI analysis attempts separately from human Form 4 decisions. For any organization database, create a restorable backup and verify migrations on staging before scheduling a controlled production change. See the [migration baseline and plan](docs/migration/baseline-and-plan.md). Never apply local-development instructions directly to production.
 5. Start the API in one terminal:
 
    ```sh
@@ -53,7 +57,7 @@ This command refuses to create another bootstrap admin if an active admin alread
 
 ## Current scope
 
-The Node application includes login, pending client signup, admin access decisions, client onboarding and review workflows, Forms 1–5, pickup assignment/evidence/client confirmation, staff scopes, reports, audit history, compliance alerts, MRF inventory operations, and a consent-based live pickup location API with an admin location register. Opt-in scheduled alerts cover document expiry, weight thresholds, overdue assigned pickups and stale active GPS sessions. Migration `014` adds GPS sessions and route points. Migration `015` adds administrator-initiated, OpenAI-backed Form 4 advice; it is disabled by default, requires per-document external-processing confirmation, and never changes a human review decision. The web driver page can send updates while open; it cannot guarantee background tracking after the phone locks or the page closes. Native Android/iPhone builds and device acceptance remain required for that behavior. Fresh isolated MySQL 9.3 HTTP journeys cover the main account, client, driver, supervisor, municipal, evidence, reporting, and MRF flows, but those results do not replace TiDB staging acceptance. Live-provider email/object-storage/OTP, AI provider acceptance, backup and restore, concurrent-stock acceptance, native mobile acceptance, and responsive browser acceptance remain unverified. See the [migration baseline and plan](docs/migration/baseline-and-plan.md) and [project completion audit](docs/project-completion-status.md).
+The Node application includes login, pending client signup, admin access decisions, client onboarding and review workflows, Forms 1–5, pickup assignment/evidence/client confirmation, staff scopes, reports, audit history, compliance alerts, MRF inventory operations, and a consent-based live pickup location API with an admin location register. Opt-in scheduled alerts cover document expiry, weight thresholds, overdue assigned pickups and stale active GPS sessions. Migration `014` adds GPS sessions and route points. Migration `015` adds administrator-initiated, OpenAI-backed Form 4 advice; it is disabled by default, requires per-document external-processing confirmation, and never changes a human review decision. The web driver page can send updates while open; it cannot guarantee background tracking after the phone locks or the page closes. Native Android/iPhone builds and device acceptance remain required for that behavior. Migrations `016` and `017` support the bag register, custody stamps, label checks and correction history. Isolated MySQL and TiDB rehearsals cover all five roles. Outstanding release gates include real email and OTP delivery, private cloud storage, live AI approval, backup restoration, mobile device checks and production release. See the [migration baseline and plan](docs/migration/baseline-and-plan.md) and [project completion audit](docs/project-completion-status.md).
 
 ## Checks
 
@@ -62,7 +66,7 @@ npm test
 npm run build
 ```
 
-The automated suite covers liveness, readiness migration gates, CSRF and role middleware, production TLS/proxy configuration, workflow validators, ledger calculations and synthetic PHP-style bcrypt compatibility. Database-backed journeys were run on a disposable MySQL 9.3 server and removed after each run. TiDB staging, live provider, browser, concurrency, backup/restore, and deployment acceptance remains pending. See the [project completion audit](docs/project-completion-status.md) for the latest command results and gates.
+The automated suite covers liveness, readiness migration gates, CSRF and role middleware, production TLS/proxy configuration, workflow validators, ledger calculations and synthetic PHP-style bcrypt compatibility. Database-backed journeys were run on a disposable MySQL 9.3 server and removed after each run. The isolated TiDB suite covers five roles and responsive Chrome layouts. A separate disposable MySQL rehearsal checks concurrent claims on the last bag. See the [project completion audit](docs/project-completion-status.md) for the latest command results and gates.
 
 ## Operator documentation
 
@@ -82,4 +86,4 @@ The automated suite covers liveness, readiness migration gates, CSRF and role mi
 
 ## Author
 
-*Mahesh Bhatt*
+- Mahesh Bhatt

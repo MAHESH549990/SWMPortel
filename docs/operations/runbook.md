@@ -6,7 +6,7 @@
 2. Run `npm ci` from the repository root.
 3. Copy `.env.example` to `.env` for a new environment. In an existing environment, merge keys instead of overwriting working credentials. Keep `.env` out of Git and chat.
 4. Use an isolated development database and private test storage. Do not point test forms at the organization's live TiDB database.
-5. Apply reviewed SQL migrations `001`–`015` in numeric order to that isolated database. Stop on the first error and inspect table/column state before retrying; the MySQL client can continue after an error and leave a partially migrated schema. Migrations 014 and 015 have not yet been validated on TiDB staging.
+5. For a fresh database, apply the base schema and reviewed SQL migrations `001`–`017` in numeric order. Stop on the first error and inspect table and column state before retrying. The MySQL client may continue after an error and leave a partially migrated schema. For an existing 015 installation, review 016 and 017 and follow the [bag and evidence rollout](bag-custody.md).
 6. Start the API with `npm run dev`. For Vite hot reload in a second terminal, run `npm run dev:web` and open the local address printed by Vite. For one-origin testing, build with `npm run build` and run `npm start`.
 
 ## Readiness and diagnostics
@@ -16,7 +16,7 @@
 - Database error logs include a request ID, route and safe development stack frame. They never need raw SQL parameters or `.env` values. Match the browser's request ID to the corresponding server line.
 - Database reads with no bound values use the plain query path for TiDB compatibility; user-provided filters continue to use bound parameters. `ER_WRONG_ARGUMENTS` after updating code should be checked against the currently running Node process before investigating data/schema state.
 - After code changes, restart the Node process and hard-refresh the browser. Vite and the API are separate processes during hot-reload development.
-- Production startup refuses unsafe TLS, HTTP app URLs, proxy configuration, local file storage, disabled email verification dependencies or disabled pickup OTP.
+- Production requires verified TLS, HTTPS, a trusted proxy and pickup codes. With `ALLOW_DEGRADED_PRODUCTION=true`, the server can report ready while file uploads or mail delivery remain unavailable. Use `false` for the client release and test both services.
 
 ## Environment keys
 
@@ -26,6 +26,12 @@ Optional Form 4 AI advice stays off unless `ENABLE_AI=true`, `AI_PROVIDER=openai
 
 Set secrets in the deployment platform's secret/environment panel. Generate `SESSION_SECRET` locally. Never reuse production keys in staging or commit them. Restart/redeploy after changing variables.
 
+## Verify delivery and storage
+
+- Use a staging mailbox and a verified sender. Request a verification email, check delivery, verify the primary pickup address, then complete a pickup with a fresh code. Confirm the email queue leaves no stuck messages. Enable `ENABLE_COMPLIANCE_REMINDERS=true` in staging when testing the 15-minute scheduler.
+- Configure `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` for a private test bucket. Use the provider's HTTPS endpoint without the bucket name. Upload a synthetic PDF, download it as its owner, and verify an unassigned client is denied. After a staging redeploy, compare the download to the original and remove the synthetic object.
+- The storage client signs each request following [AWS Signature Version 4](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv-create-signed-request.html#calculate-signature). If a prior build used real storage credentials, review provider access logs and rotate the storage key before acceptance. The earlier signer sent a derived signing key in place of a per-request signature.
+
 ## Staging release checklist
 
 1. Use a separate staging database, storage bucket, email sender and domain.
@@ -33,7 +39,7 @@ Set secrets in the deployment platform's secret/environment panel. Generate `SES
 3. Review each migration against the live schema and test both clean application and recovery from an interrupted migration in staging. Do not rerun a partially applied migration blindly.
 4. Apply migrations once as a controlled release operation, never from normal web requests.
 5. Confirm `/health`, `/ready`, account flows, uploads/downloads, email delivery, role-scope denials, reports, logs and alert/outbox health.
-6. Run end-to-end acceptance with unique synthetic accounts and files. Remove those records and files after the run, then verify cleanup.
+6. Run [isolated workflow acceptance](staging-acceptance.md) with unique synthetic accounts and files. Verify that fixture rows and objects were removed. This local test substitutes email and storage so provider checks remain separate.
 7. Keep the old service and database unchanged until explicit cutover approval. Record rollback steps and retain a verified pre-change backup.
 
 ## Backup and restore
@@ -44,8 +50,14 @@ Back up database and object storage together because database rows refer to priv
 
 The Node service serves `frontend/dist` when present. Build command: `npm ci && npm run build`; start command: `npm start`. Configure the platform to bind `PORT` and allow outbound TLS to the database, object store and email provider. Set one trusted proxy hop only when the hosting topology has one. The outbox worker currently polls in the application process; dependable reminders and retries on sleep-prone free tiers need a durable scheduled worker or an explicitly accepted manual process.
 
+## Scheduled jobs
+
+Run `npm run jobs:run` from an independent deployment scheduler when a sleeping web service cannot meet delivery requirements. Set the same server environment and credentials as the target workspace. Only enable email after validating the sender and recipients. This command can send real mail. It runs one reminder pass when `ENABLE_COMPLIANCE_REMINDERS=true` and attempts up to 50 queued messages when `ENABLE_EMAIL=true`. It exits without work when both are off.
+
+For timely verification mail, use a one-minute interval or an always-on web worker. The database deduplicates reminders within a 15-minute window. Monitor exit failures and queue depth. Configure the scheduler on staging first and check the hosting cost before enabling it for production.
+
 ## Known gates
 
-- Staging database and storage acceptance has not been recorded in `project-completion-status.md`.
-- Migrations 011 and 012 were reported as partially applied / manually repaired against the live TiDB target. A later owner report showed migration 013 required, while the latest local read-only probe returned `DATABASE_UNAVAILABLE` and the configured pool reported DNS `ENOTFOUND`; readiness and migration state are currently unconfirmed. Keep inspection read-only and do not apply migrations or create test data on that live target.
+- See the [acceptance report](../project-completion-status.md) for current results. TiDB staging passed the authenticated workflow with temporary local files. The private bucket and real mail delivery still require staging credentials.
+- Render returned ready on 2026-12-13. Keep production inspection read-only. Do not apply migrations or create test data on that target as part of the rehearsal.
 - No production deployment, migration, secret rotation, domain switch or test data creation is authorized by this runbook.

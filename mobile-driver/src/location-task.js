@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import * as SecureStore from 'expo-secure-store';
 import { ACTIVE_TRACKING_KEY, apiRequest } from './api.js';
+import { fromLocation } from './point.mjs';
 
 export const LOCATION_TASK = 'swm-driver-active-pickup-location-v1';
 
@@ -29,14 +30,8 @@ if (!TaskManager.isTaskDefined(LOCATION_TASK)) {
     try { tracking = JSON.parse(trackingValue); } catch { return; }
     if (!tracking?.uploadUrl || !tracking?.uploadToken || !Number.isSafeInteger(tracking.sessionId)) return;
 
-    const incoming = (data?.locations || []).map(({ coords, timestamp }) => ({
-      latitude: coords.latitude,
-      longitude: coords.longitude,
-      accuracy: Math.max(1, Number(coords.accuracy) || 1),
-      speed: Number.isFinite(coords.speed) && coords.speed >= 0 ? coords.speed : null,
-      bearing: Number.isFinite(coords.heading) && coords.heading >= 0 ? coords.heading : null,
-      time: Math.floor(Number(timestamp)),
-    })).filter((point) => Number.isFinite(point.time) && point.time > 0);
+    if (!data || typeof data !== 'object' || !('locations' in data) || !Array.isArray(data.locations)) return;
+    const incoming = data.locations.map(fromLocation).filter(Boolean);
     if (!incoming.length) return;
 
     for (const point of incoming) {
@@ -73,7 +68,7 @@ export async function beginLocationTask() {
 }
 
 export async function endLocationTask() {
-  if (await hasLocationTask()) await Location.stopLocationUpdatesAsync(LOCATION_TASK);
+  if (await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK)) await Location.stopLocationUpdatesAsync(LOCATION_TASK);
 }
 
 export async function startPickupTracking(token, pickupId) {
@@ -81,10 +76,10 @@ export async function startPickupTracking(token, pickupId) {
     token, method: 'POST', body: { consent: true },
   });
   const tracking = { pickupId, ...response.data };
-  await SecureStore.setItemAsync(ACTIVE_TRACKING_KEY, JSON.stringify(tracking), {
-    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
-  });
   try {
+    await SecureStore.setItemAsync(ACTIVE_TRACKING_KEY, JSON.stringify(tracking), {
+      keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+    });
     await beginLocationTask();
   } catch (error) {
     await apiRequest(`/api/v1/driver/pickups/${pickupId}/tracking/stop`, { token, method: 'POST' }).catch(() => {});
@@ -96,8 +91,12 @@ export async function startPickupTracking(token, pickupId) {
 
 export async function stopPickupTracking(tracking) {
   await endLocationTask();
-  await apiRequest(`/api/v1/location-ingest/${tracking.sessionId}/stop`, {
-    method: 'POST', headers: { 'X-SWM-Tracking-Token': tracking.uploadToken },
-  });
+  try {
+    await apiRequest(`/api/v1/location-ingest/${tracking.sessionId}/stop`, {
+      method: 'POST', headers: { 'X-SWM-Tracking-Token': tracking.uploadToken },
+    });
+  } catch (error) {
+    if (error.code !== 'TRACKING_ALREADY_STOPPED') throw error;
+  }
   await SecureStore.deleteItemAsync(ACTIVE_TRACKING_KEY);
 }

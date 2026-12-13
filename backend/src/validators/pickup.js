@@ -1,10 +1,17 @@
 import { z } from 'zod';
 
+import { labelList } from '../services/bags.js';
+
+const kg = z.number().finite().nonnegative().max(1_000_000_000).refine(
+  value => Number(value.toFixed(3)) === value, 'Enter weights to at most three decimal places.',
+);
+
 export const pickupRequestSchema = z.object({
-  desiredDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  desiredDate: z.iso.date().nullable().optional(),
   allocations: z.array(z.object({
     dailyLogId: z.number().int().positive(),
-    requestedWeightKg: z.number().finite().positive().max(1_000_000_000),
+    bagIds: z.array(z.number().int().positive()).min(1).max(100).optional(),
+    requestedWeightKg: kg.refine(value => value > 0, 'Request a positive quantity.'),
   })).min(1).max(20),
 }).strict().superRefine((value, context) => {
   const ids = value.allocations.map((row) => row.dailyLogId);
@@ -31,9 +38,11 @@ export const driverTrackingPointSchema = z.object({
 }).strip();
 
 export const driverPickupSubmissionSchema = z.object({
+  bagCodes: labelList,
+  revision: z.number().int().positive().optional(),
   allocations: z.array(z.object({
     dailyLogId: z.number().int().positive(),
-    collectedWeightKg: z.number().finite().nonnegative().max(1_000_000_000),
+    collectedWeightKg: kg,
   }).strict()).min(1).max(20),
   moisturePercent: z.number().finite().min(0).max(100).nullable().optional(),
   vendorName: z.string().trim().max(190).default(''),
@@ -49,10 +58,11 @@ export const driverPickupSubmissionSchema = z.object({
 });
 
 export const pickupReviewSchema = z.object({
-  decision: z.enum(['reviewed', 'exception']),
+  revision: z.number().int().positive().optional(),
+  decision: z.enum(['reviewed', 'exception', 'correction']),
   remarks: z.string().trim().max(1000).default(''),
 }).strict().superRefine((value, context) => {
-  if (value.decision === 'exception' && !value.remarks) context.addIssue({ code: 'custom', path: ['remarks'], message: 'Explain why this pickup is being flagged.' });
+  if (value.decision !== 'reviewed' && !value.remarks) context.addIssue({ code: 'custom', path: ['remarks'], message: 'Explain what needs attention or correction.' });
 });
 
 export const pickupConfirmationSchema = z.object({

@@ -37,6 +37,33 @@ export function exceedsWeightThreshold(measuredKg, thresholdKg) {
   return measured !== null && threshold !== null && threshold > 0n && measured > threshold;
 }
 
+// Use the oldest outstanding measurement, including before the first pickup.
+// Clamp calendar intervals to the last valid day of the target month.
+export function collectionDueOn(start, frequency, customDays) {
+  if (!dateOnly(start)) return null;
+  const first = new Date(dateOnly(start) + 'T00:00:00Z');
+  const days = frequency === 'weekly' ? 7 : frequency === 'custom_days' ? Number(customDays) : null;
+  if (Number.isInteger(days) && days > 0 && days <= 65535) {
+    return new Date(first.getTime() + days * DAY_MS).toISOString().slice(0, 10);
+  }
+  const months = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 }[frequency];
+  if (!Number.isInteger(months)) return null;
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + months + 1, 0));
+  last.setUTCDate(Math.min(first.getUTCDate(), last.getUTCDate()));
+  return last.toISOString().slice(0, 10);
+}
+
+export function collectionAlert(row, today) {
+  const weight = milliKg(row.measuredKg);
+  if (weight === null || weight <= 0n || !dateOnly(today)) return null;
+  const limit = milliKg(row.thresholdKg);
+  const reached = limit !== null && limit > 0n && weight >= limit;
+  const dueOn = collectionDueOn(row.measuredOn, row.frequency, row.customDays);
+  const overdue = dueOn !== null && dueOn <= today;
+  if (!reached && !overdue) return null;
+  return { reached, overdue, dueOn };
+}
+
 export function reminderEventKey({ ruleId, kind, sourceId, repeatEveryDays = null, date = new Date(), timeZone = 'Asia/Kolkata' }) {
   const base = `compliance:r${Number(ruleId)}:${kind}:${Number(sourceId)}`;
   if (!Number.isSafeInteger(Number(ruleId)) || Number(ruleId) < 1 || !Number.isSafeInteger(Number(sourceId)) || Number(sourceId) < 1) throw new TypeError('Compliance reminder identifiers must be positive integers.');

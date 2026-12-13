@@ -1,7 +1,7 @@
 import { pool } from '../db/pool.js';
 import { env } from '../config/env.js';
 import { enqueueEmail, notifyUser } from './notifications.js';
-import { dateInTimeZone, dateOnly, documentExpirySeverity, exceedsWeightThreshold, operationalAlertEventKey, reminderEventKey, reminderRunKey } from './compliance-utils.js';
+import { dateInTimeZone, dateOnly, documentExpirySeverity, collectionAlert, operationalAlertEventKey, reminderEventKey, reminderRunKey } from './compliance-utils.js';
 
 async function findDocumentAlerts(today, rules) {
   const matchingRules = rules.filter((rule) => rule.ruleType === 'document_expiry');
@@ -42,33 +42,58 @@ async function findDocumentAlerts(today, rules) {
 }
 
 async function findThresholdAlerts(today, rules) {
-  if (!rules.some((rule) => rule.ruleType === 'waste_threshold')) return [];
+  const enabled = rules.filter(rule => rule.ruleType === 'waste_threshold');
+  if (!enabled.length) return [];
+  // Group each source before summing the stream. A partial pickup must only
+  // deduct its accepted quantity, regardless of how many requests reference it.
   const [rows] = await pool.execute(
-    `SELECT r.id AS ruleId, r.rule_key AS ruleKey, r.repeat_every_days AS repeatEveryDays,
-       d.id AS disclosureId, d.client_user_id AS clientId, u.name AS clientName,
+    `SELECT d.id AS disclosureId, d.client_user_id AS clientId, u.name AS clientName,
        u.email AS clientEmail, c.category_code AS categoryCode, c.name AS categoryName,
-       l.id AS sourceId, l.measured_on AS measuredOn,
-       CAST(l.measured_weight_kg AS CHAR) AS measuredKg,
-       CAST(d.weight_threshold_kg AS CHAR) AS thresholdKg
-     FROM alert_rules r
-     JOIN client_waste_disclosures d ON d.status='approved' AND d.weight_threshold_kg>0
+       pending.sourceId, pending.measuredOn, CAST(pending.remaining AS CHAR) AS measuredKg,
+       CAST(d.weight_threshold_kg AS CHAR) AS thresholdKg, d.disposal_frequency AS frequency,
+       d.custom_interval_days AS customDays
+     FROM client_waste_disclosures d
      JOIN waste_categories c ON c.id=d.category_id
      JOIN users u ON u.id=d.client_user_id AND u.status='active'
-     JOIN client_daily_waste_logs l ON l.disclosure_id=d.id
-     WHERE r.enabled=1 AND r.rule_type='waste_threshold'
-       AND (LOWER(r.subject_type)='all' OR LOWER(r.subject_type)=LOWER(c.category_code))
-       AND l.measured_on >= DATE_SUB(?, INTERVAL 90 DAY)
-       AND l.measured_weight_kg>d.weight_threshold_kg
-     ORDER BY l.measured_on DESC,l.id DESC LIMIT 1000`, [today],
+     JOIN (
+       SELECT l.disclosure_id, l.client_user_id, MIN(l.id) AS sourceId,
+         DATE_FORMAT(MIN(l.measured_on),'%Y-%m-%d') AS measuredOn,
+         SUM(l.measured_weight_kg - COALESCE(paid.kg,0)) AS remaining
+       FROM client_daily_waste_logs l
+       LEFT JOIN (
+         SELECT a.daily_waste_log_id, p.client_user_id, SUM(a.collected_weight_kg) AS kg
+         FROM pickup_log_allocations a JOIN pickups p ON p.id=a.pickup_id
+         JOIN pickup_driver_submissions s ON s.pickup_id=p.id
+         WHERE p.status='completed' AND s.review_status='accepted' AND s.client_confirmation_status='confirmed'
+         GROUP BY a.daily_waste_log_id,p.client_user_id
+       ) paid ON paid.daily_waste_log_id=l.id AND paid.client_user_id=l.client_user_id
+       WHERE l.measured_on<=? AND l.measured_weight_kg>COALESCE(paid.kg,0)
+       GROUP BY l.disclosure_id,l.client_user_id
+     ) pending ON pending.disclosure_id=d.id AND pending.client_user_id=d.client_user_id
+     WHERE d.status='approved'
+     ORDER BY pending.measuredOn, d.id`, [today],
   );
-  return rows.filter((row) => exceedsWeightThreshold(row.measuredKg, row.thresholdKg)).map((row) => ({
-    ruleId: Number(row.ruleId), ruleKey: row.ruleKey, sourceType: 'daily_waste_log',
-    sourceId: Number(row.sourceId), clientId: Number(row.clientId), clientName: row.clientName,
-    clientEmail: row.clientEmail, severity: 'warning', title: 'Measured waste exceeded its approved threshold',
-    message: `${row.categoryName}: ${row.measuredKg} kg measured on ${dateOnly(row.measuredOn)}; approved threshold ${row.thresholdKg} kg.`,
-    measuredOn: dateOnly(row.measuredOn), measuredKg: row.measuredKg, thresholdKg: row.thresholdKg,
-    repeatEveryDays: row.repeatEveryDays,
-  }));
+  const alerts = [];
+  for (const row of rows) {
+    // A specific rule overrides an overlapping global rule for the same stream.
+    const rule = enabled.find(r => r.subjectType.toLowerCase() === row.categoryCode.toLowerCase())
+      || enabled.find(r => r.subjectType.toLowerCase() === 'all');
+    const trigger = collectionAlert(row, today);
+    if (!rule || !trigger) continue;
+    const reason = [
+      trigger.reached && 'Weight threshold reached (' + row.thresholdKg + ' kg).',
+      trigger.overdue && 'Collection due since ' + trigger.dueOn + '.',
+    ].filter(Boolean).join(' ');
+    alerts.push({
+      ruleId: rule.id, ruleKey: rule.ruleKey, sourceType: 'daily_waste_log',
+      sourceId: Number(row.sourceId), clientId: Number(row.clientId), clientName: row.clientName,
+      clientEmail: row.clientEmail, severity: 'warning', title: 'Waste collection due',
+      message: row.categoryName + ' has ' + row.measuredKg + ' kg awaiting confirmed collection. ' + reason,
+      measuredOn: row.measuredOn, measuredKg: row.measuredKg, thresholdKg: row.thresholdKg,
+      dueOn: trigger.dueOn, repeatEveryDays: rule.repeatEveryDays,
+    });
+  }
+  return alerts;
 }
 
 async function findOperationalAlerts(now) {
@@ -121,7 +146,7 @@ async function findOperationalAlerts(now) {
 }
 
 export async function getComplianceFindings({ now = new Date(), limit = 200 } = {}) {
-  const boundedLimit = Math.min(500, Math.max(1, Number(limit) || 200));
+  const boundedLimit = limit === null ? undefined : Math.min(500, Math.max(1, Number(limit) || 200));
   const today = dateInTimeZone(now, env.appTimezone);
   const [ruleRows] = await pool.execute(
     `SELECT id, rule_key AS ruleKey, rule_type AS ruleType, subject_type AS subjectType,
@@ -177,7 +202,7 @@ export async function runComplianceReminders({ actorId = null, requestId, now = 
     await connection.commit();
     claimed = true;
 
-    const { findings } = await getComplianceFindings({ now, limit: 1000 });
+    const { findings } = await getComplianceFindings({ now, limit: null });
     await connection.beginTransaction();
     let notificationsCreated = 0;
     for (const finding of findings) {

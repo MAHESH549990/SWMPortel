@@ -2,6 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyPickupGeofence, hashTrackingToken, locationCapturedAt } from '../../backend/src/services/driver-location.js';
 import { driverTrackingPointSchema, driverTrackingStartSchema } from '../../backend/src/validators/pickup.js';
+import { fromLocation } from '../../mobile-driver/src/point.mjs';
+
+test('native driver skips inaccurate or malformed samples and preserves actual accuracy', () => {
+  const timestamp = Date.now();
+  const coords = { latitude: 11, longitude: 23, accuracy: 0.6, heading: -1, speed: 160 };
+  const point = fromLocation({ timestamp, coords });
+  assert.deepEqual(point, { latitude: 11, longitude: 23, accuracy: 0.6, bearing: null, speed: null, time: timestamp });
+  assert.ok(driverTrackingPointSchema.safeParse(point).success);
+  for (const accuracy of [undefined, null, NaN, 0, -1, 5001]) {
+    assert.equal(fromLocation({ timestamp, coords: { ...coords, accuracy } }), null);
+  }
+  assert.equal(fromLocation({ timestamp: NaN, coords }), null);
+  assert.equal(fromLocation({ timestamp, coords: { ...coords, latitude: 91 } }), null);
+});
 
 test('tracking capability is stored as a one-way digest', () => {
   const token = 'a'.repeat(43);

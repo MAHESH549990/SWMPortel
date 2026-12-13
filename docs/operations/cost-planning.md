@@ -7,7 +7,7 @@ This is a budgeting worksheet, not a quote or promise that a provider currently 
 - The Node/Express service serves both the built React frontend and `/api/v1` from one origin. The current session and CSRF design assumes same-origin requests. A separate Netlify frontend would require a deliberate cross-origin cookie, CSRF, CORS, and domain configuration change; it is not required by this branch.
 - TiDB Cloud is the database target already configured by the project. Its tier and usage charges are separate from web hosting.
 - Local private-file storage is for development only. Production configuration requires private S3-compatible object storage.
-- Email, verified-recipient pickup OTP, reminders, and AI services are optional adapters. Production startup intentionally refuses to run without the required database TLS, private storage, email, and OTP configuration.
+- Budget for email and verified-recipient pickup codes alongside private storage. A reduced-mode deployment can start without email and storage but cannot complete those workflows. Reminders and AI are separate opt-in services.
 - Core workflow code does not require a paid AI, mapping, SMS, or WhatsApp API. Keep optional integrations disabled until the organization has selected and costed them.
 
 ## Cost categories to include

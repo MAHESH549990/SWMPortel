@@ -324,7 +324,8 @@
           "measuredWeightKg": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "maximum": 1000000000
+            "maximum": 1000000000,
+            "multipleOf": 0.001
           },
           "moisturePercent": {
             "type": [
@@ -348,6 +349,35 @@
                 "null"
               ]
             }
+          },
+          "packing": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "typeId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "weights": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "multipleOf": 0.001
+                },
+                "minItems": 1,
+                "maxItems": 100
+              },
+              "reference": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "typeId",
+              "weights",
+              "reference"
+            ]
           }
         },
         "required": [
@@ -382,7 +412,18 @@
                 "requestedWeightKg": {
                   "type": "number",
                   "exclusiveMinimum": 0,
-                  "maximum": 1000000000
+                  "maximum": 1000000000,
+                  "multipleOf": 0.001
+                },
+                "bagIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true
                 }
               },
               "required": [
@@ -429,13 +470,18 @@
             "type": "string",
             "enum": [
               "reviewed",
-              "exception"
+              "exception",
+              "correction"
             ]
           },
           "remarks": {
             "type": "string",
             "maxLength": 1000,
-            "description": "Required for exception."
+            "description": "Required for exception and correction."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [
@@ -487,7 +533,8 @@
                 "collectedWeightKg": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 1000000000
+                  "maximum": 1000000000,
+                  "multipleOf": 0.001
                 }
               },
               "required": [
@@ -530,6 +577,20 @@
           "notes": {
             "type": "string",
             "maxLength": 1000
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "bagCodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            },
+            "maxItems": 2000,
+            "uniqueItems": true,
+            "description": "All labels allocated to this pickup, each exactly once."
           }
         },
         "required": [
@@ -565,6 +626,16 @@
           "facilityId": {
             "type": "integer",
             "minimum": 1
+          },
+          "bagCodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            },
+            "maxItems": 2000,
+            "uniqueItems": true,
+            "description": "All labels allocated to this pickup, each exactly once."
           }
         },
         "required": [
@@ -9700,6 +9771,33 @@
               "no_geofence",
               null
             ]
+          },
+          "approvedBounds": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Current approved client geofence in decimal degrees. Null if the bounds are incomplete.",
+            "required": [
+              "south",
+              "west",
+              "north",
+              "east"
+            ],
+            "properties": {
+              "south": {
+                "type": "number"
+              },
+              "west": {
+                "type": "number"
+              },
+              "north": {
+                "type": "number"
+              },
+              "east": {
+                "type": "number"
+              }
+            }
           }
         }
       },
@@ -9979,6 +10077,88 @@
         "required": [
           "data",
           "message"
+        ]
+      },
+      "BagRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "clientId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "categoryId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "colour": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48
+          },
+          "capacityKg": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.001,
+            "exclusiveMaximum": 10000000
+          },
+          "supplyMode": {
+            "enum": [
+              "issued",
+              "self"
+            ]
+          },
+          "reorderAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "clientId",
+          "categoryId",
+          "colour",
+          "capacityKg",
+          "supplyMode"
+        ]
+      },
+      "BagChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "typeId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "action": {
+            "enum": [
+              "issued",
+              "damaged",
+              "enabled",
+              "disabled"
+            ]
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 300
+          },
+          "reference": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "typeId",
+          "action",
+          "quantity",
+          "reason",
+          "reference"
         ]
       }
     }
@@ -13675,11 +13855,66 @@
         }
       }
     },
+    "/api/v1/auth/contact-verification/request": {
+      "post": {
+        "operationId": "post_api_v1_auth_contact_verification_request",
+        "summary": "Request verification of the approved primary pickup contact",
+        "description": "The server selects the current primary contact on the signed-in client's approved Form 1. Links expire after 30 minutes. A new link replaces the prior link for that contact.",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Verification email queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "403": {
+            "description": "Client account required."
+          },
+          "409": {
+            "description": "No approved primary address needs verification."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "429": {
+            "description": "Three requests per 15 minutes allowed."
+          },
+          "503": {
+            "description": "Email delivery is disabled."
+          }
+        }
+      }
+    },
     "/api/v1/auth/email-verification/complete": {
       "post": {
         "operationId": "post_api_v1_auth_email_verification_complete",
         "summary": "Complete email verification",
-        "description": "Access: Public + CSRF. ",
+        "description": "Requires CSRF and a single-use token. The link verifies either an account or its specified approved pickup contact. Replaced contacts cannot be verified with an old link.",
         "tags": [
           "Authentication"
         ],
@@ -15766,6 +16001,15 @@
               "type": "string"
             },
             "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "requestBody": {
@@ -16405,14 +16649,17 @@
     "/api/v1/pickup-evidence/{pickupId}/photo": {
       "get": {
         "operationId": "get_api_v1_pickup_evidence_pickupId_photo",
-        "summary": "Stream a private photo after an ownership/scope check; access is audited",
-        "description": "Access: Pickup client, assigned driver, admin, or scoped supervisor with `pickup_review`. Responses use the standard SWM Portal envelope.",
+        "summary": "Read the private pickup photo or a stamped JPEG copy",
+        "description": "Available to the owner client, assigned driver, administrator or supervisor with pickup review permission for the client. The server checks the original size and SHA-256 before returning either file and audits access. The optional GPS copy displays the reported GPS time in IST.",
         "tags": [
           "System"
         ],
         "security": [
           {
             "sessionCookie": []
+          },
+          {
+            "mobileBearer": []
           }
         ],
         "parameters": [
@@ -16421,7 +16668,29 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "copy",
+            "in": "query",
+            "required": false,
+            "description": "Omit for the original file. Request stamped only after the collection details have been submitted.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "stamped"
+              ]
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         ],
@@ -16429,12 +16698,6 @@
           "200": {
             "description": "Authorized private file; response uses no-store caching.",
             "content": {
-              "application/pdf": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
               "image/jpeg": {
                 "schema": {
                   "type": "string",
@@ -16464,8 +16727,167 @@
           "403": {
             "description": "Role, scope or CSRF denied."
           },
+          "404": {
+            "description": "Photo unavailable or outside the authorized scope."
+          },
+          "409": {
+            "description": "GPS submission pending or file integrity check failed."
+          },
+          "422": {
+            "description": "Unknown copy format."
+          },
           "500": {
             "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/pickup-evidence/{pickupId}/timeline": {
+      "get": {
+        "operationId": "get_api_v1_pickup_evidence_pickupId_timeline",
+        "summary": "Read a pickup timeline in chronological order",
+        "description": "Available to the owner client, assigned driver, administrator or supervisor with pickup review permission for the client. MRF receipt weight appears only for the client and administrator. Audit details and private contact fields are excluded.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "mobileBearer": []
+          }
+        ],
+        "tags": [
+          "System"
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recorded collection events.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "pickupId",
+                        "status",
+                        "events"
+                      ],
+                      "properties": {
+                        "pickupId": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "at",
+                              "label"
+                            ],
+                            "properties": {
+                              "label": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "weightKg": {
+                                "type": "number",
+                                "minimum": 0
+                              }
+                            }
+                          }
+                        },
+                        "corrections": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "actualKg": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "multipleOf": 0.001
+                              },
+                              "gpsCheck": {
+                                "type": "string"
+                              },
+                              "allocations": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "logId": {
+                                      "type": "integer",
+                                      "minimum": 1
+                                    },
+                                    "kg": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    }
+                                  },
+                                  "required": [
+                                    "logId",
+                                    "kg"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "reason",
+                              "at",
+                              "actualKg",
+                              "gpsCheck",
+                              "allocations"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Pickup unavailable or outside the authorized scope."
           }
         }
       }
@@ -16986,6 +17408,519 @@
           },
           "403": {
             "description": "Role, scope or CSRF denied."
+          },
+          "500": {
+            "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/bags": {
+      "get": {
+        "operationId": "bagRegister",
+        "summary": "Read own or admin-filtered bag register for a business date",
+        "tags": [
+          "Bags"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "rules": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "clients": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "categories": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "bags": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "summary": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "collected": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "rules",
+                        "clients",
+                        "categories",
+                        "bags",
+                        "summary",
+                        "collected",
+                        "events",
+                        "page"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Insufficient permission or invalid CSRF"
+          },
+          "404": {
+            "description": "Record unavailable"
+          },
+          "409": {
+            "description": "Duplicate or stale stock change"
+          },
+          "422": {
+            "description": "Invalid input"
+          }
+        }
+      }
+    },
+    "/api/v1/bags/{bagId}/stamps": {
+      "get": {
+        "operationId": "bagStamps",
+        "summary": "Read handovers for an authorized bag",
+        "tags": [
+          "Bags"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bagId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "stamps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "stage": {
+                                "type": "string"
+                              },
+                              "created_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "pickup_id": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "role": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "stage",
+                              "created_at",
+                              "pickup_id",
+                              "role"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "stamps"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Insufficient permission or invalid CSRF"
+          },
+          "404": {
+            "description": "Record unavailable"
+          },
+          "409": {
+            "description": "Duplicate or stale stock change"
+          },
+          "422": {
+            "description": "Invalid input"
+          }
+        }
+      }
+    },
+    "/api/v1/bags/types": {
+      "post": {
+        "operationId": "createBagRule",
+        "summary": "Activate a client and category packing rule as administrator",
+        "tags": [
+          "Bags"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BagRule"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "typeId": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "clientId": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "categoryId": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "action": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "typeId",
+                        "clientId",
+                        "categoryId",
+                        "action"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Insufficient permission or invalid CSRF"
+          },
+          "404": {
+            "description": "Record unavailable"
+          },
+          "409": {
+            "description": "Duplicate or stale stock change"
+          },
+          "422": {
+            "description": "Invalid input"
+          }
+        }
+      }
+    },
+    "/api/v1/bags/stock": {
+      "post": {
+        "operationId": "recordBagChange",
+        "summary": "Change stock or availability as admin, or report own damaged stock as client",
+        "tags": [
+          "Bags"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BagChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "typeId": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "clientId": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "action": {
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "type": "integer"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "typeId",
+                        "clientId",
+                        "action",
+                        "quantity",
+                        "reason"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "403": {
+            "description": "Insufficient permission or invalid CSRF"
+          },
+          "404": {
+            "description": "Record unavailable"
+          },
+          "409": {
+            "description": "Duplicate or stale stock change"
+          },
+          "422": {
+            "description": "Invalid input"
+          }
+        }
+      }
+    },
+    "/api/v1/driver/pickups/{pickupId}/bag-issue": {
+      "post": {
+        "operationId": "reportBagIssue",
+        "summary": "Report a discrepancy to administrators without confirming collection",
+        "description": "Assigned driver on an active pickup with bags. Identical issue reports share one admin inbox notice.",
+        "tags": [
+          "Driver"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "counted",
+                  "reason"
+                ],
+                "properties": {
+                  "counted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Discrepancy recorded."
+          },
+          "400": {
+            "description": "Validation or workflow error."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role, scope or CSRF denied."
+          },
+          "404": {
+            "description": "No active bag assignment."
           },
           "500": {
             "description": "Request failed; include requestId when contacting support."

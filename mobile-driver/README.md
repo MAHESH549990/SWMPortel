@@ -13,7 +13,8 @@ The backend deployment must include `/api/v1/auth/mobile/login`, `/api/v1/auth/m
 From this directory:
 
 ```sh
-npm install
+npm ci
+npm run typecheck
 npx expo install --check
 npx expo run:android
 ```

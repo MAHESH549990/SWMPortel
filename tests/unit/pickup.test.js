@@ -50,12 +50,16 @@ test('private photo validation accepts supported signatures and rejects MIME spo
 
 test('pickup confirmation codes are six digits, keyed, and compared safely', () => {
   const code = createPickupConfirmationCode();
-  const digest = digestPickupConfirmationCode(code, 'unit-test-secret');
+  const context = { userId: 7, pickupId: 42, contactId: 9, email: 'verified@example.invalid' };
+  const digest = digestPickupConfirmationCode(code, 'unit-test-secret', context);
   assert.equal(isPickupConfirmationCodeValid(code), true);
   assert.match(digest, /^[a-f0-9]{64}$/);
-  assert.equal(matchesPickupConfirmationCode(code, digest, 'unit-test-secret'), true);
-  assert.equal(matchesPickupConfirmationCode('000000', digest, 'unit-test-secret'), code === '000000');
-  assert.equal(matchesPickupConfirmationCode(code, digest, 'different-secret'), false);
+  assert.equal(matchesPickupConfirmationCode(code, digest, 'unit-test-secret', context), true);
+  assert.equal(matchesPickupConfirmationCode('000000', digest, 'unit-test-secret', context), code === '000000');
+  assert.equal(matchesPickupConfirmationCode(code, digest, 'different-secret', context), false);
+  for (const changed of [{ userId: 8 }, { pickupId: 43 }, { contactId: 10 }, { email: 'other@example.invalid' }]) {
+    assert.equal(matchesPickupConfirmationCode(code, digest, 'unit-test-secret', { ...context, ...changed }), false);
+  }
   assert.equal(isPickupConfirmationCodeValid('12345'), false);
   assert.equal(isPickupConfirmationCodeValid('12345x'), false);
 });

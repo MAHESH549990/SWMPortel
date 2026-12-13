@@ -2,6 +2,13 @@
 .env.*
 !.env.example
 node_modules
+**/node_modules
+**/.env
+**/.env.*
+mobile-driver
+var
+uploads
+storage/logs
 frontend/dist
 .git
 frontend.zip

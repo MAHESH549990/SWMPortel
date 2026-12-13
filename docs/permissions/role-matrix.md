@@ -4,6 +4,12 @@ All API permissions are enforced server-side. UI navigation visibility is not an
 
 | Capability | Admin | Client | Driver | Supervisor | Municipal staff |
 |---|---|---|---|---|---|
+| Configure bags or supply stock | All active clients | No | No | No | No |
+| View labels, stamps and stock | All | Own only | No register access | No register access | No |
+| Report damaged empty bags | All | Own issued stock | No | No | No |
+| Verify bag labels | Facility receipt | Choose own labels | Assigned pickup | Scoped facility receipt | No |
+| Request evidence corrections | Submitted pickups | No | No | Pickup review tab and client scope | No |
+| View prior pickup evidence | All | Own only | Assigned only | Pickup review tab and client scope | No |
 | Public signup | No | Pending account only | No | No | No |
 | View/manage client accounts | All clients | Own account | No | Assigned clients, read only | Assigned clients, read only |
 | Submit Form 1–5 | No | Own organization | No | No | No |

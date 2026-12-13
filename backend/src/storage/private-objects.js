@@ -26,7 +26,8 @@ export function signS3Request({ method, key, body = Buffer.alloc(0), mimeType, n
   const canonicalRequest = [method, url.pathname, '', canonicalHeaders, signedHeaders, payloadHash].join('\n');
   const scope = `${date}/${config.region}/s3/aws4_request`;
   const stringToSign = ['AWS4-HMAC-SHA256', normalizedTime, scope, hash(canonicalRequest)].join('\n');
-  const signature = hmac(hmac(hmac(hmac(`AWS4${config.secretKey}`, date), config.region), 's3'), 'aws4_request', 'hex');
+  const signingKey = hmac(hmac(hmac(hmac(`AWS4${config.secretKey}`, date), config.region), 's3'), 'aws4_request');
+  const signature = hmac(signingKey, stringToSign, 'hex');
   headers.authorization = `AWS4-HMAC-SHA256 Credential=${config.accessKey}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
   return { url, headers, body, stringToSign };
 }
@@ -34,7 +35,7 @@ export function signS3Request({ method, key, body = Buffer.alloc(0), mimeType, n
 async function requestObject(method, key, body, mimeType) {
   if (!env.storage.bucket || !env.storage.endpoint || !env.storage.accessKey || !env.storage.secretKey) throw Object.assign(new Error('Private object storage is not configured.'), { status: 503 });
   const signed = signS3Request({ method, key, body: body || Buffer.alloc(0), mimeType });
-  const response = await fetch(signed.url, { method, headers: signed.headers, body: method === 'GET' || method === 'DELETE' ? undefined : body, signal: AbortSignal.timeout(12000) }).catch(() => null);
+  const response = await fetch(signed.url, { method, headers: signed.headers, body: method === 'GET' || method === 'DELETE' ? undefined : body, redirect: 'error', signal: AbortSignal.timeout(12000) }).catch(() => null);
   if (!response || !response.ok) throw Object.assign(new Error('Private object storage request failed.'), { status: 503, code: 'OBJECT_STORAGE_UNAVAILABLE' });
   return response;
 }
