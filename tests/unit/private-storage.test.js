@@ -14,6 +14,17 @@ test('S3-compatible signing is stable for a fixed request and rejects unsafe sto
   assert.equal(first.url.href, 'https://objects.example.test/swm-private/123e4567-e89b-12d3-a456-426614174000.pdf');
   assert.equal(first.headers.authorization, second.headers.authorization);
   assert.match(first.headers.authorization, /^AWS4-HMAC-SHA256 Credential=synthetic-access\//);
+  // Fixed synthetic SigV4 vectors calculated independently with Python hmac.
+  // Repeating the same request alone cannot detect a missing final HMAC.
+  for (const [method, body, signature] of [
+    ['PUT', options.body, 'bc4b5b37e0b9025d5c4592c20982e7c3b4e7826a17690ef72f179747cc8ebf26'],
+    ['PUT', Buffer.from('%PDF-edited'), 'ecc1563ab7571e35db3a8468ff0d0fb1dea90f7aa85b436e736f968a973e185b'],
+    ['GET', undefined, '7441eca1bfe067fef2b22c6bb934d9318fdaf43cea5ba24458aa730aebd1022a'],
+    ['DELETE', undefined, '701352e11221adb7b6f0abd926057bf1c85628d28f5e6411ff5a2a34c6018ffe'],
+  ]) {
+    const signed = storage.signS3Request({ ...options, method, body });
+    assert.ok(signed.headers.authorization.endsWith('Signature=' + signature), method + ' must sign the complete request');
+  }
   assert.throws(() => storage.signS3Request({ ...options, key: '../private.pdf' }), /Invalid private object key/);
   assert.throws(() => storage.signS3Request({ ...options, config: { ...config, endpoint: 'http://objects.example.test' } }), /requires HTTPS/);
 });
