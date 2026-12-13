@@ -2,7 +2,16 @@
 
 This document tracks implementation of the owner-supplied master requirements. A feature is not called accepted until its runtime and database-dependent paths have been exercised against an isolated staging database.
 
-## Isolated acceptance on 2026-12-13
+The [remaining work checklist](operations/remaining-work.md) separates code gaps, release checks and recommended additions. A green readiness response does not establish full acceptance.
+
+## Pickup evidence and tracking follow-up on 2026-12-13
+
+- All 80 Node 24 tests and the Vite production build passed. The application dependency audit reported zero vulnerabilities. The Docker image build still needs verification.
+- The expanded [staging suite](operations/staging-acceptance.md) passed 145 HTTP checks and 78 Chrome viewport checks across the five roles. These totals include the earlier workflow. The run covered per-source quantity limits, out-of-area review, access to original and GPS-stamped evidence, the pickup timeline, admin and supervisor maps, and revocation of tracking on driver sign-out.
+- The suite rolled back its transaction. An independent count across all 37 staging tables found eight default categories and zero other rows. No temporary upload directories remained. GPS and mail were simulated and files used temporary storage.
+- This branch needs no new database migration. After rollout, recipients with an outstanding pickup code will need a fresh code because verification now includes the intended contact. No production rollout was performed in this check.
+
+## Earlier isolated acceptance on 2026-12-13
 
 - The [staging suite](operations/staging-acceptance.md) connected over verified TLS to `swm_portal_stage_6fb16081`. It passed 121 HTTP checks with the real session store and five synthetic roles. A single outer transaction rolled back, the suite checked for leftover fixture accounts, and temporary uploads were removed. The public Render pages `/ready` and `/login` returned HTTP 200 in a separate read-only check. Render reported ready.
 - The first headless Chrome pass found five horizontal overflow cases across reports, audit, evidence and client profile. After the layout changes all 78 checks passed at 360, 768 and 1366 pixels. The test covered login, sign-up, 15 admin pages, six client pages and the driver, supervisor and municipal workspaces. It checked uncaught page errors, HTTP responses and page width. It did not measure visual quality or replace device testing.
@@ -58,7 +67,7 @@ This document tracks implementation of the owner-supplied master requirements. A
 - [x] Verify staging readiness through migration 015 and run the schema-dependent routes. The existing staging database was reused. No production migrations were run.
 - [ ] Confirm verified email delivery, private object upload/download across redeploy, opt-in reminder scheduling/retries, backup and restore, and service readiness on staging.
 - [x] Verify supervisor pickup scheduling, facility-scoped MRF operations and ledger report reconciliation in TiDB staging.
-- [x] Document 99 paths and 108 operations with distinct operation IDs in OpenAPI. The latest addition lets a client request a verification link for the approved primary contact. The role guide and cost worksheet are in `docs/operations/`.
+- [x] Document 100 paths and 109 operations with distinct operation IDs in OpenAPI, including the pickup timeline and the optional GPS-stamped photo copy. The role guide and cost worksheet are in `docs/operations/`.
 - [x] Verify the browser workflow across five roles on staging, including keyboard login and mobile, tablet and laptop layout checks.
 - [x] Repeat the build and focused unit verification using required Node 24 runtime.
 - [x] Split frontend vendor chunks to remove the large main-chunk warning.

@@ -207,8 +207,18 @@ async function journey() {
   const proof = { allocations: [{ dailyLogId, collectedWeightKg: 10 }], gpsLat: point.latitude,
     gpsLng: point.longitude, gpsAccuracyM: point.accuracy, gpsCapturedAt: new Date().toISOString(), vendorName: 'Test recycler' };
   await phone(pickup + '/submit', 'POST', proof, 422);
+  await phone(pickup + '/photo', 'POST', png.subarray(0, 20), 422, metadata({}));
   await phone(pickup + '/photo', 'POST', png, 201, metadata({}));
+  const evidence = 'pickup-evidence/' + pickupId;
+  await admin(evidence + '/photo?copy=stamped', 'GET', undefined, 409);
   assert.equal((await phone(pickup + '/submit', 'POST', proof)).status, 'driver_picked');
+  assert.deepEqual(await client(evidence + '/photo'), png);
+  const stamped = await supervisor(evidence + '/photo?copy=stamped');
+  assert.equal(stamped.subarray(0, 3).toString('hex'), 'ffd8ff');
+  assert.deepEqual(await admin(evidence + '/photo'), png);
+  await municipal(evidence + '/photo?copy=stamped', 'GET', undefined, 404);
+  await municipal(evidence + '/timeline', 'GET', undefined, 404);
+  assert.ok((await supervisor(evidence + '/timeline')).events.some(event => event.label === 'Collection reported'));
   await supervisor('staff/pickup-reviews');
   await supervisor('staff/pickup-reviews/' + pickupId, 'PATCH', { decision: 'reviewed' });
   const receipt = 'clients/me/pickups/' + pickupId;
@@ -272,6 +282,10 @@ async function journey() {
   assert.equal(Number(report.quantitiesKg.dispatchedKg), 3);
   assert.equal(Number(report.quantitiesKg.processingLossKg), 1);
   assert.deepEqual(report.reconciliation, []);
+  const history = (await client(evidence + '/timeline')).events;
+  assert.equal(history[0].label, 'Pickup requested');
+  assert.equal(history.at(-1).label, 'Received at MRF');
+  assert.equal(history.at(-1).weightKg, 10);
   console.log('MRF scope, receipt, quality, mass balance, dispatch, recycler and municipal reconciliation passed');
 
   const doc = await client('clients/me/statutory-documents', 'POST', png, 201, metadata({
@@ -298,10 +312,36 @@ async function journey() {
   await admin('admin/compliance/run', 'POST', {});
   assert.equal((await admin('admin/compliance/run', 'POST', {})).skipped, true);
   await client('notifications/me');
+  const additionalLogs = [];
+  for (const measuredWeightKg of [3, 2]) {
+    const row = await client('clients/me/daily-waste-logs', 'POST', { disclosureId, measuredOn: today, measuredWeightKg });
+    additionalLogs.push({ dailyLogId: row.id, requestedWeightKg: measuredWeightKg });
+  }
+  const second = await client('clients/me/pickups', 'POST', { allocations: additionalLogs }, 201);
+  await supervisor('staff/pickup-assignments/' + second.id, 'PATCH', assign);
+  const deviceLogin = await session()('auth/mobile/login', 'POST', credentials(driverAccount));
+  const device = session(deviceLogin.accessToken);
+  const followUp = 'driver/pickups/' + second.id;
+  const share = await device(followUp + '/tracking/start', 'POST', { consent: true });
+  const liveSample = status => session()('location-ingest/' + share.sessionId, 'POST', { ...point, time: Date.now() }, status, { 'x-swm-tracking-token': share.uploadToken });
+  await liveSample(202);
+  await device(followUp + '/photo', 'POST', png, 201, metadata({}));
+  const record = weights => device(followUp + '/submit', 'POST', {
+    ...proof, gpsLat: 11.5, gpsCapturedAt: new Date().toISOString(),
+    allocations: additionalLogs.map(({ dailyLogId }, i) => ({ dailyLogId, collectedWeightKg: weights[i] })),
+  }, [201, 422]);
+  assert.equal((await record([4, 1])).error.code, 'SOURCE_WEIGHT_EXCEEDED');
+  assert.equal((await record([3, 2])).status, 'exception');
+  await supervisor('staff/pickup-reviews/' + second.id, 'PATCH', { decision: 'reviewed' }, 409);
+  await admin('admin/pickups/' + second.id + '/review', 'PATCH', { decision: 'reviewed' }, 409);
+  await supervisor('staff/pickup-reviews/' + second.id, 'PATCH', { decision: 'exception', remarks: 'Verify reported collection point.' });
+  console.log('Private original, stamped copy, timeline, source weight and exception checks passed');
   if (browserChecks) {
     const { checkPortal } = await import('./staging-browser.mjs');
     await checkPortal(origin, logins);
   }
+  await device('auth/mobile/logout', 'POST', {});
+  await liveSample(401);
   await admin('admin/users/' + clientId + '/status', 'PATCH', { status: 'disabled' });
   await client('auth/me', 'GET', undefined, 401);
   console.log('Forms 4 and 5, private files, reports, CSV, reminder idempotency and access revocation passed');
@@ -313,7 +353,7 @@ try {
   await journey();
   console.log(requests + ' HTTP checks passed');
 } catch (error) {
-  console.error('Failed after', requests, 'requests:', error.code === 'ERR_ASSERTION' ? error.message : error.code || error.name, error.stack?.split('\n').find(line => line.includes('staging-acceptance.mjs:')));
+  console.error('Failed after', requests, 'requests:', error.code === 'ERR_ASSERTION' ? error.message : error.code || error.name, error.stack?.split('\n').filter(line => /staging-(acceptance|browser)\.mjs:/.test(line)).slice(0, 3));
   process.exitCode = 1;
 } finally {
   globalThis.fetch = http;

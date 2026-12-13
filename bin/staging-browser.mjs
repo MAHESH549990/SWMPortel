@@ -57,10 +57,25 @@ export async function checkPortal(origin, accounts) {
       await page.waitForURL(origin + paths[0]);
       for (const path of paths) {
         current = path;
+        if (path.endsWith('/daily-waste-logs') || path.endsWith('/pickup-tracking') || role === 'supervisor') {
+          console.log('Checking interactive controls on', role, path);
+        }
         if (path !== paths[0]) await page.goto(origin + path);
         await page.waitForLoadState('networkidle');
         await page.locator('h1').first().waitFor();
         assert.equal(new URL(page.url()).pathname, path);
+        if (path === '/admin/pickup-tracking' || role === 'supervisor') {
+          await page.locator('.position-map .leaflet-overlay-pane path').first().waitFor();
+          await page.getByRole('button', { name: 'Fit pickup area' }).click();
+          await page.locator('.position-details').getByText(/Reported accuracy/).waitFor();
+        }
+        if (path.endsWith('/daily-waste-logs')) {
+          await page.getByLabel('Pickup status').selectOption('completed');
+          await page.getByRole('button', { name: 'View timeline' }).click();
+          await page.getByRole('dialog').getByText(/Received at MRF/).waitFor();
+          await page.keyboard.press('Escape');
+          await page.getByRole('button', { name: 'Clear filter' }).click();
+        }
         await checkLayout(page, role + ' ' + path);
       }
       await context.close();

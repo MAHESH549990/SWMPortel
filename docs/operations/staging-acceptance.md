@@ -16,6 +16,8 @@ The optional `--browser` flag requires an installed Google Chrome. It opens a di
 
 The test generates five roles, approves a profile and a stream, verifies the primary contact, logs 10 kg, assigns a pickup, simulates driver GPS, uploads a sample photo and tests supervisor review. It tests recipient code delivery failure, expiry, incorrect entry and replay. Processing 5 kg into 4 kg recovered material followed by 3 kg dispatched must leave 6 kg. It checks the municipal summary, reports, statutory documents, evidence, exports, reminder deduplication and account revocation.
 
+After the 10 kg workflow, the runner requests a second pickup from 3 kg and 2 kg source records. A 4 kg and 1 kg submission must fail despite its matching total. A correct weight outside the approved area must go to exception review. The browser checks the map for admin and supervisor, filters the history, opens a completed pickup timeline and closes it with Escape. After driver sign-out the previous upload token must fail.
+
 The test uses a single database connection with an outer transaction and per-request savepoints. It rolls back on success or failure and checks for leftover fixture accounts. Auto-increment sequences may advance. Private files go to a temporary directory and email delivery is simulated in memory. No messages are sent. The run does not exercise concurrent database transactions, cloud storage durability, real provider delivery, AI requests or native phone permissions.
 
 Before release, verify real delivery to an approved test mailbox, private object retrieval after a redeploy, a backup restore, and a signed app on both phone platforms. A successful `/ready` is only a schema and connectivity check.

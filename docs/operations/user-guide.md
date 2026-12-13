@@ -27,7 +27,15 @@ The portal records measured dates and presents business dates in India Standard 
 - Open the assigned request, verify the source, and enter actual per-source weights and the collection details requested by the form.
 - Start location sharing only for an assigned pickup. Keep the pickup page open for web tracking. The companion app requests separate permission for background updates. An administrator or assigned supervisor can check the most recent location and the time it was captured. A stale point cannot establish where a vehicle is now.
 - Select **Stop sharing** when finished. The mobile app keeps this control available after sign-in expires. If offline, retry when connected to confirm the server has stopped accepting updates. Physical phone testing is still required before relying on locked-screen tracking.
+- Explicit driver sign-out pauses that driver's active pickup sharing sessions on all devices. Start again with consent on the relevant pickup.
 - Attach the requested pickup photo and submit. Keep the device online until the submission is confirmed. Do not submit a second copy just because the page is still responding; refresh and check the request status first.
+
+## Check a collection
+
+- Use **Pickup status** to narrow the loaded requests or assignments. **View timeline** shows the recorded collection events in India time. The owning client and administrator can see the receipt weight after facility intake. A completed client confirmation can precede the MRF receipt.
+- **Original photo** opens the private upload. **GPS copy** generates a separate JPEG after the driver submits the measured collection. Its time comes from the GPS reading, which can differ from the photograph time. The server checks the original byte count and checksum on each read.
+- The pickup map displays the latest consented position, accuracy radius and the current approved site boundary. A supervisor must have assignment permission and client scope. Select a different driver or use **Fit pickup area** to restore the view. The geographic grid works without an external tile provider. An administrator who opens the separate street map link shares the selected coordinates with OpenStreetMap.
+- Record at most three decimal places in kilograms. An excess against any one source is rejected. An underweight report or a location outside the approved area requires exception review. Do not invent a matching quantity to get past a review.
 
 ## Supervisor and municipal workspaces
 
