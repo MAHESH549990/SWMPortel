@@ -88,7 +88,7 @@ router.post('/me/pickups/:pickupId/confirmation-code', requireUser, requireRole(
     );
     if (!contact?.email) {
       await connection.rollback();
-      return res.status(409).json({ error: { code: 'VERIFIED_RECIPIENT_REQUIRED', message: 'A verified primary contact email is required before a pickup can be confirmed.' } });
+      return res.status(409).json({ error: { code: 'VERIFIED_RECIPIENT_REQUIRED', message: 'Open Company profile and verify your primary contact email before requesting a pickup code.' } });
     }
     const [[rate]] = await connection.execute(
       `SELECT COUNT(*) AS recent_count, MAX(created_at) AS last_created_at
@@ -177,7 +177,7 @@ router.patch('/me/pickups/:pickupId/confirm', requireUser, requireRole('client')
         return res.status(409).json({ error: { code: 'PICKUP_CODE_REQUIRED', message: 'Request a new recipient confirmation code before confirming this pickup.' } });
       }
       if (!matchesPickupConfirmationCode(parsed.data.code, challenge.token_hash, env.session.secret)) {
-        await connection.execute('UPDATE auth_challenges SET attempts=attempts+1, consumed_at=IF(attempts+1>=5,UTC_TIMESTAMP(),consumed_at) WHERE id=?', [challenge.id]);
+        await connection.execute('UPDATE auth_challenges SET consumed_at=IF(attempts>=4,UTC_TIMESTAMP(),consumed_at), attempts=attempts+1 WHERE id=?', [challenge.id]);
         await connection.commit();
         return res.status(422).json({ error: { code: 'PICKUP_CODE_INVALID', message: 'The confirmation code is incorrect or expired.' } });
       }

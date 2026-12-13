@@ -143,7 +143,9 @@ export function createApp() {
     res.json({ status: 'ready' });
   });
 
-  app.use(session({
+  // The SPA and its assets contain no account data. Only API requests
+  // need to load or refresh a session in TiDB.
+  app.use('/api', session({
     name: 'swm.sid',
     secret: env.session.secret,
     store: new MySqlSessionStore(),
@@ -166,8 +168,20 @@ export function createApp() {
     legacyHeaders: false,
     message: { error: { code: 'RATE_LIMITED', message: 'Too many requests. Wait a few minutes and try again.' } },
   });
-  app.use('/api/v1/auth', authLimiter, authRoutes);
+  // Page reloads and CSRF reads should never exhaust the sign-in budget
+  // for other people using the same office connection.
+  const sessionReadLimiter = rateLimit({
+    windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false,
+    message: { error: { code: 'RATE_LIMITED', message: 'Too many session checks. Try again shortly.' } },
+  });
+  app.use('/api/v1/auth', (req, res, next) => {
+    const limiter = ['GET', 'HEAD'].includes(req.method) ? sessionReadLimiter : authLimiter;
+    return limiter(req, res, next);
+  }, authRoutes);
   app.use('/api/v1/notifications', notificationRoutes);
+  // The MRF router authorizes both admins and scoped supervisors. Mount
+  // it before the admin-only catch-all so its scope checks can run.
+  app.use('/api/v1/admin/mrf', adminMrfRoutes);
   app.use('/api/v1/admin', adminRoutes);
   app.use('/api/v1/admin/insights', adminInsightsRoutes);
   app.use('/api/v1/admin/staff-access', adminAccessRoutes);
@@ -178,7 +192,6 @@ export function createApp() {
   app.use('/api/v1/admin/documents', adminDocumentRoutes);
   app.use('/api/v1/document-files', documentFileRoutes);
   app.use('/api/v1/admin/pickups', adminPickupRoutes);
-  app.use('/api/v1/admin/mrf', adminMrfRoutes);
   app.use('/api/v1/driver/pickups', driverPickupRoutes);
   app.use('/api/v1/location-ingest', driverLocationIngestRoutes);
   app.use('/api/v1/pickup-evidence', pickupEvidenceRoutes);

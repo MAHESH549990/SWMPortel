@@ -26,6 +26,15 @@ test('liveness and protected role routes work without opening an unauthenticated
     const ingest = await fetch(`http://127.0.0.1:${address.port}/api/v1/location-ingest/1`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
     assert.equal(ingest.status, 401, 'native location ingestion must reject an absent capability before database access');
     assert.equal((await ingest.json()).error.code, 'TRACKING_TOKEN_INVALID');
+    const auth = `http://127.0.0.1:${address.port}/api/v1/auth`;
+    for (let i = 0; i < 32; i++) {
+      const me = await fetch(auth + '/me');
+      assert.equal(me.status, 401);
+      await me.text();
+    }
+    const contact = await fetch(auth + '/contact-verification/request', { method: 'POST' });
+    assert.equal(contact.status, 401, 'session checks must not consume the sign-in budget');
+    assert.equal((await contact.json()).error.code, 'AUTH_REQUIRED');
   } finally {
     server.closeAllConnections();
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

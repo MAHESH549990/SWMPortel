@@ -58,7 +58,8 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | GET | `/api/v1/auth/csrf` | Public session | Issue the session CSRF token |
 | POST | `/api/v1/auth/mobile/login` | Public + rate limits | Create a short-lived bearer session for an active driver; the returned token is stored only as a keyed hash on the server |
 | POST | `/api/v1/auth/mobile/logout` | Active driver + bearer token | Revoke the current driver mobile session |
-| POST | `/api/v1/auth/email-verification/complete` | Public + CSRF | Complete email verification |
+| POST | `/api/v1/auth/contact-verification/request` | Client + CSRF | Send a verification link to the approved Form 1 primary email |
+| POST | `/api/v1/auth/email-verification/complete` | Public + CSRF | Verify the account or primary contact named by the single-use link |
 | POST | `/api/v1/auth/email-verification/request` | Public + CSRF | Request an email verification link |
 | POST | `/api/v1/auth/login` | Public + CSRF + rate limits | Authenticate active account and rotate session |
 | POST | `/api/v1/auth/logout` | Signed in + CSRF | Revoke current session |

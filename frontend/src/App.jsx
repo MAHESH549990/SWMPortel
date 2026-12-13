@@ -152,14 +152,14 @@ function AccountRecoveryPage({ mode }) {
   const isVerify = mode === 'verify';
   const actionName = isVerify ? 'Verify email' : isReset ? 'Reset password' : 'Send recovery link';
 
-  useEffect(() => {
-    if (!isVerify || !token) return;
-    let cancelled = false;
-    apiMutate('/api/v1/auth/email-verification/complete', 'POST', { token })
-      .then((response) => { if (!cancelled) setFlash({ type: 'success', text: response.message }); })
-      .catch((error) => { if (!cancelled) setFlash({ type: 'error', text: error.message }); });
-    return () => { cancelled = true; };
-  }, [isVerify, token]);
+  async function verifyEmail() {
+    setBusy(true);
+    try {
+      const result = await apiMutate('/api/v1/auth/email-verification/complete', 'POST', { token });
+      setFlash({ type: 'success', text: result.message });
+    } catch (err) { setFlash({ type: 'error', text: err.message }); }
+    finally { setBusy(false); }
+  }
 
   async function submit(event) {
     event.preventDefault(); setFlash(null);
@@ -176,7 +176,10 @@ function AccountRecoveryPage({ mode }) {
 
   return <AuthFrame mode={isReset ? 'signup' : 'login'}>
     <Flash flash={flash}/>
-    {isVerify && token ? <div className="auth-result"><h2>Verifying your address</h2><p>We are checking the secure link. This link can only be used once.</p></div> :
+    {isVerify && token ? <div className="auth-result">
+      {flash?.type !== 'success' && <><p>Confirm that you received this link at your email address.</p>
+        <button type="button" className="button button-dark button-wide" disabled={busy} onClick={verifyEmail}>{busy ? 'Verifying…' : 'Verify email'}</button></>}
+    </div> :
       <form className="auth-form" onSubmit={submit}>
         <div className="auth-form-bottom"><span>{isVerify ? 'Confirm your organization email' : isReset ? 'Choose a new account password' : 'Recover access to your account'}</span></div>
         {!isReset && <label className="field"><span>Work email</span><span className="input-wrap"><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required maxLength={190}/></span></label>}
@@ -1105,7 +1108,7 @@ function DriverPickupCard({ pickup, onSubmitted }) {
       <div className="driver-location-actions"><button type="button" className="button button-outline" onClick={captureLocation} disabled={busy || !consent}>{location ? 'Refresh one-time location' : 'Share current location'}</button><span>{location ? `Location captured · ±${Math.round(location.gpsAccuracyM)} m accuracy` : 'Location is required for submission'}</span></div>
       {error && <Flash flash={{ type: 'error', text: error }}/>}
       <div className="driver-photo-upload"><label className="profile-field"><span>Pickup photo <b>*</b><small>JPEG, PNG or WebP · up to 5 MB</small></span><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => setPhotoFile(event.target.files?.[0] || null)} disabled={busy || uploadingPhoto || photoUploaded}/></label>{photoUploaded ? <div className="driver-upload-status"><span>Private photo attached</span><a href={`/api/v1/pickup-evidence/${pickup.id}/photo`} target="_blank" rel="noreferrer">Open photo</a></div> : <button type="button" className="button button-outline" onClick={uploadPhoto} disabled={busy || uploadingPhoto || !photoFile}>{uploadingPhoto ? 'Uploading securely…' : 'Upload private photo'}</button>}</div>
-      <div className="driver-evidence-notice">Recipient OTP delivery is not configured. This record will remain unconfirmed and cannot close until client confirmation is available.</div>
+      <div className="driver-evidence-notice">After review, the client confirms the collected weight or reports a discrepancy. The pickup stays open until confirmation.</div>
       <button className="button button-green" disabled={busy || !location || !photoUploaded}>{busy ? 'Saving collection…' : 'Submit collection details'} <Icon name="check" size={14}/></button>
     </form>}
   </article>;
@@ -1181,6 +1184,15 @@ const blankProfile = () => ({ companyName: '', address: '', geofence: { minLat: 
 
 function ClientProfilePage() {
   const [profile, setProfile] = useState(blankProfile);
+  const [primary, setPrimary] = useState(null);
+  async function requestVerification() {
+    setBusy(true);
+    try {
+      const result = await apiMutate('/api/v1/auth/contact-verification/request', 'POST', {});
+      setFlash({ type: 'success', text: result.message });
+    } catch (err) { setFlash({ type: 'error', text: err.message }); }
+    finally { setBusy(false); }
+  }
   const [form1Fields, setForm1Fields] = useState([]);
   const [profileStatus, setProfileStatus] = useState('not_started');
   const [reviewMessage, setReviewMessage] = useState('');
@@ -1196,6 +1208,7 @@ function ClientProfilePage() {
     try {
       const response = await apiGet('/api/v1/clients/me/profile');
       setForm1Fields(response.data.fields || []);
+      setPrimary(response.data.profile?.contacts?.[0] ?? null);
       if (response.data.profile) {
         const p = response.data.profile;
         const rejected = response.data.lastReview?.status === 'rejected' ? response.data.lastReview.proposed_profile : null;
@@ -1229,7 +1242,13 @@ function ClientProfilePage() {
     {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>}{error && <Flash flash={{ type: 'error', text: error }}/>}
     {pending && <div className="profile-notice"><b>In review</b><span>Your {pending.request_type === 'initial' ? 'initial profile' : 'requested changes'} was sent for review on {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(pending.created_at))}. You can continue once a reviewer responds.</span></div>}
     {lastReview?.status === 'rejected' && !pending && <div className="profile-notice profile-returned"><b>Reviewer response</b><span>{lastReview.review_remarks || reviewMessage || 'Please review and resubmit your company details.'}</span></div>}
-    <form className="profile-form" onSubmit={(event) => { event.preventDefault(); save(status === 'not_started' || status === 'draft' ? 'submit' : 'submit'); }}>
+    {status === 'approved' && <div className="profile-notice">
+      <b>Pickup confirmation email</b>
+      {!primary?.email ? <span>Add an email for your primary contact and submit the change for review.</span> :
+        <><span>{primary.email} · {primary.emailVerified ? 'Verified' : 'Verify this approved address to receive pickup codes.'}</span>
+          {!primary.emailVerified && <button className="button button-outline" type="button" disabled={busy} onClick={requestVerification}>Send verification link</button>}</>}
+    </div>}
+    <form className="profile-form" onSubmit={(event) => { event.preventDefault(); save('submit'); }}>
       <section className="profile-section"><div className="profile-section-head"><span>01</span><div><h2>Company and facility</h2><p>Registered organization and operating location</p></div></div><div className="profile-fields">
         <label className="profile-field"><span>Company name <b>*</b></span><input value={profile.companyName} onChange={(e) => setField('companyName', e.target.value)} maxLength={190} required disabled={Boolean(pending)}/></label>
         <label className="profile-field profile-span"><span>Facility address <b>*</b></span><textarea value={profile.address} onChange={(e) => setField('address', e.target.value)} rows="3" maxLength={5000} required disabled={Boolean(pending)}/></label>

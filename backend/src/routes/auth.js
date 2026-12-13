@@ -33,7 +33,7 @@ const emailLink = (path, token) => `${env.appUrl.replace(/\/$/, '')}${path}?toke
 async function issueChallenge(connection, { userId, purpose, rawToken, lifetimeMinutes, resourceId = null }) {
   const safeLifetime = Number.isInteger(lifetimeMinutes) ? Math.min(1440, Math.max(1, lifetimeMinutes)) : 30;
   const digest = tokenDigest(rawToken);
-  await connection.execute('UPDATE auth_challenges SET consumed_at=UTC_TIMESTAMP() WHERE user_id=? AND purpose=? AND consumed_at IS NULL', [userId, purpose]);
+  await connection.execute('UPDATE auth_challenges SET consumed_at=UTC_TIMESTAMP() WHERE user_id=? AND purpose=? AND resource_id <=> ? AND consumed_at IS NULL', [userId, purpose, resourceId]);
   const [result] = await connection.execute(
     `INSERT INTO auth_challenges (user_id,purpose,resource_id,token_hash,expires_at) VALUES (?,?,?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL ${safeLifetime} MINUTE))`,
     [userId, purpose, resourceId, digest],
@@ -243,19 +243,68 @@ router.post('/email-verification/request', requireCsrf, async (req, res, next) =
   } catch (error) { next(error); }
 });
 
+// Account verification has no resource. A pickup contact link is valid only
+// for the specific approved contact row, which is replaced on profile edits.
+router.post('/contact-verification/request', requireUser, requireRole('client'), requireCsrf, async (req, res, next) => {
+  if (!env.email.enabled) return res.status(503).json({ error: { code: 'EMAIL_DELIVERY_DISABLED', message: 'Email delivery is unavailable. Contact your administrator.' } });
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [[contact]] = await connection.execute(
+      `SELECT c.id,c.email,c.email_verified_at FROM client_profile_contacts c
+       JOIN client_profiles p ON p.id=c.profile_id
+       WHERE p.client_user_id=? AND p.onboarding_status='approved' AND c.contact_order=1 FOR UPDATE`, [req.user.id],
+    );
+    if (!contact?.email || contact.email_verified_at) {
+      await connection.rollback();
+      return res.status(409).json({ error: { code: 'CONTACT_UNAVAILABLE', message: 'Check the approved primary email and its verification status in your company profile.' } });
+    }
+    const [[rate]] = await connection.execute(
+      "SELECT COUNT(*) AS total FROM auth_challenges WHERE user_id=? AND purpose='email_verification' AND resource_id IS NOT NULL AND created_at>UTC_TIMESTAMP()-INTERVAL 15 MINUTE", [req.user.id],
+    );
+    if (Number(rate.total) >= 3) {
+      await connection.rollback();
+      return res.status(429).json({ error: { code: 'CONTACT_RATE_LIMIT', message: 'Wait 15 minutes before requesting another contact link.' } });
+    }
+    const token = randomBytes(32).toString('base64url');
+    const challengeId = await issueChallenge(connection, { userId: req.user.id, purpose: 'email_verification', resourceId: contact.id, rawToken: token, lifetimeMinutes: 30 });
+    await enqueueEmail(connection, {
+      eventKey: `contact-verify:${challengeId}`, to: contact.email, subject: 'Confirm your pickup contact email',
+      text: `Confirm this address to receive SWM pickup codes. Open this link within 30 minutes: ${emailLink('/verify-email', token)}\n\nIf you are not the pickup contact, ignore this message.`,
+    });
+    await connection.commit();
+    res.status(202).json({ data: null, message: 'Verification email queued. The primary contact has 30 minutes to confirm the link.' });
+  } catch (error) { await connection.rollback(); next(error); }
+  finally { connection.release(); }
+});
+
 router.post('/email-verification/complete', requireCsrf, async (req, res, next) => {
   const parsed = tokenSchema.safeParse(req.body);
   if (!parsed.success) return res.status(422).json({ error: { code: 'INVALID_VERIFICATION', message: 'The verification link is invalid or expired.' } });
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    const [[challenge]] = await connection.execute("SELECT id,user_id FROM auth_challenges WHERE purpose='email_verification' AND token_hash=? AND consumed_at IS NULL AND attempts<5 AND expires_at>UTC_TIMESTAMP() FOR UPDATE", [tokenDigest(parsed.data.token)]);
+    const [[challenge]] = await connection.execute("SELECT id,user_id,resource_id FROM auth_challenges WHERE purpose='email_verification' AND token_hash=? AND consumed_at IS NULL AND attempts<5 AND expires_at>UTC_TIMESTAMP() FOR UPDATE", [tokenDigest(parsed.data.token)]);
     if (!challenge) { await connection.rollback(); return res.status(400).json({ error: { code: 'VERIFICATION_EXPIRED', message: 'This verification link is invalid or expired. Request a new one.' } }); }
-    await connection.execute('UPDATE users SET email_verified_at=UTC_TIMESTAMP() WHERE id=?', [challenge.user_id]);
+    const isContact = challenge.resource_id != null;
+    if (isContact) {
+      const [result] = await connection.execute(
+        `UPDATE client_profile_contacts SET email_verified_at=UTC_TIMESTAMP()
+         WHERE id=? AND contact_order=1 AND email IS NOT NULL AND email_verified_at IS NULL
+           AND profile_id IN (SELECT id FROM client_profiles WHERE client_user_id=? AND onboarding_status='approved')`,
+        [challenge.resource_id, challenge.user_id],
+      );
+      if (!result.affectedRows) {
+        await connection.rollback();
+        return res.status(400).json({ error: { code: 'CONTACT_CHANGED', message: 'This contact link is no longer current. Request another from the company profile.' } });
+      }
+    } else {
+      await connection.execute('UPDATE users SET email_verified_at=UTC_TIMESTAMP() WHERE id=?', [challenge.user_id]);
+    }
     await connection.execute('UPDATE auth_challenges SET consumed_at=UTC_TIMESTAMP() WHERE id=?', [challenge.id]);
-    await connection.execute('INSERT INTO audit_events (actor_user_id,target_user_id,event_type,details,request_id) VALUES (?,?,?,JSON_OBJECT(),?)', [challenge.user_id, challenge.user_id, 'account.email_verified', req.requestId]);
+    await connection.execute('INSERT INTO audit_events (actor_user_id,target_user_id,event_type,details,request_id) VALUES (?,?,?,JSON_OBJECT(),?)', [challenge.user_id, challenge.user_id, isContact ? 'client.primary_contact_verified' : 'account.email_verified', req.requestId]);
     await connection.commit();
-    res.json({ data: null, message: 'Your email address is verified.' });
+    res.json({ data: null, message: isContact ? 'The primary email is verified for pickup codes.' : 'Your email address is verified.' });
   } catch (error) { await connection.rollback(); next(error); }
   finally { connection.release(); }
 });

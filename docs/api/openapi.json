@@ -13675,11 +13675,42 @@
         }
       }
     },
+    "/api/v1/auth/contact-verification/request": {
+      "post": {
+        "operationId": "post_api_v1_auth_contact_verification_request",
+        "summary": "Request verification of the approved primary pickup contact",
+        "description": "The server selects the current primary contact on the signed-in client's approved Form 1. Links expire after 30 minutes. A new link replaces the prior link for that contact.",
+        "tags": ["Authentication"],
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Verification email queued.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/LogoutResponse" } }
+            }
+          },
+          "401": { "description": "Sign in first." },
+          "403": { "description": "Client account required." },
+          "409": { "description": "No approved primary address needs verification." },
+          "419": { "description": "CSRF token missing or invalid." },
+          "429": { "description": "Three requests per 15 minutes allowed." },
+          "503": { "description": "Email delivery is disabled." }
+        }
+      }
+    },
     "/api/v1/auth/email-verification/complete": {
       "post": {
         "operationId": "post_api_v1_auth_email_verification_complete",
         "summary": "Complete email verification",
-        "description": "Access: Public + CSRF. ",
+        "description": "Requires CSRF and a single-use token. The link verifies either an account or its specified approved pickup contact. Replaced contacts cannot be verified with an old link.",
         "tags": [
           "Authentication"
         ],
