@@ -99,7 +99,8 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | GET | `/api/v1/notifications/me` | Signed in | Read the current user’s latest 50 notifications and unread count |
 | PATCH | `/api/v1/notifications/me/{id}/read` | Signed in + CSRF | Mark one owned notification as read |
 | PATCH | `/api/v1/notifications/me/read-all` | Signed in + CSRF | Mark the current user’s unread notifications as read |
-| GET | `/api/v1/pickup-evidence/{pickupId}/photo` | Pickup client, assigned driver, admin, or scoped supervisor with `pickup_review` | Stream a private photo after an ownership/scope check; access is audited |
+| GET | `/api/v1/pickup-evidence/{pickupId}/photo` | Pickup client, assigned driver, admin, or scoped supervisor with `pickup_review` | Verify the original checksum and audit access. Add `?copy=stamped` to render a JPEG with driver-reported GPS, client and IST time |
+| GET | `/api/v1/pickup-evidence/{pickupId}/timeline` | Pickup client, assigned driver, admin, or scoped supervisor with `pickup_review` | Read workflow event times. Client and admin also see the MRF receipt weight when available |
 | GET | `/api/v1/staff/clients` | Scoped supervisor/municipal staff | Read assigned client directory entries only |
 | GET | `/api/v1/staff/facilities` | Scoped supervisor/municipal staff | Read assigned MRF facility directory only |
 | GET | `/api/v1/staff/facilities/{facilityId}/movements` | Facility-scoped supervisor/municipal staff | Read assigned facility stock movements; out-of-scope facilities return not found |

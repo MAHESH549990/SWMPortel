@@ -9,6 +9,7 @@ import { requireCsrf } from '../middleware/csrf.js';
 import { driverPickupSubmissionSchema, driverTrackingStartSchema } from '../validators/pickup.js';
 import { hashTrackingToken } from '../services/driver-location.js';
 import { detectPrivateImage } from '../storage/image-validation.js';
+import { validPickupImage } from '../services/pickup-photo.js';
 import { removePrivatePhoto, savePrivatePhoto } from '../storage/private-photos.js';
 
 const router = Router();
@@ -126,6 +127,10 @@ router.post('/:pickupId/photo', requireCsrf, express.raw({ type: ['image/jpeg', 
     if (!pickup || pickup.status !== 'assigned') { await connection.rollback(); return res.status(404).json({ error: { code: 'PICKUP_NOT_ASSIGNABLE', message: 'This pickup is not assigned to your account or is no longer awaiting evidence.' } }); }
     const [[existing]] = await connection.execute('SELECT id FROM pickup_photos WHERE pickup_id=? FOR UPDATE', [pickupId]);
     if (existing) { await connection.rollback(); return res.status(409).json({ error: { code: 'PHOTO_ALREADY_UPLOADED', message: 'This pickup already has a photo. Contact an administrator if it needs correction.' } }); }
+    if (!await validPickupImage(req.body, detected.mime)) {
+      await connection.rollback();
+      return res.status(422).json({ error: { code: 'INVALID_PHOTO', message: 'Choose a readable, single-frame photograph up to 50 megapixels.' } });
+    }
     storageKey = await savePrivatePhoto(req.body, detected.extension);
     const sha256 = createHash('sha256').update(req.body).digest('hex');
     const [result] = await connection.execute(
@@ -168,8 +173,14 @@ router.post('/:pickupId/submit', requireCsrf, async (req, res, next) => {
     let collectedMilliKg = 0n;
     for (const source of sources) {
       const item = allocationMap.get(Number(source.daily_waste_log_id));
-      requestedMilliKg += BigInt(Math.round(Number(source.requested_weight_kg) * 1000));
-      collectedMilliKg += BigInt(Math.round(item.collectedWeightKg * 1000));
+      const requested = BigInt(Math.round(Number(source.requested_weight_kg) * 1000));
+      const collected = BigInt(Math.round(item.collectedWeightKg * 1000));
+      if (collected > requested) {
+        await connection.rollback();
+        return res.status(422).json({ error: { code: 'SOURCE_WEIGHT_EXCEEDED', message: 'Each collected weight must stay within its assigned source quantity.' } });
+      }
+      requestedMilliKg += requested;
+      collectedMilliKg += collected;
     }
     if (collectedMilliKg <= 0n) { await connection.rollback(); return res.status(422).json({ error: { code: 'INVALID_WEIGHT', message: 'Collected weight must be greater than zero.' } }); }
     const [[profile]] = await connection.execute('SELECT geofence_min_lat, geofence_min_lng, geofence_max_lat, geofence_max_lng FROM client_profiles WHERE client_user_id=? AND onboarding_status=\'approved\' LIMIT 1', [pickup.client_user_id]);

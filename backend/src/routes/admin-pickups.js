@@ -4,7 +4,8 @@ import { requireCsrf } from '../middleware/csrf.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
 import { pickupAssignmentSchema, pickupReviewSchema } from '../validators/pickup.js';
-import { getLatestPickupPoints } from '../services/pickup-location.js';
+import { approvedBounds, getLatestPickupPoints } from '../services/pickup-location.js';
+import { canAcceptPickup } from '../services/pickup-review.js';
 
 const router = Router();
 router.use(requireUser, requireRole('admin'));
@@ -53,10 +54,13 @@ router.get('/tracking', async (_req, res, next) => {
   try {
     const [rows] = await pool.execute(
       `SELECT s.id AS session_id,s.pickup_id,s.status AS tracking_status,s.started_at,s.last_location_at,
-        s.origin_geofence_status,p.status AS pickup_status,p.vehicle_number,c.name AS client_name,d.name AS driver_name
+        s.origin_geofence_status,p.status AS pickup_status,p.vehicle_number,c.name AS client_name,d.name AS driver_name,
+        cp.geofence_min_lat,cp.geofence_min_lng,cp.geofence_max_lat,cp.geofence_max_lng
        FROM pickup_location_tracking_sessions s JOIN pickups p ON p.id=s.pickup_id
        JOIN users c ON c.id=p.client_user_id JOIN users d ON d.id=s.driver_user_id
-       WHERE s.status IN ('active','paused')
+       LEFT JOIN client_profiles cp ON cp.client_user_id=p.client_user_id AND cp.onboarding_status='approved'
+       WHERE s.status IN ('active','paused') AND d.status='active' AND p.driver_user_id=s.driver_user_id
+         AND p.status IN ('assigned','driver_picked','exception','supervisor_reviewed')
        ORDER BY CASE WHEN s.status='active' THEN 0 ELSE 1 END,s.last_location_at DESC,s.id DESC LIMIT 200`,
     );
     const latestPoints = await getLatestPickupPoints(rows.map((row) => row.session_id));
@@ -69,6 +73,7 @@ router.get('/tracking', async (_req, res, next) => {
       vehicleNumber: row.vehicle_number, latitude: point?.latitude == null ? null : Number(point.latitude),
       longitude: point?.longitude == null ? null : Number(point.longitude), accuracyM: point?.accuracy_m == null ? null : Number(point.accuracy_m),
       capturedAt: point?.captured_at ?? null, geofenceStatus: point?.geofence_status ?? null,
+      approvedBounds: approvedBounds(row),
       };
     }) } });
   } catch (error) { next(error); }
@@ -110,8 +115,7 @@ router.patch('/:pickupId/review', requireCsrf, async (req, res, next) => {
   try {
     await connection.beginTransaction();
     const [[pickup]] = await connection.execute(
-      `SELECT p.id, p.client_user_id, p.status, s.gps_check, s.actual_weight_kg, s.client_confirmation_status, s.photo_status,
-        (SELECT COUNT(*) FROM pickup_photos ph WHERE ph.pickup_id=p.id) AS photo_count
+      `SELECT p.id, p.client_user_id, p.driver_user_id, p.status, s.gps_check, s.actual_weight_kg, s.client_confirmation_status, s.photo_status
        FROM pickups p JOIN pickup_driver_submissions s ON s.pickup_id=p.id WHERE p.id=? FOR UPDATE`,
       [pickupId],
     );
@@ -119,13 +123,7 @@ router.patch('/:pickupId/review', requireCsrf, async (req, res, next) => {
     let nextStatus = 'exception';
     let reviewStatus = 'exception';
     if (parsed.data.decision === 'reviewed') {
-      const [[weights]] = await connection.execute(
-        'SELECT COALESCE(SUM(requested_weight_kg),0) AS requested_kg, COALESCE(SUM(collected_weight_kg),0) AS collected_kg FROM pickup_log_allocations WHERE pickup_id=?',
-        [pickupId],
-      );
-      const requested = BigInt(Math.round(Number(weights.requested_kg) * 1000));
-      const collected = BigInt(Math.round(Number(weights.collected_kg) * 1000));
-      if (pickup.gps_check !== 'inside' || pickup.photo_status !== 'uploaded' || Number(pickup.photo_count) < 1 || requested !== collected) {
+      if (!await canAcceptPickup(connection, pickup)) {
         await connection.rollback();
         return res.status(409).json({ error: { code: 'PICKUP_REQUIRES_EXCEPTION', message: 'This pickup has a location, weight or photo discrepancy. Review it as an exception with a reason.' } });
       }

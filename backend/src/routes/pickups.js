@@ -9,6 +9,17 @@ import { sendEmail } from '../integrations/email.js';
 import { env } from '../config/env.js';
 
 const router = Router();
+async function verifiedRecipient(connection, userId, pickupId) {
+  const [[contact]] = await connection.execute(
+    `SELECT c.id,c.email FROM client_profile_contacts c
+     JOIN client_profiles p ON p.id=c.profile_id
+     WHERE p.client_user_id=? AND p.onboarding_status='approved'
+       AND c.contact_order=1 AND c.email_verified_at IS NOT NULL AND c.email IS NOT NULL
+     LIMIT 1 FOR UPDATE`,
+    [userId],
+  );
+  return contact?.email ? { userId, pickupId, contactId: contact.id, email: contact.email } : null;
+}
 function todayInIndia() {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
   const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
@@ -79,13 +90,7 @@ router.post('/me/pickups/:pickupId/confirmation-code', requireUser, requireRole(
       await connection.rollback();
       return res.status(409).json({ error: { code: 'PICKUP_NOT_CONFIRMABLE', message: 'This pickup is not ready for client confirmation. An administrator must first review the collection evidence.' } });
     }
-    const [[contact]] = await connection.execute(
-      `SELECT c.email FROM client_profile_contacts c
-       JOIN client_profiles p ON p.id=c.profile_id
-       WHERE p.client_user_id=? AND c.contact_order=1 AND c.email_verified_at IS NOT NULL AND c.email IS NOT NULL
-       LIMIT 1`,
-      [req.user.id],
-    );
+    const contact = await verifiedRecipient(connection, req.user.id, pickupId);
     if (!contact?.email) {
       await connection.rollback();
       return res.status(409).json({ error: { code: 'VERIFIED_RECIPIENT_REQUIRED', message: 'Open Company profile and verify your primary contact email before requesting a pickup code.' } });
@@ -110,7 +115,7 @@ router.post('/me/pickups/:pickupId/confirmation-code', requireUser, requireRole(
     const [inserted] = await connection.execute(
       `INSERT INTO auth_challenges (user_id, purpose, resource_id, token_hash, expires_at)
        VALUES (?, 'pickup_confirmation', ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 10 MINUTE))`,
-      [req.user.id, pickupId, digestPickupConfirmationCode(code, env.session.secret)],
+      [req.user.id, pickupId, digestPickupConfirmationCode(code, env.session.secret, contact)],
     );
     challengeId = Number(inserted.insertId);
     recipientEmail = contact.email;
@@ -165,6 +170,11 @@ router.patch('/me/pickups/:pickupId/confirm', requireUser, requireRole('client')
         return res.status(422).json({ error: { code: 'PICKUP_CODE_REQUIRED', message: 'Request and enter the recipient confirmation code.' } });
       }
       if (env.requirePickupOtp) {
+      const recipient = await verifiedRecipient(connection, req.user.id, pickupId);
+      if (!recipient) {
+        await connection.rollback();
+        return res.status(409).json({ error: { code: 'VERIFIED_RECIPIENT_REQUIRED', message: 'Verify the current primary contact and request a new code.' } });
+      }
       const [[challenge]] = await connection.execute(
         `SELECT id, token_hash FROM auth_challenges
          WHERE user_id=? AND purpose='pickup_confirmation' AND resource_id=?
@@ -176,7 +186,7 @@ router.patch('/me/pickups/:pickupId/confirm', requireUser, requireRole('client')
         await connection.rollback();
         return res.status(409).json({ error: { code: 'PICKUP_CODE_REQUIRED', message: 'Request a new recipient confirmation code before confirming this pickup.' } });
       }
-      if (!matchesPickupConfirmationCode(parsed.data.code, challenge.token_hash, env.session.secret)) {
+      if (!matchesPickupConfirmationCode(parsed.data.code, challenge.token_hash, env.session.secret, recipient)) {
         await connection.execute('UPDATE auth_challenges SET consumed_at=IF(attempts>=4,UTC_TIMESTAMP(),consumed_at), attempts=attempts+1 WHERE id=?', [challenge.id]);
         await connection.commit();
         return res.status(422).json({ error: { code: 'PICKUP_CODE_INVALID', message: 'The confirmation code is incorrect or expired.' } });
@@ -185,6 +195,12 @@ router.patch('/me/pickups/:pickupId/confirm', requireUser, requireRole('client')
       }
     }
     const nextStatus = decision === 'confirmed' ? 'completed' : 'exception';
+    if (decision === 'disputed') {
+      await connection.execute(
+        "UPDATE auth_challenges SET consumed_at=UTC_TIMESTAMP() WHERE user_id=? AND purpose='pickup_confirmation' AND resource_id=? AND consumed_at IS NULL",
+        [req.user.id, pickupId],
+      );
+    }
     await connection.execute(
       'UPDATE pickup_driver_submissions SET client_confirmation_status=?, client_confirmation_remarks=?, client_confirmed_at=UTC_TIMESTAMP() WHERE pickup_id=?',
       [decision, remarks || null, pickupId],

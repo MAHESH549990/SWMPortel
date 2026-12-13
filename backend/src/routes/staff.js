@@ -1,9 +1,10 @@
 import { Router } from 'express';
+import { canAcceptPickup } from '../services/pickup-review.js';
 import { pool } from '../db/pool.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireCsrf } from '../middleware/csrf.js';
 import { pickupAssignmentSchema, pickupReviewSchema } from '../validators/pickup.js';
-import { getLatestPickupPoints } from '../services/pickup-location.js';
+import { approvedBounds, getLatestPickupPoints } from '../services/pickup-location.js';
 
 const router = Router();
 router.use(requireUser);
@@ -91,11 +92,14 @@ router.get('/pickup-tracking', requireStaffTab('pickup_assignments', ['superviso
   try {
     const [rows] = await pool.execute(
       `SELECT s.id AS session_id,s.pickup_id,s.status AS tracking_status,s.started_at,s.last_location_at,
-        s.origin_geofence_status,p.status AS pickup_status,p.vehicle_number,c.name AS client_name,d.name AS driver_name
+        s.origin_geofence_status,p.status AS pickup_status,p.vehicle_number,c.name AS client_name,d.name AS driver_name,
+        cp.geofence_min_lat,cp.geofence_min_lng,cp.geofence_max_lat,cp.geofence_max_lng
        FROM pickup_location_tracking_sessions s JOIN pickups p ON p.id=s.pickup_id
        JOIN user_client_scopes scope ON scope.client_user_id=p.client_user_id AND scope.user_id=?
        JOIN users c ON c.id=p.client_user_id JOIN users d ON d.id=s.driver_user_id
-       WHERE s.status IN ('active','paused')
+       LEFT JOIN client_profiles cp ON cp.client_user_id=p.client_user_id AND cp.onboarding_status='approved'
+       WHERE s.status IN ('active','paused') AND d.status='active' AND p.driver_user_id=s.driver_user_id
+         AND p.status IN ('assigned','driver_picked','exception','supervisor_reviewed')
        ORDER BY CASE WHEN s.status='active' THEN 0 ELSE 1 END,s.last_location_at DESC,s.id DESC LIMIT 200`, [req.user.id],
     );
     const latestPoints = await getLatestPickupPoints(rows.map((row) => row.session_id));
@@ -108,6 +112,7 @@ router.get('/pickup-tracking', requireStaffTab('pickup_assignments', ['superviso
       vehicleNumber: row.vehicle_number, latitude: point?.latitude == null ? null : Number(point.latitude),
       longitude: point?.longitude == null ? null : Number(point.longitude), accuracyM: point?.accuracy_m == null ? null : Number(point.accuracy_m),
       capturedAt: point?.captured_at ?? null, geofenceStatus: point?.geofence_status ?? null,
+      approvedBounds: approvedBounds(row),
       };
     }) } });
   } catch (error) { next(error); }
@@ -166,7 +171,7 @@ router.patch('/pickup-reviews/:pickupId', requireStaffTab('pickup_review', ['sup
   try {
     await connection.beginTransaction();
     const [[pickup]] = await connection.execute(
-      `SELECT p.id,p.client_user_id,p.status,s.gps_check,s.photo_status,s.client_confirmation_status
+      `SELECT p.id,p.client_user_id,p.driver_user_id,p.status,s.actual_weight_kg,s.gps_check,s.photo_status,s.client_confirmation_status
        FROM pickups p JOIN user_client_scopes scope ON scope.client_user_id=p.client_user_id AND scope.user_id=?
        JOIN pickup_driver_submissions s ON s.pickup_id=p.id WHERE p.id=? FOR UPDATE`, [req.user.id, pickupId],
     );
@@ -174,8 +179,7 @@ router.patch('/pickup-reviews/:pickupId', requireStaffTab('pickup_review', ['sup
     let status = 'exception';
     let reviewStatus = 'exception';
     if (parsed.data.decision === 'reviewed') {
-      const [[weights]] = await connection.execute('SELECT COALESCE(SUM(requested_weight_kg),0) AS requested_kg,COALESCE(SUM(collected_weight_kg),0) AS collected_kg FROM pickup_log_allocations WHERE pickup_id=?', [pickupId]);
-      if (pickup.gps_check !== 'inside' || pickup.photo_status !== 'uploaded' || BigInt(Math.round(Number(weights.requested_kg) * 1000)) !== BigInt(Math.round(Number(weights.collected_kg) * 1000))) {
+      if (!await canAcceptPickup(connection, pickup)) {
         await connection.rollback();
         return res.status(409).json({ error: { code: 'PICKUP_REQUIRES_EXCEPTION', message: 'Location, measured weight or photo evidence needs exception review before acceptance.' } });
       }

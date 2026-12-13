@@ -1,5 +1,12 @@
 import { pool } from '../db/pool.js';
 
+export function approvedBounds(row) {
+  const bounds = [row.geofence_min_lat, row.geofence_min_lng, row.geofence_max_lat, row.geofence_max_lng];
+  if (bounds.some(v => v == null || !Number.isFinite(Number(v)))) return null;
+  const [south, west, north, east] = bounds.map(Number);
+  return { south, west, north, east };
+}
+
 // Delivery can be delayed. Display the latest capture in this consent window,
 // even when an older point arrived later. Keep subqueries out of TiDB JOIN ON.
 export async function getLatestPickupPoints(sessionIds, executor = pool) {

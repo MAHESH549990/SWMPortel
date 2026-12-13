@@ -382,7 +382,8 @@
                 "requestedWeightKg": {
                   "type": "number",
                   "exclusiveMinimum": 0,
-                  "maximum": 1000000000
+                  "maximum": 1000000000,
+                  "multipleOf": 0.001
                 }
               },
               "required": [
@@ -487,7 +488,8 @@
                 "collectedWeightKg": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 1000000000
+                  "maximum": 1000000000,
+                  "multipleOf": 0.001
                 }
               },
               "required": [
@@ -9700,6 +9702,33 @@
               "no_geofence",
               null
             ]
+          },
+          "approvedBounds": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Current approved client geofence in decimal degrees. Null if the bounds are incomplete.",
+            "required": [
+              "south",
+              "west",
+              "north",
+              "east"
+            ],
+            "properties": {
+              "south": {
+                "type": "number"
+              },
+              "west": {
+                "type": "number"
+              },
+              "north": {
+                "type": "number"
+              },
+              "east": {
+                "type": "number"
+              }
+            }
           }
         }
       },
@@ -13680,29 +13709,53 @@
         "operationId": "post_api_v1_auth_contact_verification_request",
         "summary": "Request verification of the approved primary pickup contact",
         "description": "The server selects the current primary contact on the signed-in client's approved Form 1. Links expire after 30 minutes. A new link replaces the prior link for that contact.",
-        "tags": ["Authentication"],
-        "security": [{ "sessionCookie": [] }],
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "X-CSRF-Token",
             "in": "header",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "202": {
             "description": "Verification email queued.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/LogoutResponse" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
             }
           },
-          "401": { "description": "Sign in first." },
-          "403": { "description": "Client account required." },
-          "409": { "description": "No approved primary address needs verification." },
-          "419": { "description": "CSRF token missing or invalid." },
-          "429": { "description": "Three requests per 15 minutes allowed." },
-          "503": { "description": "Email delivery is disabled." }
+          "401": {
+            "description": "Sign in first."
+          },
+          "403": {
+            "description": "Client account required."
+          },
+          "409": {
+            "description": "No approved primary address needs verification."
+          },
+          "419": {
+            "description": "CSRF token missing or invalid."
+          },
+          "429": {
+            "description": "Three requests per 15 minutes allowed."
+          },
+          "503": {
+            "description": "Email delivery is disabled."
+          }
         }
       }
     },
@@ -16436,14 +16489,17 @@
     "/api/v1/pickup-evidence/{pickupId}/photo": {
       "get": {
         "operationId": "get_api_v1_pickup_evidence_pickupId_photo",
-        "summary": "Stream a private photo after an ownership/scope check; access is audited",
-        "description": "Access: Pickup client, assigned driver, admin, or scoped supervisor with `pickup_review`. Responses use the standard SWM Portal envelope.",
+        "summary": "Read the private pickup photo or a stamped JPEG copy",
+        "description": "Available to the owner client, assigned driver, administrator or supervisor with pickup review permission for the client. The server checks the original size and SHA-256 before returning either file and audits access. The optional GPS copy displays the reported GPS time in IST.",
         "tags": [
           "System"
         ],
         "security": [
           {
             "sessionCookie": []
+          },
+          {
+            "mobileBearer": []
           }
         ],
         "parameters": [
@@ -16452,7 +16508,20 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "copy",
+            "in": "query",
+            "required": false,
+            "description": "Omit for the original file. Request stamped only after the collection details have been submitted.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "stamped"
+              ]
             }
           }
         ],
@@ -16460,12 +16529,6 @@
           "200": {
             "description": "Authorized private file; response uses no-store caching.",
             "content": {
-              "application/pdf": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
               "image/jpeg": {
                 "schema": {
                   "type": "string",
@@ -16495,8 +16558,110 @@
           "403": {
             "description": "Role, scope or CSRF denied."
           },
+          "404": {
+            "description": "Photo unavailable or outside the authorized scope."
+          },
+          "409": {
+            "description": "GPS submission pending or file integrity check failed."
+          },
+          "422": {
+            "description": "Unknown copy format."
+          },
           "500": {
             "description": "Request failed; include requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/pickup-evidence/{pickupId}/timeline": {
+      "get": {
+        "operationId": "get_api_v1_pickup_evidence_pickupId_timeline",
+        "summary": "Read a pickup timeline in chronological order",
+        "description": "Available to the owner client, assigned driver, administrator or supervisor with pickup review permission for the client. MRF receipt weight appears only for the client and administrator. Audit details and private contact fields are excluded.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "mobileBearer": []
+          }
+        ],
+        "tags": [
+          "System"
+        ],
+        "parameters": [
+          {
+            "name": "pickupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recorded collection events.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "pickupId",
+                        "status",
+                        "events"
+                      ],
+                      "properties": {
+                        "pickupId": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "at",
+                              "label"
+                            ],
+                            "properties": {
+                              "label": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "weightKg": {
+                                "type": "number",
+                                "minimum": 0
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Pickup unavailable or outside the authorized scope."
           }
         }
       }

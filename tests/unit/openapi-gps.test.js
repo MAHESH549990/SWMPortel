@@ -17,6 +17,24 @@ function operation(path, method) {
   return result;
 }
 
+test('pickup photo and timeline expose only authorized evidence and optional approved bounds', () => {
+  const path = '/api/v1/pickup-evidence/{pickupId}';
+  const photo = operation(path + '/photo', 'get');
+  const timeline = operation(path + '/timeline', 'get');
+  for (const endpoint of [photo, timeline]) {
+    assert.deepEqual(endpoint.security, [{ sessionCookie: [] }, { mobileBearer: [] }]);
+    assert.ok(endpoint.responses[404]);
+  }
+  assert.deepEqual(photo.parameters.find(p => p.name === 'copy').schema.enum, ['stamped']);
+  assert.equal(photo.responses[200].content['application/pdf'], undefined);
+  assert.ok(photo.responses[409]);
+  const event = timeline.responses[200].content['application/json'].schema.properties.data.properties.events.items;
+  assert.deepEqual(Object.keys(event.properties), ['label', 'at', 'weightKg']);
+  assert.equal(event.additionalProperties, false);
+  const bounds = spec.components.schemas.PickupTrackingSession.properties.approvedBounds;
+  assert.deepEqual(bounds.required, ['south', 'west', 'north', 'east']);
+});
+
 test('documents all five implemented GPS operations with unique operation IDs', () => {
   const allIds = Object.values(spec.paths).flatMap((path) => Object.values(path))
     .map((item) => item.operationId).filter(Boolean);

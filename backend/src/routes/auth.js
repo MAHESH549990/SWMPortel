@@ -149,9 +149,36 @@ router.post('/mobile/login', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// A tracking capability is independent of a login token. An explicit driver
+// sign-out ends sharing on all devices, even if the browser has already closed.
+async function pauseDriverTracking(req) {
+  if (req.user.role !== 'driver') return;
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [sessions] = await connection.execute(
+      "SELECT id,pickup_id FROM pickup_location_tracking_sessions WHERE driver_user_id=? AND status='active' FOR UPDATE",
+      [req.user.id],
+    );
+    for (const session of sessions) {
+      await connection.execute(
+        "UPDATE pickup_location_tracking_sessions SET status='paused',token_hash=NULL,ended_at=UTC_TIMESTAMP() WHERE id=?",
+        [session.id],
+      );
+      await connection.execute(
+        'INSERT INTO audit_events (actor_user_id,target_user_id,event_type,details,request_id) VALUES (?,?,?,?,?)',
+        [req.user.id, req.user.id, 'pickup.location_tracking_paused', JSON.stringify({ pickupId: Number(session.pickup_id), source: 'driver_logout' }), req.requestId],
+      );
+    }
+    await connection.commit();
+  } catch (error) { await connection.rollback(); throw error; }
+  finally { connection.release(); }
+}
+
 router.post('/mobile/logout', requireUser, requireRole('driver'), async (req, res, next) => {
   if (!req.deviceAuth || !req.mobileSessionId) return res.status(401).json({ error: { code: 'MOBILE_SESSION_REQUIRED', message: 'Use the mobile session to sign out.' } });
   try {
+    await pauseDriverTracking(req);
     await pool.execute('DELETE FROM web_sessions WHERE session_id=?', [req.mobileSessionId]);
     res.json({ data: { signedOut: true }, message: 'Driver signed out on this device.' });
   } catch (error) { next(error); }
@@ -311,6 +338,7 @@ router.post('/email-verification/complete', requireCsrf, async (req, res, next) 
 
 router.post('/logout', requireCsrf, requireUser, async (req, res, next) => {
   try {
+    await pauseDriverTracking(req);
     await new Promise((resolve, reject) => req.session.destroy((error) => error ? reject(error) : resolve()));
     res.clearCookie('swm.sid', { httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/' });
     res.json({ data: null, message: 'You have been securely signed out.' });
