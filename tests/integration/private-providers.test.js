@@ -4,6 +4,7 @@ import { configureTestEnvironment } from '../helpers/env.js';
 
 configureTestEnvironment();
 Object.assign(process.env, {
+  ENABLE_COMPLIANCE_REMINDERS: 'true',
   STORAGE_PROVIDER: 's3', STORAGE_BUCKET: 'synthetic', STORAGE_REGION: 'auto',
   STORAGE_ENDPOINT: 'https://objects.example.invalid', STORAGE_ACCESS_KEY: 'test-only', STORAGE_SECRET_KEY: 'test-only',
   ENABLE_EMAIL: 'true', EMAIL_PROVIDER: 'resend', MAIL_FROM: 'portal@example.invalid', EMAIL_API_KEY: 'test-only',
@@ -12,6 +13,31 @@ const storage = await import('../../backend/src/storage/private-objects.js');
 const { pool } = await import('../../backend/src/db/pool.js');
 const { drainEmailOutbox } = await import('../../backend/src/services/notifications.js');
 after(() => pool.end());
+
+test('scheduled pass skips a completed reminder window and still checks the mail queue', async t => {
+  const events = [];
+  t.mock.method(console, 'log', line => events.push(JSON.parse(line)));
+  t.mock.method(pool, 'getConnection', async () => ({
+    async beginTransaction() {}, async commit() {}, async rollback() {}, release() {},
+    async execute(sql) {
+      if (sql.startsWith('INSERT INTO reminder_runs')) return [{ affectedRows: 0 }];
+      assert.match(sql, /FROM reminder_runs WHERE run_key=/);
+      return [[{ id: 1, status: 'completed' }]];
+    },
+  }));
+  t.mock.method(pool, 'execute', async sql => {
+    if (sql.startsWith('UPDATE email_outbox')) return [{ affectedRows: 0 }];
+    assert.match(sql, /FROM email_outbox .* LIMIT 50$/);
+    return [[]];
+  });
+  const close = t.mock.method(pool, 'end', async () => {});
+  await import('../../bin/run-jobs.mjs');
+  assert.equal(close.mock.callCount(), 1);
+  assert.deepEqual(events, [
+    { event: 'reminders', skipped: true, examined: 0, notificationsCreated: 0 },
+    { event: 'outbox', examined: 0, sent: 0, failed: 0 },
+  ]);
+});
 
 test('private object adapter round-trips binary evidence and rejects storage failures', async t => {
   const key = '123e4567-e89b-12d3-a456-426614174000.pdf';

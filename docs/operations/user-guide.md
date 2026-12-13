@@ -17,13 +17,16 @@ This guide describes the Node portal screens and workflows in this branch. It do
 4. **Statutory documents (Form 4):** upload a document version with its type and validity dates, then monitor review/renewal status. Uploads are private and downloads are permission-checked.
 5. **Documentary evidence (Form 5):** prepare and submit evidence records with the applicable references, weights, dates, and private attachments. Follow the review status and respond to requested changes.
 
+**Before pickup confirmation**, open the approved company profile and select **Send verification link**. The primary contact must open the latest email and select **Verify email** within 30 minutes. This verifies the recipient for pickup codes separately from the account used to sign in. Check the verification status again after a profile change. When email is disabled, ask the administrator to configure delivery.
+
 The portal records measured dates and presents business dates in India Standard Time. Do not upload sensitive records to a demo deployment unless its database, storage, access policy, and retention are approved for that data.
 
 ## Driver workspace
 
 - **My pickups** lists only collections assigned to the signed-in driver.
 - Open the assigned request, verify the source, and enter actual per-source weights and the collection details requested by the form.
-- A driver can explicitly start and pause GPS sharing for an assigned pickup. In the current web app, updates are sent while the pickup page is open; background sharing after the phone locks or the app closes requires native Android/iPhone apps and is not yet available. A location outside the approved client geofence is shown to authorized reviewers.
+- Start location sharing only for an assigned pickup. Keep the pickup page open for web tracking. The companion app requests separate permission for background updates. An administrator or assigned supervisor can check the most recent location and the time it was captured. A stale point cannot establish where a vehicle is now.
+- Select **Stop sharing** when finished. The mobile app keeps this control available after sign-in expires. If offline, retry when connected to confirm the server has stopped accepting updates. Physical phone testing is still required before relying on locked-screen tracking.
 - Attach the requested pickup photo and submit. Keep the device online until the submission is confirmed. Do not submit a second copy just because the page is still responding; refresh and check the request status first.
 
 ## Supervisor and municipal workspaces

@@ -8,6 +8,8 @@ Use Node.js `24.23.0` (pinned in `.nvmrc`) and npm 10 or newer. The project uses
 
 ## Local setup
 
+For a full rehearsal, follow the [isolated TiDB acceptance guide](docs/operations/staging-acceptance.md). It includes synthetic five-role tests with automatic rollback and an optional browser check.
+
 1. Install Node.js 24.23.0.
 2. Install dependencies from the lockfile:
 
@@ -82,4 +84,4 @@ The automated suite covers liveness, readiness migration gates, CSRF and role mi
 
 ## Author
 
-*Mahesh Bhatt*
+- Mahesh Bhatt

@@ -825,3 +825,34 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     font-size:11px;
   }
 }
+
+/* Give wide records their own scroll area inside the page grid. */
+.insight-page {
+  grid-template-columns:minmax(0,1fr);
+  min-width:0;
+}
+.insight-page > *,
+.insight-page .statutory-admin-section > * {
+  min-width:0;
+  max-width:100%;
+}
+@media screen {
+  .insight-page .waste-table-wrap {
+    overflow-x:auto;
+    overscroll-behavior-inline:contain;
+  }
+}
+.profile-notice {
+  flex-wrap:wrap;
+  align-items:center;
+}
+.profile-notice > span {
+  min-width:0;
+  flex:1 1 260px;
+  overflow-wrap:anywhere;
+}
+@media (max-width:600px) {
+  .profile-notice { flex-direction:column; align-items:stretch; gap:6px; }
+  .profile-notice > span { flex:auto; }
+  .profile-notice b { white-space:normal; }
+}

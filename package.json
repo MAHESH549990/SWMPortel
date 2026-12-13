@@ -13,6 +13,7 @@
     "test": "node --test",
     "dev:web": "vite --config frontend/vite.config.js",
     "create-admin": "node bin/create-admin.js",
+    "jobs:run": "node bin/run-jobs.mjs",
     "build": "vite build --config frontend/vite.config.js"
   },
   "dependencies": {
@@ -34,6 +35,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.1.1",
+    "playwright-core": "^1.66.0",
     "vite": "^7.2.2"
   }
 }

@@ -50,8 +50,14 @@ Back up database and object storage together because database rows refer to priv
 
 The Node service serves `frontend/dist` when present. Build command: `npm ci && npm run build`; start command: `npm start`. Configure the platform to bind `PORT` and allow outbound TLS to the database, object store and email provider. Set one trusted proxy hop only when the hosting topology has one. The outbox worker currently polls in the application process; dependable reminders and retries on sleep-prone free tiers need a durable scheduled worker or an explicitly accepted manual process.
 
+## Scheduled jobs
+
+Run `npm run jobs:run` from an independent deployment scheduler when a sleeping web service cannot meet delivery requirements. Set the same server environment and credentials as the target workspace. Only enable email after validating the sender and recipients. This command can send real mail. It runs one reminder pass when `ENABLE_COMPLIANCE_REMINDERS=true` and attempts up to 50 queued messages when `ENABLE_EMAIL=true`. It exits without work when both are off.
+
+For timely verification mail, use a one-minute interval or an always-on web worker. The database deduplicates reminders within a 15-minute window. Monitor exit failures and queue depth. Configure the scheduler on staging first and check the hosting cost before enabling it for production.
+
 ## Known gates
 
-- Staging database and storage acceptance has not been recorded in `project-completion-status.md`.
-- Migrations 011 and 012 were reported as partially applied / manually repaired against the live TiDB target. A later owner report showed migration 013 required, while the latest local read-only probe returned `DATABASE_UNAVAILABLE` and the configured pool reported DNS `ENOTFOUND`; readiness and migration state are currently unconfirmed. Keep inspection read-only and do not apply migrations or create test data on that live target.
+- See the [acceptance report](../project-completion-status.md) for current results. TiDB staging passed the authenticated workflow with temporary local files. The private bucket and real mail delivery still require staging credentials.
+- Render returned ready on 2026-12-13. Keep production inspection read-only. Do not apply migrations or create test data on that target as part of the rehearsal.
 - No production deployment, migration, secret rotation, domain switch or test data creation is authorized by this runbook.
