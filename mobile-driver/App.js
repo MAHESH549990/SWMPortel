@@ -76,21 +76,27 @@ export default function App() {
     let mounted = true;
     async function restore() {
       try {
-        const savedToken = await getAccessToken();
-        if (!savedToken) return;
-        const [me, savedTracking, taskActive] = await Promise.all([
-          apiRequest('/api/v1/auth/me', { token: savedToken }),
+        // A pickup capability outlives a login. Restore the stop action even
+        // if the account token has expired or the phone is offline.
+        const [savedTracking, taskActive] = await Promise.all([
           SecureStore.getItemAsync(ACTIVE_TRACKING_KEY),
           hasLocationTask(),
         ]);
         if (!mounted) return;
+        if (savedTracking) {
+          setTracking(JSON.parse(savedTracking));
+          setTrackingRunning(taskActive);
+        }
+        const savedToken = await getAccessToken();
+        if (!savedToken) return;
+        const me = await apiRequest('/api/v1/auth/me', { token: savedToken });
+        if (!mounted) return;
         const currentUser = me.data.user;
         if (currentUser.role !== 'driver') throw new Error('This app is for driver accounts only.');
         setToken(savedToken); setUser(currentUser);
-        if (savedTracking) { try { setTracking(JSON.parse(savedTracking)); setTrackingRunning(taskActive); } catch {} }
         await loadPickups(savedToken);
       } catch (caught) {
-        await clearAccessToken();
+        if (caught.status === 401) await clearAccessToken();
         if (mounted) setError(caught.message || 'Your session has expired. Sign in again.');
       } finally { if (mounted) setLoading(false); }
     }
@@ -121,8 +127,11 @@ export default function App() {
     try {
       await stopPickupTracking(current);
       setTracking(null); setTrackingRunning(false);
-      await loadPickups(token);
-    } catch (caught) { setTrackingRunning(false); setError(`${caught.message} Location sharing has stopped on this device; retry to revoke the server session.`); }
+      if (token) await loadPickups(token).catch(caught => setError(caught.message));
+    } catch (caught) {
+      setTrackingRunning(await hasLocationTask());
+      setError(`${caught.message} Stop could not be confirmed. Retry when connected.`);
+    }
     finally { setBusy(false); }
   }
 
@@ -130,16 +139,24 @@ export default function App() {
     if (tracking) return setError('Stop location sharing before signing out.');
     setBusy(true);
     try {
-      await apiRequest('/api/v1/auth/mobile/logout', { token, method: 'POST' });
+      await apiRequest('/api/v1/auth/mobile/logout', { token, method: 'POST' }).catch(caught => {
+        if (caught.status !== 401) throw caught;
+      });
       await clearAccessToken(); setToken(null); setUser(null); setPickups([]); setError('');
     } catch (caught) { setError(caught.message || 'Sign out could not be completed.'); }
     finally { setBusy(false); }
   }
 
   if (loading) return <SafeAreaView style={styles.center}><StatusBar barStyle="dark-content"/><ActivityIndicator color={palette.forest}/><Text style={styles.loadingText}>Opening driver workspace…</Text></SafeAreaView>;
+  if ((!token || !user) && tracking) return <SafeAreaView style={styles.center}>
+    <Text style={styles.trackingTitle}>{trackingRunning ? 'Pickup sharing is active' : 'Check location sharing'}</Text>
+    <Text style={styles.trackingText}>Stop this pickup session before signing in again.</Text>
+    {!!error && <Text accessibilityRole="alert" style={styles.errorBanner}>{error}</Text>}
+    <Button title={busy ? 'Stopping…' : 'Stop sharing'} onPress={() => stopSharing(tracking)} disabled={busy}/>
+  </SafeAreaView>;
   if (!token || !user) return <SafeAreaView style={styles.loginScreen}><StatusBar barStyle="light-content"/><Login onLogin={signIn}/></SafeAreaView>;
   return <SafeAreaView style={styles.screen}>
-    <StatusBar barStyle="dark-content" backgroundColor={palette.canvas}/>
+    <StatusBar barStyle="dark-content"/>
     <View style={styles.header}><View><Text style={styles.headerEyebrow}>SWM PORTAL · DRIVER</Text><Text style={styles.headerTitle}>Pickup operations</Text></View><Pressable onPress={signOut} disabled={busy || Boolean(tracking)} style={styles.signOut}><Text style={styles.signOutText}>Sign out</Text></Pressable></View>
     <FlatList
       data={pickups}
@@ -149,7 +166,12 @@ export default function App() {
       onRefresh={() => loadPickups(token).catch((caught) => setError(caught.message))}
       ListHeaderComponent={<>
         <View style={styles.welcome}><Text style={styles.welcomeEyebrow}>SIGNED IN AS</Text><Text style={styles.welcomeName}>{user.name}</Text><Text style={styles.welcomeText}>Your assigned collections and location-sharing controls.</Text></View>
-        {tracking && <View style={[styles.trackingBanner, !trackingRunning && styles.pausedBanner]}><Text style={styles.trackingTitle}>{trackingRunning ? 'Location sharing active' : 'Sharing paused on this device'}</Text><Text style={styles.trackingText}>Pickup {tracking.pickupId} · {trackingRunning ? 'updates continue in the background when the phone allows' : 'resume sharing or stop to revoke the server token'}</Text>{!trackingRunning && <Button title="Retry stop" onPress={() => stopSharing(tracking)} disabled={busy} secondary/>}</View>}
+        {tracking && <View style={[styles.trackingBanner, !trackingRunning && styles.pausedBanner]}>
+          <Text style={styles.trackingTitle}>{trackingRunning ? 'Location sharing active' : 'Check location sharing'}</Text>
+          <Text style={styles.trackingText}>Pickup {tracking.pickupId} · Background updates depend on device permissions.</Text>
+          {(!trackingRunning || !pickups.some(item => item.id === tracking.pickupId)) &&
+            <Button title="Stop sharing" onPress={() => stopSharing(tracking)} disabled={busy} secondary/>}
+        </View>}
         {!!error && <Text accessibilityRole="alert" style={styles.errorBanner}>{error}</Text>}
         <View style={styles.sectionHeader}><View><Text style={styles.sectionEyebrow}>TODAY’S WORK</Text><Text style={styles.sectionTitle}>Assigned pickups</Text></View><Pressable onPress={() => loadPickups(token).catch((caught) => setError(caught.message))} accessibilityRole="button" style={styles.refresh}><Text style={styles.refreshText}>Refresh</Text></Pressable></View>
       </>}

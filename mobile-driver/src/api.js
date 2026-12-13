@@ -20,7 +20,12 @@ export async function clearAccessToken() {
   await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
 }
 
+/**
+ * @param {string} path
+ * @param {{token?: string, method?: string, body?: unknown, headers?: Record<string,string>}} [options]
+ */
 export async function apiRequest(path, { token, method = 'GET', body, headers = {} } = {}) {
+  /** @type {Record<string,string>} */
   const requestHeaders = { Accept: 'application/json', ...headers };
   if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';
   if (token) requestHeaders.Authorization = `Bearer ${token}`;
@@ -36,7 +41,10 @@ export async function apiRequest(path, { token, method = 'GET', body, headers = 
   }
   let payload;
   try { payload = await response.json(); } catch { throw new Error('The server returned an unreadable response.'); }
-  if (!response.ok) throw new Error(payload?.error?.message || 'The request could not be completed.');
+  if (!response.ok) {
+    const error = new Error(payload?.error?.message || 'The request could not be completed.');
+    throw Object.assign(error, { status: response.status, code: payload?.error?.code });
+  }
   return payload;
 }
 

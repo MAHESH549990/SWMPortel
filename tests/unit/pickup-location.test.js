@@ -19,7 +19,8 @@ test('loads latest points with a bound session filter and no subquery in JOIN ON
   const points = await getLatestPickupPoints([17, '17', 0, -1, 'invalid'], executor);
 
   assert.deepEqual(calls[0][1], [17]);
-  assert.match(calls[0][0], /MAX\(id\) AS latest_point_id/);
+  assert.match(calls[0][0], /ORDER BY p.captured_at DESC,p.id DESC/);
+  assert.match(calls[0][0], /p.captured_at >= s.consented_at/);
   assert.doesNotMatch(calls[0][0], /ON[^\n]*\(SELECT/i);
   assert.equal(points.get(17).latitude, '28.6123000');
 });

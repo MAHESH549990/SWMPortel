@@ -2,6 +2,9 @@
 .env.*
 !.env.example
 /node_modules/
+/mobile-driver/node_modules/
+/mobile-driver/.expo/
+/mobile-driver/dist/
 /coverage/
 /frontend/dist/
 /backend/logs/

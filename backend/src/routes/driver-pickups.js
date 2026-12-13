@@ -73,7 +73,7 @@ router.post('/:pickupId/tracking/start', requireCsrf, async (req, res, next) => 
       sessionId = Number(existing.id);
       await connection.execute(
         `UPDATE pickup_location_tracking_sessions SET status='active',token_hash=?,consented_at=UTC_TIMESTAMP(),
-         started_at=COALESCE(started_at,UTC_TIMESTAMP()),ended_at=NULL WHERE id=?`, [tokenHash, sessionId],
+         started_at=UTC_TIMESTAMP(),last_location_at=NULL,ended_at=NULL WHERE id=?`, [tokenHash, sessionId],
       );
     } else {
       const [created] = await connection.execute(

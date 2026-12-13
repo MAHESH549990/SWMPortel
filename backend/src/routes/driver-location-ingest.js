@@ -26,10 +26,14 @@ router.post('/:sessionId', ingestLimiter, async (req, res, next) => {
   try {
     await connection.beginTransaction();
     const [[session]] = await connection.execute(
-      "SELECT id,pickup_id,driver_user_id,status,origin_geofence_status FROM pickup_location_tracking_sessions WHERE id=? AND token_hash=? AND status='active' FOR UPDATE",
+      "SELECT id,pickup_id,driver_user_id,consented_at FROM pickup_location_tracking_sessions WHERE id=? AND token_hash=? AND status='active' FOR UPDATE",
       [sessionId, hashTrackingToken(uploadToken)],
     );
     if (!session) { await connection.rollback(); return res.status(401).json({ error: { code: 'TRACKING_TOKEN_INVALID', message: 'This pickup tracking session is no longer active.' } }); }
+    if (capturedAt < session.consented_at) {
+      await connection.rollback();
+      return res.status(422).json({ error: { code: 'LOCATION_BEFORE_CONSENT', message: 'Location must be captured after sharing starts.' } });
+    }
     const [[pickup]] = await connection.execute(
       `SELECT p.id,p.client_user_id,p.status AS pickup_status,u.status AS driver_status,
         cp.geofence_min_lat,cp.geofence_min_lng,cp.geofence_max_lat,cp.geofence_max_lng
