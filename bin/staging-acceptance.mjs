@@ -443,6 +443,38 @@ async function journey() {
   }));
   await admin('admin/documents/' + doc.id + '/review', 'PATCH', approved);
   assert.deepEqual(await client('document-files/' + doc.id), png);
+  const calendar='document-calendar';
+  const month=today.slice(0,7);
+  await client(calendar+'?day=2026-02-30','GET',undefined,422);
+  await client(calendar+'?clientId='+clientId,'GET',undefined,422);
+  await supervisor(calendar,'GET',undefined,403);
+  await municipal(calendar,'GET',undefined,403);
+  if (unrelated) assert.equal((await unrelated(calendar)).total,0);
+  const clientMonth=await client(calendar+'?month='+month);
+  assert.equal(clientMonth.days[today],1);
+  assert.equal(clientMonth.records[0].remaining,0);
+  assert.equal((await admin(calendar+'?day='+today)).records[0].id,doc.id);
+  assert.equal((await client(calendar+'?view=expired')).total,0);
+  assert.equal((await client(calendar+'?view=expiring')).total,1);
+  const renewal=await client('clients/me/statutory-documents','POST',png,201,metadata({
+    documentType:'CTO',documentName:'Current certificate',validFrom:today,validUntil:today,renewalApplied:true,
+  }));
+  assert.equal((await client(calendar)).records[0].id,doc.id);
+  await admin('admin/documents/'+renewal.id+'/review','PATCH',approved);
+  const after=await client(calendar+'?view=renewal');
+  assert.equal(after.total,1);
+  assert.equal(after.records[0].id,renewal.id);
+  assert.equal((await admin(calendar)).days[today],1);
+  assert.deepEqual(await client('document-files/'+doc.id),png);
+  assert.deepEqual((await admin('admin/documents?status=expiring')).documents.map(d=>d.id),[renewal.id]);
+  await admin('admin/compliance/rules','POST',{
+    ruleKey:'staging_expiry',ruleType:'document_expiry',subjectType:'CTO',daysBefore:30,repeatEveryDays:7,enabled:true,
+  });
+  const alerts=(await admin('admin/compliance/findings')).findings.filter(f=>f.ruleKey==='staging_expiry');
+  assert.equal(alerts.length,1);
+  assert.equal(alerts[0].sourceId,renewal.id);
+  assert.equal(alerts[0].daysRemaining,0);
+  console.log('Calendar scopes, day boundaries, current approval, due notice and historical evidence passed');
   const form = 'clients/me/documentary-evidence';
   const { id } = await client(form, 'POST', { categoryId, evidenceDate: today, quantityKg: '10', dailyWasteLogId: dailyLogId,
     pickupId, mrfMovementId: sourceMovementId, weighbridgeSlipNumber: run, recyclerName: 'Test recycler', pcbRegistration: 'TEST', gstInvoiceNumber: run, ewayBillNumber: run });

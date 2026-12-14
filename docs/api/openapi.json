@@ -10368,6 +10368,135 @@
           "note"
         ],
         "additionalProperties": false
+      },
+      "DocumentCalendarResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "month": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
+              },
+              "today": {
+                "type": "string",
+                "format": "date"
+              },
+              "view": {
+                "type": "string",
+                "enum": [
+                  "month",
+                  "expired",
+                  "expiring",
+                  "renewal",
+                  "undated"
+                ]
+              },
+              "day": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "page": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "pageSize": {
+                "type": "integer",
+                "const": 50
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "days": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "records": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "documentType": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "due": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "remaining": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "renewalApplied": {
+                      "type": "boolean"
+                    },
+                    "clientName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "documentType",
+                    "version",
+                    "due",
+                    "remaining",
+                    "renewalApplied",
+                    "clientName"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "month",
+              "today",
+              "view",
+              "day",
+              "page",
+              "pageSize",
+              "total",
+              "days",
+              "records"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
       }
     }
   },
@@ -18645,6 +18774,87 @@
           },
           "500": {
             "description": "Request failed; include the requestId when contacting support."
+          }
+        }
+      }
+    },
+    "/api/v1/document-calendar": {
+      "get": {
+        "operationId": "get_approved_document_calendar",
+        "summary": "Current approved statutory document expiry calendar",
+        "description": "Administrator or owning client. Returns counts for every due day in the requested month and one page of matching records. Dates use IST. The renewal flag is a client declaration. Unapproved versions do not replace existing certificates.",
+        "tags": [
+          "Documents"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "month",
+                "expired",
+                "expiring",
+                "renewal",
+                "undated"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calendar and expiry results.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCalendarResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "403": {
+            "description": "Client or administrator access required."
+          },
+          "422": {
+            "description": "Invalid calendar filter or day outside the chosen month."
           }
         }
       }

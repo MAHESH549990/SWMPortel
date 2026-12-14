@@ -16,7 +16,7 @@ Reviewed on 14 December 2026 against the owner's master requirements. The [accep
 
 ## Remaining requirements from the report
 
-- **Documents and renewals.** Add a calendar with expiry and pending-renewal views, private renewal proof, human review and a clear rule for pausing reminders. Add PDF text extraction and a scanned-document fallback with manual confirmation.
+- **Documents and renewals.** The Form 4 calendar includes overdue, upcoming, undated and client-reported renewal views. Add separate private renewal evidence, a verified pending status, human review and an explicit reminder pause policy. Add PDF text extraction and a scanned-document fallback with manual confirmation.
 - **Communications.** Add an administrator recipient preview, selected or all eligible clients, explicit confirmation, private links and per-recipient delivery history. Keep optional channels disabled until approved.
 - **Reports and compliance.** Extend client and municipal reporting within their assigned scopes. Show missing evidence, unverified vendor records, discrepancies, dispatch references and delivery failures. Check printed PDFs and spreadsheets against the same filtered totals. Validate any EBWGR rules and their sources with the organization before using them for advice.
 - **AI assistance.** Form 4 analysis has a provider adapter and mock tests. Real analysis, approved document handling, quotas and spending limits remain unverified. Keep human review mandatory. Optional assisted audit drafts and proposed custom fields need a preview and explicit confirmation.

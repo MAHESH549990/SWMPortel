@@ -9,6 +9,8 @@ export function dateInTimeZone(date = new Date(), timeZone = 'Asia/Kolkata') {
 }
 
 function dateOnly(value) {
+  // mysql2 maps DATE to midnight in the connection's configured timezone (UTC).
+  if (value instanceof Date) return Number.isFinite(value.valueOf()) ? value.toISOString().slice(0,10) : null;
   const text = String(value ?? '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
   const parsed = new Date(`${text}T00:00:00.000Z`);

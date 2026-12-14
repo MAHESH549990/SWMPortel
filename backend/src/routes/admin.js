@@ -123,7 +123,10 @@ router.get('/overview', async (_req, res, next) => {
           (SELECT CAST(COALESCE(SUM(l.measured_weight_kg),0) AS CHAR) FROM client_daily_waste_logs l WHERE l.measured_on=?) AS generated_today_kg,
           (SELECT CAST(COALESCE(SUM(a.collected_weight_kg),0) AS CHAR) FROM pickups p JOIN pickup_driver_submissions s ON s.pickup_id=p.id JOIN pickup_log_allocations a ON a.pickup_id=p.id WHERE p.status='completed' AND s.client_confirmation_status='confirmed' AND s.client_confirmed_at>=? AND s.client_confirmed_at<?) AS collected_today_kg,
           (SELECT CAST(COALESCE(SUM(GREATEST(a.requested_weight_kg-COALESCE(a.collected_weight_kg,0),0)),0) AS CHAR) FROM pickups p JOIN pickup_log_allocations a ON a.pickup_id=p.id WHERE p.status IN ('requested','assigned','driver_picked','exception','supervisor_reviewed')) AS pending_collection_kg,
-          (SELECT COUNT(*) FROM client_statutory_documents d WHERE d.status='approved' AND d.valid_until>=? AND d.valid_until<?) AS expiring_documents`,
+          (SELECT COUNT(*) FROM client_statutory_documents d WHERE d.status='approved' AND d.valid_until>=? AND d.valid_until<?
+            AND NOT EXISTS (SELECT 1 FROM client_statutory_documents newer
+              WHERE newer.client_user_id=d.client_user_id AND newer.document_type=d.document_type
+                AND newer.status='approved' AND newer.version>d.version)) AS expiring_documents`,
         [today, istDayStartUtc(today), istDayStartUtc(tomorrow), today, monthHorizon],
       ),
       pool.execute(

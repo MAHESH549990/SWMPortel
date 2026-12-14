@@ -4,6 +4,11 @@ This document tracks implementation of the owner-supplied master requirements. A
 
 The [remaining work checklist](operations/remaining-work.md) separates code gaps, release checks and recommended additions. A green readiness response does not establish full acceptance.
 
+## Statutory expiry dates on 2026-12-14
+
+- Form 4 now includes a calendar for the owner and administrators. Newer unapproved uploads do not displace approved dates. A reported application does not change validity. The API contract covers 110 paths and 119 operations.
+- Disposable MySQL exercised authenticated owner and administrator views, denial for another client and staff roles, due today, the 90-day window, version replacement, historical evidence and single-record reminder selection. Chrome passed 102 viewport checks including admin and client date selection. Node 24 passed 90 tests, including database date conversion.
+
 ## Form 1 email and sign-out on 2026-12-14
 
 - The server supplies email availability and pickup code requirements to the client. Disabled delivery leaves contact verification pending, keeps mandatory OTP enforced and creates no email or challenge. Administrators can inspect queue counts. The login page links existing unverified accounts to a new verification request when required.

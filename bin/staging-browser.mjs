@@ -110,6 +110,17 @@ export async function checkPortal(origin, accounts, sampleLabels = [], dispatchF
             await scope.locator('details').first().getByText('UI recipient').waitFor();
           }
         }
+        if (path === '/admin/documents' || path === '/client/documents') {
+          const calendar = page.locator('.expiry-panel');
+          await calendar.locator('summary').click();
+          await calendar.getByRole('button',{name:/1 due$/}).first().click();
+          await calendar.getByText('Show full month').waitFor();
+          await calendar.getByText('Current certificate',{exact:true}).waitFor();
+          await checkLayout(page,role+' selected expiry date');
+          await calendar.getByLabel('Show approved records').selectOption('renewal');
+          await calendar.getByText('Current certificate',{exact:true}).waitFor();
+          await calendar.getByRole('link',{name:'Download'}).waitFor();
+        }
         if (path.endsWith('/bags')) {
           await page.getByRole('button', {name:'View stamps'}).last().click();
           await page.getByRole('dialog').getByText(/facility checked/i).waitFor();

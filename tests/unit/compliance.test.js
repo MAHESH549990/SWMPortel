@@ -10,6 +10,11 @@ test('compliance date calculations use the configured business date', () => {
   assert.equal(documentExpirySeverity('2026-02-30', '2026-12-10', 30), null);
 });
 
+test('a database DATE reaches the expiry check without changing calendar day', () => {
+  assert.deepEqual(documentExpirySeverity(new Date('2026-12-14T00:00:00.000Z'),'2026-12-14',1),{daysRemaining:0,severity:'error'});
+  assert.equal(documentExpirySeverity(new Date(NaN),'2026-12-14',1),null);
+});
+
 test('Form 3 threshold comparison keeps exact three-decimal kilogram precision', () => {
   assert.equal(exceedsWeightThreshold('12.501', '12.500'), true);
   assert.equal(exceedsWeightThreshold('12.500', '12.500'), false);

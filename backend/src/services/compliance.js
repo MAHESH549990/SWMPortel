@@ -33,7 +33,7 @@ async function findDocumentAlerts(today, rules) {
       ruleId: Number(row.ruleId), ruleKey: row.ruleKey, sourceType: 'statutory_document',
       sourceId: Number(row.sourceId), clientId: Number(row.clientId), clientName: row.clientName,
       clientEmail: row.clientEmail, severity: expiry.severity,
-      title: expiry.daysRemaining <= 0 ? 'Statutory document expired' : 'Statutory document renewal due',
+      title: expiry.daysRemaining < 0 ? 'Statutory document expired' : expiry.daysRemaining === 0 ? 'Statutory document expires today' : 'Statutory document renewal due',
       message: `${row.documentName} (${row.documentType}) ${dueLabel}. Valid until ${dateOnly(row.validUntil)}.`,
       validUntil: dateOnly(row.validUntil), daysRemaining: expiry.daysRemaining,
       repeatEveryDays: row.repeatEveryDays,

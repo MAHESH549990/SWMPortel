@@ -2,6 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { env } from '../config/env.js';
+import { dateInTimeZone, dateOnly } from '../services/compliance-utils.js';
 import { executeQuery, pool } from '../db/pool.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
@@ -37,8 +38,11 @@ async function recordAiAttempt({ req, document, result = null, failureCode = nul
 }
 
 router.get('/', async (req, res, next) => {
-  const todayIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-  const filters = { pending: ["d.status='pending_review'", []], approved: ["d.status='approved'", []], changes_requested: ["d.status='changes_requested'", []], expired: ['d.valid_until < ?', [todayIst]], expiring: ['d.valid_until BETWEEN ? AND DATE_ADD(?, INTERVAL 90 DAY)', [todayIst, todayIst]] };
+  const todayIst = dateInTimeZone();
+  const current = `d.status='approved' AND NOT EXISTS (
+    SELECT 1 FROM client_statutory_documents newer WHERE newer.client_user_id=d.client_user_id
+      AND newer.document_type=d.document_type AND newer.status='approved' AND newer.version>d.version)`;
+  const filters = { pending: ["d.status='pending_review'", []], approved: ["d.status='approved'", []], changes_requested: ["d.status='changes_requested'", []], expired: [current + ' AND d.valid_until < ?', [todayIst]], expiring: [current + ' AND d.valid_until BETWEEN ? AND DATE_ADD(?, INTERVAL 90 DAY)', [todayIst, todayIst]] };
   const filter = req.query.status && req.query.status !== 'all' && Object.hasOwn(filters, req.query.status) ? filters[req.query.status] : null;
   if (req.query.status && req.query.status !== 'all' && !filter) return res.status(422).json({ error: { code: 'INVALID_FILTER', message: 'Choose a supported document status filter.' } });
   try {
@@ -86,8 +90,8 @@ router.post('/:id/ai-analysis', aiAnalysisLimiter, requireCsrf, async (req, res,
         buffer,
         mimeType: document.mime_type,
         documentType: document.document_type,
-        validFrom: document.valid_from ? String(document.valid_from).slice(0, 10) : null,
-        validUntil: document.valid_until ? String(document.valid_until).slice(0, 10) : null,
+        validFrom: dateOnly(document.valid_from),
+        validUntil: dateOnly(document.valid_until),
         apiKey: env.aiAnalysis.apiKey,
         model: env.aiAnalysis.model,
       });
