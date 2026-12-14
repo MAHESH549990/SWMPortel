@@ -38,6 +38,12 @@ erDiagram
   MRF_INVENTORY_MOVEMENTS ||--o{ MRF_DISPATCH_ALLOCATIONS : source_or_outflow
   MRF_OPERATIONS ||--o{ MRF_INVENTORY_MOVEMENTS : posts
   MRF_OPERATIONS ||--o| MRF_OPERATIONS : corrects
+  MRF_FACILITIES ||--o{ MRF_VENDOR_AUTHORIZATIONS : scopes
+  WASTE_CATEGORIES ||--o{ MRF_VENDOR_AUTHORIZATIONS : covers
+  PRIVATE_EVIDENCE_FILES o|--o| MRF_VENDOR_AUTHORIZATIONS : supports
+  MRF_VENDOR_AUTHORIZATIONS ||--o{ MRF_DISPATCH_EVIDENCE : authorizes
+  MRF_INVENTORY_MOVEMENTS ||--o| MRF_DISPATCH_EVIDENCE : documents
+  PRIVATE_EVIDENCE_FILES ||--o| MRF_DISPATCH_EVIDENCE : proves
   USERS ||--o{ USER_CLIENT_SCOPES : assigned
   USERS ||--o{ USER_FACILITY_SCOPES : assigned
   USERS ||--o{ USER_TAB_PERMISSIONS : receives
@@ -58,4 +64,4 @@ erDiagram
 
 AI advisory output is private administrator-only data. It remains distinct from the document's human review status and from the statutory document itself.
 
-For authoritative column definitions, read `database/schema.sql` and migrations `001` through `017` in order, then verify the exact target schema with read-only catalog queries.
+For authoritative column definitions, read `database/schema.sql` and migrations `001` through `018` in order, then verify the exact target schema with read-only catalog queries.

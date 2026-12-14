@@ -84,10 +84,17 @@ async function readEvidence(filters, { offset = 0, limit = 50 } = {}) {
     const quantity = clientId ? "CASE WHEN m.movement_type='dispatch' THEN da.quantity_kg ELSE m.quantity_kg END" : 'm.quantity_kg';
     const sourcePickupDetails = clientId ? "COALESCE(CAST(m.pickup_id AS CHAR),CAST(lot.pickup_id AS CHAR),'—')" : "COALESCE(CAST(m.pickup_id AS CHAR),'—')";
     const sourceLotDetails = clientId ? "COALESCE(CAST(lot.id AS CHAR),'—')" : "COALESCE((SELECT GROUP_CONCAT(CONCAT('lot #',a.receipt_movement_id,' / pickup #',COALESCE(CAST(r.pickup_id AS CHAR),'?')) ORDER BY a.id SEPARATOR ', ') FROM mrf_dispatch_allocations a JOIN mrf_inventory_movements r ON r.id=a.receipt_movement_id WHERE a.dispatch_movement_id=m.id),'—')";
-    jobs.push(executeQuery(`SELECT 'mrf-movement' AS section, m.id AS recordId, m.created_at AS recordDate, ${clientAttributionId} AS clientId, ${clientName} AS clientName, ${clientEmail} AS clientEmail, c.id AS categoryId, c.name AS categoryName, CAST(${quantity} AS CHAR) AS quantityKg, m.movement_type AS status, CONCAT('facility ',f.facility_name,'; pickup ',${sourcePickupDetails},'; source lots ',${sourceLotDetails},'; counterparty ',COALESCE(m.counterparty,'—'),'; ref ',COALESCE(m.reference_number,'—'),'; ',COALESCE(m.remarks,'')) AS details, m.created_at AS createdAt, NULL AS evidenceUrl
-      FROM mrf_inventory_movements m JOIN mrf_facilities f ON f.id=m.facility_id JOIN waste_categories c ON c.id=m.category_id LEFT JOIN pickups p ON p.id=m.pickup_id LEFT JOIN users src ON src.id=p.client_user_id${clientAttributionJoins}
-      WHERE 1=1${dates.sql}${facilityId ? ' AND m.facility_id=?' : ''}${categoryId ? ' AND m.category_id=?' : ''}${clientAttribution}${like ? ` AND (${mrfSearchSource} LIKE ? OR f.facility_name LIKE ? OR c.name LIKE ? OR CAST(m.id AS CHAR) LIKE ?)` : ''}
-      ORDER BY m.created_at DESC,m.id DESC LIMIT ${fetchLimit}`, [...dates.params, ...(facilityId ? [facilityId] : []), ...(categoryId ? [categoryId] : []), ...(clientId ? [clientId,clientId] : []), ...(like ? [like, like, like, like] : [])]));
+    jobs.push(executeQuery(`SELECT 'mrf-movement' AS section, m.id AS recordId, m.created_at AS recordDate, ${clientAttributionId} AS clientId, ${clientName} AS clientName, ${clientEmail} AS clientEmail, c.id AS categoryId, c.name AS categoryName, CAST(${quantity} AS CHAR) AS quantityKg, m.movement_type AS status, CONCAT('facility ',f.facility_name,'; pickup ',${sourcePickupDetails},'; source lots ',${sourceLotDetails},'; counterparty ',COALESCE(m.counterparty,'—'),'; ref ',COALESCE(m.reference_number,'—'),
+        CASE WHEN m.movement_type<>'dispatch' THEN '' WHEN de.authorization_id IS NULL THEN ' · authorization proof missing'
+          ELSE CONCAT(' · approval #',de.authorization_id,' · PCB ',o.pcb_authorization,' · slip ',o.weighbridge_slip_number,
+            ' · e-way bill ',o.eway_bill_number,' · vehicle ',o.vehicle_number) END, ' ',COALESCE(m.remarks,'')) AS details,
+        m.created_at AS createdAt, CONCAT('/api/v1/admin/mrf/proofs/',de.proof_file_id) AS evidenceUrl
+      FROM mrf_inventory_movements m JOIN mrf_facilities f ON f.id=m.facility_id JOIN waste_categories c ON c.id=m.category_id LEFT JOIN pickups p ON p.id=m.pickup_id LEFT JOIN users src ON src.id=p.client_user_id
+        LEFT JOIN mrf_operations o ON o.id=m.operation_id LEFT JOIN mrf_dispatch_evidence de ON de.movement_id=m.id ${clientAttributionJoins}
+      WHERE 1=1${dates.sql}${facilityId ? ' AND m.facility_id=?' : ''}${categoryId ? ' AND m.category_id=?' : ''}${clientAttribution}${like ? ` AND (${mrfSearchSource} LIKE ? OR f.facility_name LIKE ? OR c.name LIKE ? OR CAST(m.id AS CHAR) LIKE ?
+        OR o.invoice_number LIKE ? OR o.weighbridge_slip_number LIKE ? OR o.eway_bill_number LIKE ?
+        OR o.vehicle_number LIKE ? OR o.pcb_authorization LIKE ? OR m.counterparty LIKE ?)` : ''}
+      ORDER BY m.created_at DESC,m.id DESC LIMIT ${fetchLimit}`, [...dates.params, ...(facilityId ? [facilityId] : []), ...(categoryId ? [categoryId] : []), ...(clientId ? [clientId,clientId] : []), ...(like ? Array(10).fill(like) : [])]));
   }
   const results = await Promise.all(jobs);
   const merged = results.flatMap(([rows]) => rows).sort((a, b) => Date.parse(b.recordDate) - Date.parse(a.recordDate) || Number(b.recordId) - Number(a.recordId));

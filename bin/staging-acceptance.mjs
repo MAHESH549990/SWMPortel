@@ -42,8 +42,9 @@ async function start() {
   assert.equal(env.database.ssl?.rejectUnauthorized, true);
   ({ pool } = await import('../backend/src/db/pool.js'));
   db = await pool.getConnection();
-  const [[target]] = await db.query('SELECT DATABASE() AS db');
+  const [[target]] = await db.query('SELECT DATABASE() AS db, @@session.time_zone AS tz');
   assert.equal(target.db, schema);
+  assert.equal(target.tz, '+00:00');
   const [[other]] = await db.query("SELECT COUNT(*) AS n FROM users WHERE email NOT LIKE '%@example.invalid'");
   assert.equal(Number(other.n), 0, 'Use a synthetic staging schema');
   await db.beginTransaction();
@@ -175,11 +176,13 @@ async function journey() {
   assert.equal(Number(bagSummary[0].kg), 10);
   assert.equal(rules[0].issued - rules[0].used - rules[0].damaged, 2);
   // Add a second tenant only to the private, transient MySQL rehearsal.
-  let unrelated;
+  let unrelated, otherClientId;
   if (process.env.DB_HOST === '127.0.0.1' && process.env.DB_USER === 'swm_test') {
     const other = fixture('unrelated');
     await db.execute("INSERT INTO users(name,email,password_hash,role,status,email_verified_at) VALUES (?,?,?,'client','active',UTC_TIMESTAMP())",
       [other.name,other.email,await hashPassword(other.password)]);
+    const [[otherId]] = await db.execute('SELECT id FROM users WHERE email=?',[other.email]);
+    otherClientId = Number(otherId.id);
     unrelated = session();
     await unrelated('auth/csrf');
     await unrelated('auth/login','POST',credentials(other));
@@ -335,10 +338,53 @@ async function journey() {
   const processing = { facilityId, inputCategoryId: categoryId, outputCategoryId: categoryId, inputKg: '5', recoveredKg: '4', lossKg: '1' };
   await supervisor(mrf + '/processing', 'POST', { ...processing, lossKg: '0' }, 422);
   await supervisor(mrf + '/processing', 'POST', processing, 201);
-  const dispatch = { facilityId, categoryId, quantityKg: '3', counterparty: 'Test recycler', referenceNumber: run };
-  await supervisor(mrf + '/dispatches', 'POST', { ...dispatch, quantityKg: '10' }, 409);
-  const { id: dispatchMovementId } = await supervisor(mrf + '/dispatches', 'POST', dispatch, 201);
-  const recycler = { dispatchMovementId, recyclerName: dispatch.counterparty, recyclerAuthorization: 'TEST', receiptReference: run, receivedOn: today, receivedKg: '3' };
+  const vendors = mrf + '/vendors';
+  const vendor = { facilityId,categoryId, recipientName:'Test recycler',address:'Temporary test facility',
+    contact:'operations@example.invalid',pcbNumber:'TEST',validFrom:today,validUntil:today,originalName:'authorization.png' };
+  const submitVendor = (actor,body,status) => actor(vendors,'POST',png,status,metadata(body));
+  const inspect = (actor,id,status=200) => actor(mrf + '/proofs/' + id,'GET',undefined,status);
+  const reviewVendor = (actor,id,decision,status) => actor(vendors + '/' + id + '/review','PATCH',{decision,note:'Synthetic document checked'},status);
+  await client(vendors + '/' + facilityId,'GET',undefined,403);
+  await submitVendor(municipal,vendor,403);
+  await submitVendor(supervisor,{...vendor,facilityId:otherFacility},404);
+  await supervisor(vendors,'POST',png.subarray(0,12),422,metadata(vendor));
+  const expiredVendor = await submitVendor(supervisor,{...vendor,pcbNumber:'EXPIRED',validFrom:'2020-01-01',validUntil:'2020-03-31'},201);
+  await reviewVendor(admin,expiredVendor.id,'approved',409);
+  await reviewVendor(admin,expiredVendor.id,'rejected',200);
+  const application = await submitVendor(supervisor,vendor,201);
+  await submitVendor(supervisor,vendor,409);
+  await reviewVendor(supervisor,application.id,'approved',403);
+  await reviewVendor(admin,application.id,'approved',409);
+  await inspect(municipal,application.proofFileId,403);
+  await inspect(client,application.proofFileId,403);
+  const otherVendor = await submitVendor(admin,{...vendor,facilityId:otherFacility},201);
+  await inspect(supervisor,otherVendor.proofFileId,404);
+  assert.deepEqual(await inspect(admin,application.proofFileId),png);
+  const dispatch = {facilityId,categoryId,authorizationId:application.id,quantityKg:'3',requestKey:randomUUID(),
+    vehicle:'SYNTHETIC-1',invoice:'INV-' + run,invoiceDate:today,slip:'SLIP-' + run,ewayBill:'EWAY-' + run,originalName:'dispatch.png'};
+  const sendStock = (form,status,actor=supervisor) => actor(mrf + '/dispatches','POST',png,status,metadata(form));
+  await supervisor(mrf + '/dispatches','POST',dispatch,422);
+  await sendStock(dispatch,409);
+  await reviewVendor(admin,application.id,'approved',200);
+  await reviewVendor(admin,application.id,'approved',409);
+  await sendStock({...dispatch,authorizationId:otherVendor.id},404);
+  await sendStock({...dispatch,facilityId:otherFacility},404);
+  await sendStock({...dispatch,quantityKg:'10'},409);
+  await sendStock({...dispatch,slip:''},422);
+  await sendStock({...dispatch,counterparty:'Changed by caller'},422);
+  await sendStock(dispatch,403,municipal);
+  const { id: dispatchMovementId,proofFileId } = await sendStock(dispatch,201);
+  await sendStock(dispatch,409);
+  await sendStock({...dispatch,requestKey:randomUUID(),slip:'NEW'},409);
+  await sendStock({...dispatch,requestKey:randomUUID(),invoice:'NEW'},409);
+  assert.deepEqual(await inspect(supervisor,proofFileId),png);
+  const result = await supervisor(vendors + '/' + facilityId);
+  assert.equal(result.vendors.find(v=>v.id===application.id).state,'approved');
+  assert.equal(result.dispatches[0].lots[0].clientId,clientId);
+  const match = await admin('admin/insights/evidence?section=mrf-movement&q=' + dispatch.slip);
+  assert.equal(match.records[0].evidenceUrl,'/api/v1/admin/mrf/proofs/' + proofFileId);
+  const recycler = { dispatchMovementId, recyclerName: vendor.recipientName, recyclerAuthorization: 'TEST', receiptReference: run, receivedOn: today, receivedKg: '3' };
+  await supervisor(mrf + '/recycler-receipts','POST',{...recycler,recyclerAuthorization:'INCORRECT'},422);
   await supervisor(mrf + '/recycler-receipts', 'POST', { ...recycler, receivedKg: '2' }, 422);
   await supervisor(mrf + '/recycler-receipts', 'POST', recycler, 201);
   const summary = await municipal('staff/municipal-summary');
@@ -355,6 +401,29 @@ async function journey() {
   assert.equal(history.at(-1).label, 'Received at MRF');
   assert.equal(history.at(-1).weightKg, 10);
   console.log('MRF scope, receipt, quality, mass balance, dispatch, recycler and municipal reconciliation passed');
+
+  if (otherClientId) {
+    // One second direct receipt, plus processed output that cannot safely be attributed to any client.
+    const [p] = await db.execute("INSERT INTO pickups (client_user_id,status) VALUES (?,'completed')",[otherClientId]);
+    await db.execute(`INSERT INTO mrf_inventory_movements
+      (facility_id,category_id,movement_type,stock_effect,quantity_kg,pickup_id,created_by)
+      VALUES (?,?,'receipt','in',2,?,?)`,[facilityId,categoryId,p.insertId,otherClientId]);
+    const pooled = {...dispatch,quantityKg:'7',requestKey:randomUUID(),invoice:'MIX-'+run,slip:'MIX-SLIP-'+run};
+    const mixed = await sendStock(pooled,201,admin);
+    const record = (await admin(vendors + '/' + facilityId)).dispatches.find(row => row.id === mixed.id);
+    assert.deepEqual(record.lots.map(l => [l.clientId,Number(l.kg)]),[[clientId,2],[null,4],[otherClientId,1]]);
+    const scoped = (await supervisor(vendors + '/' + facilityId)).dispatches.find(row => row.id === mixed.id);
+    assert.equal(scoped.lots.some(l => l.clientId===otherClientId),false);
+    for (const [userId,expected] of [[clientId,2],[otherClientId,1]]) {
+      const evidenceRows = await admin('admin/insights/evidence?section=mrf-movement&q=' + pooled.invoice + '&clientId=' + userId);
+      assert.equal(Number(evidenceRows.records[0].quantityKg),expected);
+    }
+    console.log('Mixed receipt lots, processed material, client filters and supervisor redaction passed');
+  }
+  await reviewVendor(admin,application.id,'revoked',200);
+  await sendStock({...dispatch,quantityKg:'1',slip:'NEXT',invoice:'NEXT',requestKey:randomUUID()},409);
+  assert.deepEqual(await inspect(admin,proofFileId),png);
+  console.log('Vendor review, evidence access, approval expiry, duplicate protection and revocation passed');
 
   const doc = await client('clients/me/statutory-documents', 'POST', png, 201, metadata({
     documentType: 'CTO', documentName: 'Sample certificate', validFrom: today, validUntil: today,
@@ -452,7 +521,11 @@ async function journey() {
       dailyLogId:thirdLog.id, requestedWeightKg:10, bagIds:bagsToCheck.map(b=>Number(b.id)),
     }]});
     await admin('admin/pickups/' + third.id + '/assign','PATCH',assign);
-    await checkPortal(origin, logins, bagsToCheck.map(b => b.label_code));
+    await checkPortal(origin, logins, bagsToCheck.map(b => b.label_code), {facilityId,categoryId,today,png});
+    const [load] = (await admin(vendors + '/' + facilityId)).dispatches;
+    assert.equal(load.pcbNumber,'UI-PROOF');
+    assert.equal(Number(load.kg),0.5);
+    assert.deepEqual(await inspect(admin,load.proofFileId),png);
   }
   await device('auth/mobile/logout', 'POST', {});
   await liveSample(401);

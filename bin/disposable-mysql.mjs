@@ -78,7 +78,7 @@ try {
     phase = file;
     await db.query(await readFile(file,'utf8'));
   }
-  for (const file of migrations.filter(f => /^01[67]_/.test(f))) {
+  for (const file of migrations.filter(f => /^01[678]_/.test(f))) {
     phase = 'partial migration replay ' + file;
     await db.query(await readFile('database/migrations/'+file,'utf8'));
   }
@@ -121,6 +121,72 @@ try {
   const [[stock]] = await db.query('SELECT used, (SELECT COUNT(*) FROM waste_bags) AS bags, (SELECT COUNT(*) FROM client_daily_waste_logs) AS logs FROM waste_bag_types');
   assert.deepEqual([Number(stock.used),Number(stock.bags),Number(stock.logs)],[1,1,1]);
   console.log('Two concurrent claims for the last bag produced one packing record');
+
+  // A separate check with actual commits. This process owns the server,
+  // private file root and data directory, and destroys all three on exit.
+  phase = 'concurrent dispatch';
+  Object.assign(process.env, {
+    DB_HOST:'127.0.0.1',DB_PORT:String(port),DB_USER:'swm_test',DB_NAME:name,DB_PASS:password,
+    DB_SSL_CA:ca,DB_SSL_CA_BASE64:'',DOTENV_CONFIG_PATH:join(dir,'empty.env'),NODE_ENV:'test',
+    SESSION_SECRET:secret(),APP_URL:'http://127.0.0.1',TRUST_PROXY:'0',ENABLE_EMAIL:'false',
+    ENABLE_AI:'false',ENABLE_COMPLIANCE_REMINDERS:'false',STORAGE_PROVIDER:'local',STORAGE_LOCAL_PATH:join(dir,'proofs'),
+  });
+  const {pool} = await import('../backend/src/db/pool.js');
+  let app;
+  try {
+    const [[dbIdentity]] = await pool.query('SELECT DATABASE() AS db, @@datadir AS dir');
+    assert.equal(dbIdentity.db,name);
+    assert.equal((await realpath(dbIdentity.dir)).toLowerCase(),(await realpath(data)).toLowerCase());
+    const {hashPassword} = await import('../backend/src/auth/passwords.js');
+    const {createApp} = await import('../backend/src/app.js');
+    const email = 'loads@example.invalid', passwd = secret();
+    const [operator] = await db.execute("INSERT INTO users(name,email,password_hash,role,status) VALUES ('Operator',?,?,'admin','active')",[email,await hashPassword(passwd)]);
+    const [yard] = await db.execute("INSERT INTO mrf_facilities(facility_name,created_by) VALUES ('Yard',?)",[operator.insertId]);
+    const facilityId = yard.insertId, categoryId = category.id;
+    await db.execute("INSERT INTO mrf_inventory_movements(facility_id,category_id,movement_type,stock_effect,quantity_kg,created_by) VALUES (?,?,'receipt','in',1,?)",[facilityId,categoryId,operator.insertId]);
+    app = createApp().listen(0,'127.0.0.1');
+    await once(app,'listening');
+    const url = 'http://127.0.0.1:'+app.address().port+'/api/v1/';
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+    const mrf = 'admin/mrf/';
+    async function login() {
+      let csrf, cookie;
+      const call = async (path,method,body,expected=200,proof=false) => {
+        const headers = {};
+        if (csrf) headers['x-csrf-token']=csrf;
+        if (cookie) headers.cookie=cookie;
+        if (body) headers['content-type']=proof?'image/png':'application/json';
+        if (proof) headers['x-document-metadata']=Buffer.from(JSON.stringify(body)).toString('base64');
+        const res=await fetch(url+path,{method,headers,body:proof?png:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(20000)});
+        if (res.headers.has('set-cookie')) cookie=res.headers.get('set-cookie').split(';')[0];
+        assert.ok([expected].flat().includes(res.status),path+' status '+res.status);
+        if (!res.headers.get('content-type')?.includes('application/json')) return res.arrayBuffer();
+        const result=await res.json();
+        csrf=result.csrfToken||result.data?.csrfToken||csrf;
+        return result.error?.code || result.data;
+      };
+      await call('auth/csrf','GET');
+      await call('auth/login','POST',{email,password:passwd});
+      return call;
+    }
+    const first = await login(), second = await login();
+    const today = new Date(Date.now()+19800000).toISOString().slice(0,10);
+    const shared = {facilityId,categoryId,originalName:'test.png'};
+    const vendor = await first(mrf+'vendors','POST',{...shared,recipientName:'Recycler',contact:'test@example.invalid',address:'Test yard',pcbNumber:'TEMP',validFrom:today,validUntil:today},201,true);
+    await first(mrf+'proofs/'+vendor.proofFileId,'GET');
+    await first(mrf+'vendors/'+vendor.id+'/review','PATCH',{decision:'approved',note:'Confirmed synthetic file'});
+    const send = (actor,ref) => actor(mrf+'dispatches','POST',{...shared,authorizationId:vendor.id,quantityKg:'1',
+      requestKey:randomUUID(),vehicle:'SAMPLE',invoice:ref,invoiceDate:today,slip:ref,ewayBill:ref},[201,409],true);
+    const contenders = await Promise.all([send(first,'ONE'),send(second,'TWO')]);
+    assert.equal(contenders.filter(r=>r?.id).length,1);
+    assert.ok(contenders.includes('INSUFFICIENT_MRF_STOCK'));
+    const [[ledger]] = await db.query("SELECT SUM(IF(stock_effect='out',-quantity_kg,quantity_kg)) AS balance,(SELECT COUNT(*) FROM mrf_dispatch_evidence) AS loads,(SELECT SUM(quantity_kg) FROM mrf_dispatch_allocations) AS allocated FROM mrf_inventory_movements");
+    assert.deepEqual([Number(ledger.balance),Number(ledger.loads),Number(ledger.allocated)],[0,1,1]);
+    console.log('Two authenticated requests for the last kg produced one dispatch and zero closing stock');
+  } finally {
+    if (app) await new Promise(resolve=>app.close(resolve));
+    await pool.end();
+  }
 } catch (error) {
   console.error('Disposable MySQL check failed during',phase,error.code || error.name);
   process.exitCode = 1;

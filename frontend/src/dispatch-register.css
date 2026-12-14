@@ -1,0 +1,78 @@
+.dispatch-register {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #183c34;
+}
+.dispatch-register .dispatch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+  margin-block: 1rem;
+}
+.dispatch-register .dispatch-actions .button {
+  min-height: 42px;
+  padding: .6rem .86rem;
+  white-space: normal;
+  width: auto;
+  max-width: 100%;
+}
+.dispatch-register .dispatch-actions .button[aria-pressed=true] {
+  background: #11523e;
+  color: #fff;
+  border-color: #11523e;
+}
+.dispatch-register .dispatch-fields, .dispatch-register .vendor-review {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 1rem 0 .5rem;
+  border-top: 1px solid #c3d6cf;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.dispatch-register .vendor-review { display: block; }
+.dispatch-register .dispatch-full { grid-column: 1 / -1; }
+.dispatch-register :is(label, input, select, form, details, summary, .button, .dispatch-list) {
+  min-width: 0;
+  max-width: 100%;
+}
+.dispatch-register input[type=file] { width: 100%; height: auto; padding: .7rem; }
+.dispatch-register input[type=file]::file-selector-button {
+  border: 1px solid #94b4aa;
+  padding: .5rem;
+  border-radius: 4px;
+  background: #edf5f2;
+  color: #183c34;
+  cursor: pointer;
+}
+.dispatch-register :is(.dispatch-note, .dispatch-list p, small) { color: #354f47; line-height: 1.55; }
+.dispatch-register .dispatch-note {
+  padding: .85rem 1rem;
+  background: #edf5f2;
+  border-inline-start: 3px solid #21785e;
+  margin-block: .7rem;
+}
+.dispatch-register [role=alert] { color: #84220c; border-color: #ac3619; background: #fff3ee; }
+.dispatch-register .dispatch-list details {
+  background: #fff;
+  border: 1px solid #c3d6cf;
+  margin-block: .65rem;
+  padding: .9rem;
+  border-radius: 8px;
+}
+.dispatch-register summary { cursor: pointer; line-height: 1.65; }
+.dispatch-register summary span {
+  display: inline-block;
+  border-radius: 4px;
+  color: #184238;
+  font-size: .84rem;
+  padding: .12rem .48rem;
+  background: #e5efec;
+  text-transform: capitalize;
+}
+.dispatch-register details[open] summary { border-bottom: 1px solid #d1dfda; padding-bottom: .65rem; }
+.dispatch-register .pickup-photo-link { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 580px) {
+  .dispatch-register .dispatch-actions .button { flex: 1 1 8rem; min-height: 44px; }
+  .dispatch-register .dispatch-actions { align-items: stretch; }
+}

@@ -22,6 +22,8 @@ All API permissions are enforced server-side. UI navigation visibility is not an
 | Review pickup evidence and flag exceptions | All pickups | No | No | Assigned clients only, `pickup_review` permission | No |
 | Confirm or dispute pickup receipt | No | Own pickups | No | No | No |
 | Read facility inventory ledger | All facilities | No | No | Assigned facility + `mrf_operations` permission | Assigned facility + `mrf_operations` permission |
+| Submit and read recipient and dispatch files | All facilities | No | No | Assigned facility and MRF operations permission | No |
+| Approve, reject or revoke a recipient | Yes. Download required before approval | No | No | No | No |
 | Record MRF receipts, rejections, processing, corrections, dispatches, quality checks and recycler receipts | All facilities | No | No | Assigned facility + `mrf_operations` permission; pickup-linked actions also require assigned client scope | No |
 | Read municipal summary | All operational data | Own dashboard | Own assigned jobs | No | Assigned clients/facilities + `municipal_reports` permission |
 | Create/assign staff scopes | Yes | No | No | No | No |

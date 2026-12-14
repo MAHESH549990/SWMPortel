@@ -1,4 +1,5 @@
 import { PackingFields, SelectBags, BagScanner, BagIssue, ReceiveBags, toGrams } from './BagControls.jsx';
+import DispatchRegister from './DispatchRegister.jsx';
 import BagRegister from './BagRegister.jsx';
 import { PickupPhoto, PickupTimeline, SupervisorLocations, usePickupStatus } from './PickupEvidence.jsx';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, createContext, useContext } from 'react';
@@ -791,7 +792,7 @@ function AdminAuditPage() {
 function AdminMrfPage({ supervisor = false, onSupervisorData } = {}) {
   const [data, setData] = useState({ facilities: [], categories: [], inventory: [], movements: [], eligiblePickups: [], operations: [], qualityAssessments: [], recyclerReceipts: [], qualitySources: [], pendingRecyclerDispatches: [] });
   const [facility, setFacility] = useState({ facilityName: '', address: '' });
-  const [dispatch, setDispatch] = useState({ facilityId: '', categoryId: '', quantityKg: '', counterparty: '', referenceNumber: '', remarks: '' });
+  const [dispatch, setDispatch] = useState({ facilityId: '' });
   const [preReject, setPreReject] = useState({ pickupId: '', categoryId: '', quantityKg: '', destination: 'return_to_source', counterparty: '', recipientAddress: '', weighbridgeSlipNumber: '', reason: '' });
   const [postReject, setPostReject] = useState({ categoryId: '', quantityKg: '', destination: 'authorized_disposal', counterparty: '', recipientAddress: '', weighbridgeSlipNumber: '', reason: '' });
   const [processing, setProcessing] = useState({ inputCategoryId: '', outputCategoryId: '', inputKg: '', recoveredKg: '', lossKg: '', counterparty: '', referenceNumber: '', remarks: '' });
@@ -825,12 +826,6 @@ function AdminMrfPage({ supervisor = false, onSupervisorData } = {}) {
     if (!dispatch.facilityId) { setFlash({ type: 'error', text: 'Create or select an active MRF facility first.' }); return; }
     setBusy(true); setFlash(null);
     try { const result = await apiMutate(`/api/v1/admin/mrf/receipts/${pickupId}`, 'POST', { bagCodes, facilityId: Number(dispatch.facilityId) }); setFlash({ type: 'success', text: result.message }); await load(); }
-    catch (caught) { setFlash({ type: 'error', text: caught.message }); }
-    finally { setBusy(false); }
-  }
-  async function submitDispatch(event) {
-    event.preventDefault(); setBusy(true); setFlash(null);
-    try { const result = await apiMutate('/api/v1/admin/mrf/dispatches', 'POST', { ...dispatch, facilityId: Number(dispatch.facilityId), categoryId: Number(dispatch.categoryId) }); setDispatch((current) => ({ ...current, quantityKg: '', counterparty: '', referenceNumber: '', remarks: '' })); setFlash({ type: 'success', text: result.message }); await load(); }
     catch (caught) { setFlash({ type: 'error', text: caught.message }); }
     finally { setBusy(false); }
   }
@@ -868,16 +863,22 @@ function AdminMrfPage({ supervisor = false, onSupervisorData } = {}) {
   const operationOptions = data.operations.filter((item) => ['receipt', 'dispatch', 'processing', 'rejection_post_acceptance'].includes(item.transactionType) && !item.corrected);
   const inboundMovements = data.qualitySources;
   const unreconciledDispatches = data.pendingRecyclerDispatches;
+  const selectedDispatch = unreconciledDispatches.find(row => String(row.id) === recycler.dispatchMovementId);
+  function chooseDispatch(event) {
+    const id = event.target.value;
+    const selected = unreconciledDispatches.find(row => String(row.id) === id);
+    setRecycler({ ...recycler, dispatchMovementId:id, recyclerName:selected?.counterparty || '', recyclerAuthorization:selected?.pcbNumber || '' });
+  }
   return <section className="mrf-page">
     <div className="page-title-row"><div><div className="eyebrow">{supervisor ? 'SUPERVISOR / ASSIGNED FACILITY OPERATIONS' : 'ADMINISTRATION / MATERIAL RECOVERY'}</div><h1>{supervisor ? 'Facility MRF operations' : 'MRF inventory'}<span className="title-period">.</span></h1><p>{supervisor ? 'Record material movements only for facilities and clients assigned by an administrator.' : 'Record confirmed collection receipts, monitor material balances and trace dispatches to their source lots.'}</p></div><span className="record-label">APPEND-ONLY LEDGER · KG</span></div>
     {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>}
-    {error && <div className="overview-error"><span>{error} Confirm migrations 010–013 are applied to the same database configured in the Node server; check /ready for the required version.</span><button className="text-button" onClick={load}>Retry</button></div>}
+    {error && <div className="overview-error"><span>{error} Check /ready for pending database updates.</span><button className="text-button" onClick={load}>Retry</button></div>}
     <div className="mrf-grid">
       <section className="statutory-admin-section"><span className="eyebrow">{supervisor ? 'AUTHORIZED FACILITY SCOPE' : 'FACILITY REGISTER'}</span><h2>{supervisor ? 'Assigned facilities' : 'MRF facilities'}</h2>{!supervisor && <form className="mrf-form" onSubmit={createFacility}><label className="profile-field"><span>Facility name</span><input required minLength="2" maxLength="190" value={facility.facilityName} onChange={(event) => setFacility({ ...facility, facilityName: event.target.value })}/></label><label className="profile-field"><span>Address <small>Optional</small></span><input maxLength="500" value={facility.address} onChange={(event) => setFacility({ ...facility, address: event.target.value })}/></label><button className="button button-green" disabled={busy}>{busy ? 'Saving…' : 'Add facility'}</button></form>}
         {data.facilities.length > 0 && <label className="profile-field mrf-facility-select"><span>{supervisor ? 'Facility for this operation' : 'Active facility for receipts and dispatch'}</span><select value={dispatch.facilityId} onChange={(event) => setDispatch({ ...dispatch, facilityId: event.target.value })}><option value="">Choose a facility</option>{data.facilities.filter((item) => item.status === 'active').map((item) => <option key={item.id} value={item.id}>{item.facilityName}</option>)}</select></label>}
         {data.facilities.length === 0 && <div className="waste-empty"><b>{supervisor ? 'No facilities assigned' : 'No MRF facilities yet'}</b><span>{supervisor ? 'Ask an administrator to assign an active facility and the MRF operations section.' : 'Add a facility before receiving or dispatching stock.'}</span></div>}
       </section>
-      <section className="statutory-admin-section"><span className="eyebrow">MATERIAL MOVEMENT</span><h2>Dispatch stock</h2><p className="mrf-intro">Dispatch quantities are checked against on-hand receipts and allocated FIFO to the original pickup lots.</p><form className="mrf-form" onSubmit={submitDispatch}><label className="profile-field"><span>Waste stream</span><select required value={dispatch.categoryId} onChange={(event) => setDispatch({ ...dispatch, categoryId: event.target.value })}><option value="">Choose a stream</option>{data.categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="profile-field"><span>Quantity (kg)</span><input required type="number" min="0.001" step="0.001" value={dispatch.quantityKg} onChange={(event) => setDispatch({ ...dispatch, quantityKg: event.target.value })}/></label><label className="profile-field"><span>Recipient / counterparty</span><input required maxLength="190" value={dispatch.counterparty} onChange={(event) => setDispatch({ ...dispatch, counterparty: event.target.value })}/></label><label className="profile-field"><span>Dispatch reference <small>Optional</small></span><input maxLength="100" value={dispatch.referenceNumber} onChange={(event) => setDispatch({ ...dispatch, referenceNumber: event.target.value })}/></label><label className="profile-field mrf-wide"><span>Remarks <small>Optional</small></span><input maxLength="1000" value={dispatch.remarks} onChange={(event) => setDispatch({ ...dispatch, remarks: event.target.value })}/></label><button className="button button-green" disabled={busy || !data.facilities.some((item) => String(item.id) === dispatch.facilityId)}>{busy ? 'Saving…' : 'Record dispatch'}</button></form></section>
+      <DispatchRegister key={dispatch.facilityId} facilityId={dispatch.facilityId} categories={data.categories} supervisor={supervisor} onSaved={load}/>
     </div>
     <section className="mrf-operation-grid">
       <article className="statutory-admin-section">
@@ -946,9 +947,9 @@ function AdminMrfPage({ supervisor = false, onSupervisorData } = {}) {
       </article>
       <article className="statutory-admin-section"><span className="eyebrow">RECYCLER HANDOVER</span><h2>Confirm received dispatch</h2><p className="mrf-intro">Record the recycler’s receipt reference and actual received weight. Weight differences require an explanation and never rewrite the stock ledger.</p>
         {!unreconciledDispatches.length ? <div className="waste-empty">No dispatches are waiting for recycler confirmation.</div> : <form className="mrf-form" onSubmit={submitRecyclerReceipt}>
-          <label className="profile-field mrf-wide"><span>Dispatch</span><select required value={recycler.dispatchMovementId} onChange={(event) => setRecycler({ ...recycler, dispatchMovementId: event.target.value })}><option value="">Choose a dispatch</option>{unreconciledDispatches.map((item) => <option key={item.id} value={item.id}>#{item.id} · {item.facilityName} · {item.categoryName} · {item.quantityKg} kg to {item.counterparty || 'recipient'}</option>)}</select></label>
-          <label className="profile-field"><span>Recycler name</span><input required minLength="2" maxLength="190" value={recycler.recyclerName} onChange={(event) => setRecycler({ ...recycler, recyclerName: event.target.value })}/></label>
-          <label className="profile-field"><span>Recycler authorization <small>Optional</small></span><input maxLength="190" value={recycler.recyclerAuthorization} onChange={(event) => setRecycler({ ...recycler, recyclerAuthorization: event.target.value })}/></label>
+          <label className="profile-field mrf-wide"><span>Dispatch</span><select required value={recycler.dispatchMovementId} onChange={chooseDispatch}><option value="">Choose a dispatch</option>{unreconciledDispatches.map((item) => <option key={item.id} value={item.id}>#{item.id} · {item.facilityName} · {item.categoryName} · {item.quantityKg} kg to {item.counterparty || 'recipient'}</option>)}</select></label>
+          <label className="profile-field"><span>Recycler name</span><input required minLength="2" maxLength="190" readOnly={Boolean(selectedDispatch?.pcbNumber)} value={recycler.recyclerName} onChange={(event) => setRecycler({ ...recycler, recyclerName: event.target.value })}/></label>
+          <label className="profile-field"><span>Recycler authorization {!selectedDispatch?.pcbNumber && <small>Optional for legacy loads</small>}</span><input maxLength="190" readOnly={Boolean(selectedDispatch?.pcbNumber)} value={recycler.recyclerAuthorization} onChange={(event) => setRecycler({ ...recycler, recyclerAuthorization: event.target.value })}/></label>
           <label className="profile-field"><span>Receipt reference</span><input required minLength="2" maxLength="120" value={recycler.receiptReference} onChange={(event) => setRecycler({ ...recycler, receiptReference: event.target.value })}/></label>
           <label className="profile-field"><span>Received date</span><input required type="date" value={recycler.receivedOn} onChange={(event) => setRecycler({ ...recycler, receivedOn: event.target.value })}/></label>
           <label className="profile-field"><span>Received weight (kg)</span><input required type="number" min="0" step="0.001" value={recycler.receivedKg} onChange={(event) => setRecycler({ ...recycler, receivedKg: event.target.value })}/></label>

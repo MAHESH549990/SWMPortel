@@ -1,0 +1,47 @@
+-- Additive, after 017. Existing dispatches remain explicitly unverified.
+CREATE TABLE IF NOT EXISTS mrf_vendor_authorizations (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  facility_id BIGINT UNSIGNED NOT NULL,
+  category_id BIGINT UNSIGNED NOT NULL,
+  recipient_name VARCHAR(190) NOT NULL,
+  recipient_address VARCHAR(500) NOT NULL,
+  recipient_contact VARCHAR(80) NOT NULL,
+  pcb_number VARCHAR(190) NOT NULL,
+  valid_from DATE NOT NULL,
+  valid_until DATE NOT NULL,
+  proof_file_id BIGINT UNSIGNED NULL,
+  status ENUM('pending','approved','rejected','revoked') NOT NULL DEFAULT 'pending',
+  submitted_by BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewed_by BIGINT UNSIGNED NULL,
+  reviewed_at TIMESTAMP NULL,
+  review_note VARCHAR(500) NULL,
+  revoked_by BIGINT UNSIGNED NULL,
+  revoked_at TIMESTAMP NULL,
+  revocation_note VARCHAR(500) NULL,
+  UNIQUE KEY uq_vendor_proof (proof_file_id),
+  INDEX idx_vendor_scope (facility_id, category_id, status, valid_until),
+  FOREIGN KEY (facility_id) REFERENCES mrf_facilities(id),
+  FOREIGN KEY (category_id) REFERENCES waste_categories(id),
+  FOREIGN KEY (submitted_by) REFERENCES users(id),
+  FOREIGN KEY (reviewed_by) REFERENCES users(id),
+  FOREIGN KEY (revoked_by) REFERENCES users(id),
+  FOREIGN KEY (proof_file_id) REFERENCES private_evidence_files(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS mrf_dispatch_evidence (
+  movement_id BIGINT UNSIGNED PRIMARY KEY,
+  facility_id BIGINT UNSIGNED NOT NULL,
+  authorization_id BIGINT UNSIGNED NOT NULL,
+  proof_file_id BIGINT UNSIGNED NOT NULL UNIQUE,
+  invoice_number VARCHAR(100) NOT NULL,
+  slip_number VARCHAR(120) NOT NULL,
+  request_key CHAR(36) NOT NULL UNIQUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_dispatch_invoice (facility_id,invoice_number),
+  UNIQUE KEY uq_dispatch_slip (facility_id,slip_number),
+  FOREIGN KEY (movement_id) REFERENCES mrf_inventory_movements(id),
+  FOREIGN KEY (facility_id) REFERENCES mrf_facilities(id),
+  FOREIGN KEY (authorization_id) REFERENCES mrf_vendor_authorizations(id),
+  FOREIGN KEY (proof_file_id) REFERENCES private_evidence_files(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

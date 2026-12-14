@@ -4,6 +4,13 @@ This document tracks implementation of the owner-supplied master requirements. A
 
 The [remaining work checklist](operations/remaining-work.md) separates code gaps, release checks and recommended additions. A green readiness response does not establish full acceptance.
 
+## Recipient approvals and dispatch evidence on 2026-12-14
+
+- Added [dispatch evidence and receipt checks](operations/dispatch.md) with migration 018, 109 documented paths and 118 operations. MySQL sessions now use UTC so evening collections appear on the correct IST day.
+- Isolated TiDB passed **230 HTTP checks** on the five-role journey. A separate query after rollback counted 44 tables, eight default categories and zero other records. The disposable MySQL 9.3 run passed **252 HTTP checks and 96 browser viewport checks** at 360, 768 and 1366 pixels. An administrator submitted, downloaded and approved a synthetic authorization in Chrome. A supervisor dispatched 0.5 kg against it.
+- The disposable server replayed migrations 001 through 018 and repeated 016 through 018. Testing included scoped downloads, expired and revoked approvals, an incorrect recycler, duplicate submission, 7 kg pooled across identifiable clients and unattributed processed lots, and rollback. Two independent authenticated requests for the same last kilogram resulted in one dispatch and zero remaining stock. Concurrent writes were tested on disposable MySQL only.
+- Node 24 passed 89 tests and the production build. These checks used local private files and simulated email. No production migration or deployment was performed.
+
 ## Bag register, collection reminders and corrections on 2026-12-13
 
 - Added [configurable packing, stock, QR and correction workflows](operations/bag-custody.md), migrations 016 and 017, and a contract covering 105 paths and 114 operations. No colours, weights, suppliers or legal seal rules are preselected.

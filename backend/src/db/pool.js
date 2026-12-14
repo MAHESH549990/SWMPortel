@@ -19,6 +19,15 @@ export const pool = mysql.createPool({
   charset: 'utf8mb4',
 });
 
+// mysql2's timezone controls wire conversion only. Queue this before the
+// first statement on every physical session so TIMESTAMP defaults and the
+// portal's UTC day bounds agree even when the DB host runs on IST.
+pool.on('connection', connection => {
+  connection.query("SET SESSION time_zone = '+00:00'", error => {
+    if (error) connection.destroy();
+  });
+});
+
 // TiDB may reject a prepared-statement execute packet with zero bound
 // arguments. Route parameter-free reads through query(), while keeping every
 // statement with values on execute() so user input remains parameter-bound.

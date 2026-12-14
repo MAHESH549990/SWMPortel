@@ -153,6 +153,11 @@ export function createApp() {
     } catch (error) {
       return readinessFailure(res, error, '017_pickup_corrections.sql');
     }
+    try {
+      await pool.query('SELECT v.proof_file_id,v.pcb_number,v.reviewed_at,d.movement_id,d.authorization_id,d.proof_file_id,d.request_key FROM mrf_vendor_authorizations v, mrf_dispatch_evidence d WHERE 1=0');
+    } catch (error) {
+      return readinessFailure(res, error, '018_dispatch_evidence.sql');
+    }
     res.json({ status: 'ready' });
   });
 

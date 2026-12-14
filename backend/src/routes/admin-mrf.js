@@ -11,6 +11,8 @@ import { allocateFifoLots, kilogramsToMilli, milliToKilograms } from '../service
 import { kilogramsToMilliExact, mrfEvidenceMetadataSchema, qualityAssessmentSchema, recyclerReceiptSchema } from '../validators/mrf-quality.js';
 import { detectPrivateDocument, removePrivateDocument, savePrivateDocument } from '../storage/private-documents.js';
 
+import { vendorRoutes } from './mrf-vendors.js';
+import { dateInTimeZone } from '../services/compliance-utils.js';
 import { checkHandover, labelList, stampBags } from '../services/bags.js';
 
 const router = Router();
@@ -19,7 +21,6 @@ const quantityPattern = /^(?:0|[1-9]\d{0,12})(?:\.\d{1,3})?$/;
 const facilitySchema = z.object({ facilityName: z.string().trim().min(2).max(190), address: z.string().trim().max(500).default('') }).strict();
 
 const receiptSchema = z.object({ bagCodes: labelList, facilityId: z.number().int().positive() }).strict();
-const dispatchSchema = z.object({ facilityId: z.number().int().positive(), categoryId: z.number().int().positive(), quantityKg: z.string().regex(quantityPattern).refine((value) => /[1-9]/.test(value), 'Dispatch quantity must be greater than zero.'), counterparty: z.string().trim().min(2).max(190), referenceNumber: z.string().trim().max(100).default(''), remarks: z.string().trim().max(1000).default('') }).strict();
 const preAcceptanceRejectionSchema = z.object({ facilityId: z.number().int().positive(), pickupId: z.number().int().positive(), categoryId: z.number().int().positive(), quantityKg: z.string().regex(quantityPattern).refine((value) => /[1-9]/.test(value)), destination: z.enum(['return_to_source','transfer_elsewhere','authorized_disposal']), counterparty: z.string().trim().max(190).default(''), recipientAddress: z.string().trim().max(500).default(''), weighbridgeSlipNumber: z.string().trim().max(120).default(''), reason: z.string().trim().min(3).max(1000) }).strict();
 const postAcceptanceRejectionSchema = z.object({ facilityId: z.number().int().positive(), categoryId: z.number().int().positive(), quantityKg: z.string().regex(quantityPattern).refine((value) => /[1-9]/.test(value)), destination: z.enum(['return_to_source','transfer_elsewhere','authorized_disposal']), counterparty: z.string().trim().min(2).max(190), recipientAddress: z.string().trim().max(500).default(''), weighbridgeSlipNumber: z.string().trim().max(120).default(''), reason: z.string().trim().min(3).max(1000) }).strict();
 const processingSchema = z.object({ facilityId: z.number().int().positive(), inputCategoryId: z.number().int().positive(), outputCategoryId: z.number().int().positive(), inputKg: z.string().regex(quantityPattern).refine((value) => /[1-9]/.test(value)), recoveredKg: z.string().regex(quantityPattern), lossKg: z.string().regex(quantityPattern), counterparty: z.string().trim().max(190).default(''), referenceNumber: z.string().trim().max(120).default(''), remarks: z.string().trim().max(1000).default('') }).strict().superRefine((value, context) => {
@@ -184,9 +185,10 @@ router.get('/', requireMrfRead, async (req, res, next) => {
         FROM mrf_inventory_movements m JOIN mrf_facilities f ON f.id=m.facility_id JOIN waste_categories c ON c.id=m.category_id
         WHERE m.stock_effect='in' ${supervisor ? `AND m.facility_id IN (${marks})` : ''} ORDER BY m.id DESC LIMIT 500`, supervisor ? facilityIds : []),
       pool.execute(`SELECT m.id,m.facility_id AS facilityId,f.facility_name AS facilityName,c.name AS categoryName,
-        m.movement_type AS movementType,m.stock_effect AS stockEffect,CAST(m.quantity_kg AS CHAR) AS quantityKg,m.counterparty
+        m.movement_type AS movementType,m.stock_effect AS stockEffect,CAST(m.quantity_kg AS CHAR) AS quantityKg,m.counterparty,o.pcb_authorization AS pcbNumber
         FROM mrf_inventory_movements m JOIN mrf_facilities f ON f.id=m.facility_id JOIN waste_categories c ON c.id=m.category_id
-        WHERE m.movement_type='dispatch' AND m.stock_effect='out'
+        LEFT JOIN mrf_operations o ON o.id=m.operation_id
+        WHERE m.movement_type='dispatch' AND NOT EXISTS (SELECT 1 FROM mrf_operations cr WHERE cr.corrects_operation_id=m.operation_id) AND m.stock_effect='out'
           AND NOT EXISTS (SELECT 1 FROM mrf_recycler_receipts r WHERE r.dispatch_movement_id=m.id)
           ${supervisor ? `AND m.facility_id IN (${marks})` : ''} ORDER BY m.id DESC LIMIT 500`, supervisor ? facilityIds : []),
     ]);
@@ -235,9 +237,20 @@ router.post('/recycler-receipts', requireCsrf, dispatchMovementScope, async (req
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    const [[dispatch]] = await connection.execute(`SELECT m.id,m.quantity_kg AS quantityKg,m.movement_type AS movementType,m.stock_effect AS stockEffect
-      FROM mrf_inventory_movements m WHERE m.id=? FOR UPDATE`, [parsed.data.dispatchMovementId]);
+    const [[dispatch]] = await connection.execute(`SELECT m.id,m.quantity_kg AS quantityKg,m.movement_type AS movementType,m.stock_effect AS stockEffect,
+      m.counterparty,m.operation_id,m.created_at,o.pcb_authorization
+      FROM mrf_inventory_movements m LEFT JOIN mrf_operations o ON o.id=m.operation_id WHERE m.id=? FOR UPDATE`, [parsed.data.dispatchMovementId]);
     if (!dispatch || dispatch.movementType !== 'dispatch' || dispatch.stockEffect !== 'out') { await connection.rollback(); return res.status(404).json({ error: { code: 'MRF_DISPATCH_NOT_FOUND', message: 'Choose a recorded dispatch movement.' } }); }
+    if (dispatch.operation_id) {
+      const [[correction]] = await connection.execute('SELECT id FROM mrf_operations WHERE corrects_operation_id=? LIMIT 1 FOR UPDATE',[dispatch.operation_id]);
+      if (correction) { await connection.rollback(); return res.status(409).json({error:{code:'DISPATCH_REVERSED',message:'A reversed dispatch cannot be received.'}}); }
+    }
+    if ((dispatch.counterparty && dispatch.counterparty !== parsed.data.recyclerName) ||
+        (dispatch.pcb_authorization && dispatch.pcb_authorization !== parsed.data.recyclerAuthorization) ||
+        parsed.data.receivedOn < dateInTimeZone(new Date(dispatch.created_at)) || parsed.data.receivedOn > dateInTimeZone()) {
+      await connection.rollback();
+      return res.status(422).json({error:{code:'RECEIPT_MISMATCH',message:'Use the dispatch recipient and authorization and a receipt date from dispatch through today.'}});
+    }
     const sent = kilogramsToMilliExact(String(dispatch.quantityKg)); const variance = received - sent;
     if (variance !== 0n && !parsed.data.varianceReason) { await connection.rollback(); return res.status(422).json({ error: { code: 'RECEIPT_VARIANCE_REASON_REQUIRED', message: 'Explain the difference between dispatched and recycler-received weight.' } }); }
     const [result] = await connection.execute(`INSERT INTO mrf_recycler_receipts
@@ -430,6 +443,10 @@ router.post('/operations/:operationId/corrections', requireCsrf, operationScope,
     const [[prior]] = await connection.execute('SELECT id FROM mrf_operations WHERE corrects_operation_id=? LIMIT 1 FOR UPDATE',[operationId]);
     if (prior) { await connection.rollback(); return res.status(409).json({ error:{code:'MRF_OPERATION_ALREADY_CORRECTED',message:'This operation already has a compensating correction.'} }); }
     const [movements] = await connection.execute('SELECT id,facility_id,category_id,movement_type,stock_effect,quantity_kg,pickup_id FROM mrf_inventory_movements WHERE operation_id=? ORDER BY id FOR UPDATE',[operationId]);
+    if (original.transaction_type === 'dispatch') {
+      const [[receipt]] = await connection.execute('SELECT r.id FROM mrf_recycler_receipts r JOIN mrf_inventory_movements m ON m.id=r.dispatch_movement_id WHERE m.operation_id=? LIMIT 1 FOR UPDATE',[operationId]);
+      if (receipt) { await connection.rollback(); return res.status(409).json({error:{code:'DISPATCH_RECEIVED',message:'A receipted dispatch cannot be reversed as undelivered stock.'}}); }
+    }
     if (!movements.length) { await connection.rollback(); return res.status(409).json({ error:{code:'MRF_OPERATION_HAS_NO_STOCK_MOVEMENT',message:'This record has no stock movement to reverse. Record a new compensating operation instead.'} }); }
     await connection.execute('SELECT id FROM mrf_facilities WHERE id=? FOR UPDATE',[original.facility_id]);
     for (const movement of movements) {
@@ -455,27 +472,6 @@ router.post('/operations/:operationId/corrections', requireCsrf, operationScope,
   finally { connection.release(); }
 });
 
-router.post('/dispatches', requireCsrf, directFacilityScope, async (req, res, next) => {
-  const parsed = dispatchSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(422).json({ error: { code: 'INVALID_DISPATCH', message: parsed.error.issues[0]?.message || 'Check the dispatch details.' } });
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
-    const [[facility]] = await connection.execute("SELECT id FROM mrf_facilities WHERE id=? AND status='active' FOR UPDATE", [parsed.data.facilityId]);
-    if (!facility) { await connection.rollback(); return res.status(422).json({ error: { code: 'FACILITY_UNAVAILABLE', message: 'Choose an active MRF facility.' } }); }
-    const amount = milli(parsed.data.quantityKg);
-    const allocationPlan = allocateFifoLots(await lockAvailableLots(connection, facility.id, parsed.data.categoryId), amount);
-    if (allocationPlan.remainingMilliKg > 0n) { await connection.rollback(); return res.status(409).json({ error: { code: 'INSUFFICIENT_MRF_STOCK', message: 'Dispatch quantity exceeds available stock for this facility and waste stream.' } }); }
-    const [operation] = await connection.execute(`INSERT INTO mrf_operations (facility_id,transaction_type,category_id,accepted_kg,counterparty,invoice_number,remarks,created_by)
-      VALUES (?,'dispatch',?,?,?,?,?,?)`, [facility.id, parsed.data.categoryId, parsed.data.quantityKg, parsed.data.counterparty, parsed.data.referenceNumber || null, parsed.data.remarks || null, req.user.id]);
-    const [movement] = await connection.execute(`INSERT INTO mrf_inventory_movements (facility_id,category_id,movement_type,stock_effect,operation_id,quantity_kg,counterparty,reference_number,remarks,created_by)
-      VALUES (?,?,'dispatch','out',?,?,?,?,?,?)`, [facility.id, parsed.data.categoryId, operation.insertId, parsed.data.quantityKg, parsed.data.counterparty, parsed.data.referenceNumber || null, parsed.data.remarks || null, req.user.id]);
-    for (const allocation of allocationPlan.allocations) await connection.execute("INSERT INTO mrf_dispatch_allocations (dispatch_movement_id,receipt_movement_id,quantity_kg,allocation_type) VALUES (?,?,?,'dispatch')", [movement.insertId, allocation.movementId, allocation.quantityKg]);
-    await connection.execute('INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)', [req.user.id, req.user.id, 'mrf.stock_dispatched', JSON.stringify({ movementId: Number(movement.insertId), facilityId: Number(facility.id), categoryId: parsed.data.categoryId, quantityKg: parsed.data.quantityKg, counterparty: parsed.data.counterparty, allocationCount: allocationPlan.allocations.length }), req.requestId]);
-    await connection.commit();
-    res.status(201).json({ data: { id: Number(movement.insertId) }, message: 'Stock dispatch recorded and allocated to receipt lots.' });
-  } catch (error) { await connection.rollback(); next(error); }
-  finally { connection.release(); }
-});
+router.use(vendorRoutes(requireMrfRead,lockAvailableLots));
 
 export default router;

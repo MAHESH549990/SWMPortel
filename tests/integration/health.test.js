@@ -57,6 +57,9 @@ test('readiness reports the first missing workflow migration and accepts the com
     if (missingMigration === '013_mrf_quality_and_recycler_receipts.sql' && statement.includes('mrf_quality_assessments')) throw Object.assign(new Error('simulated missing 013 table'), { code: 'ER_NO_SUCH_TABLE' });
     if (missingMigration === '014_driver_live_location.sql' && statement.includes('pickup_location_tracking_sessions')) throw Object.assign(new Error('simulated missing 014 table'), { code: 'ER_NO_SUCH_TABLE' });
     if (missingMigration === '015_statutory_document_ai_analysis.sql' && statement.includes('statutory_document_ai_analyses')) throw Object.assign(new Error('simulated missing 015 table'), { code: 'ER_NO_SUCH_TABLE' });
+    for (const [version,table] of [['016_', 'waste_bag_stamps'],['017_','pickup_corrections'],['018_','mrf_dispatch_evidence']]) {
+      if (missingMigration?.startsWith(version) && statement.includes(table)) throw Object.assign(new Error('simulated missing table'),{code:'ER_NO_SUCH_TABLE'});
+    }
     if (statement.includes('INFORMATION_SCHEMA.COLUMNS')) {
       const operationType = missingMigration === '012_mrf_dispatch_corrections.sql'
         ? "enum('receipt','processing')"
@@ -76,7 +79,7 @@ test('readiness reports the first missing workflow migration and accepts the com
   try {
     await new Promise((resolve) => server.once('listening', resolve));
     const address = server.address();
-    for (const migration of ['011_remaining_workflows.sql', '012_mrf_dispatch_corrections.sql', '013_mrf_quality_and_recycler_receipts.sql', '014_driver_live_location.sql', '015_statutory_document_ai_analysis.sql']) {
+    for (const migration of ['011_remaining_workflows.sql', '012_mrf_dispatch_corrections.sql', '013_mrf_quality_and_recycler_receipts.sql', '014_driver_live_location.sql', '015_statutory_document_ai_analysis.sql', '016_bag_custody.sql','017_pickup_corrections.sql','018_dispatch_evidence.sql']) {
       missingMigration = migration;
       const response = await fetch(`http://127.0.0.1:${address.port}/ready`);
       assert.equal(response.status, 503);

@@ -1,6 +1,6 @@
 # Implemented API routes (current Node slice)
 
-All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code", "message", "requestId" } }`; successful responses use `{ "data", "message?" }`. Session mutations require a valid `X-CSRF-Token` obtained from `/auth/csrf` (or returned after login). Every protected request re-reads account status and role from `users`.
+Routes are same-origin under `/api/v1`. Uploads and downloads can be binary. For MRF recipient and dispatch submissions, send a private file with base64 UTF-8 JSON in `X-Document-Metadata`. Errors use `{ "error": { "code", "message", "requestId" } }`; successful responses use `{ "data", "message?" }`. Session mutations require a valid `X-CSRF-Token` obtained from `/auth/csrf` (or returned after login). Every protected request re-reads account status and role from `users`.
 
 | Method | Route | Access | Purpose |
 |---|---|---|---|
@@ -30,7 +30,11 @@ All routes are same-origin JSON under `/api/v1`. Errors use `{ "error": { "code"
 | GET | `/api/v1/admin/insights/reports/overview` | Admin | Read operational overview totals |
 | GET | `/api/v1/admin/insights/reports/summary` | Admin | Read filtered operational totals and reconciliation |
 | GET | `/api/v1/admin/mrf` | Admin | Read MRF facilities, balances, movements and operations |
-| POST | `/api/v1/admin/mrf/dispatches` | Admin + CSRF | Dispatch MRF stock with FIFO source allocation |
+| GET | `/api/v1/admin/mrf/vendors/{facilityId}` | Admin or scoped MRF supervisor | Recipient reviews and dispatch history with source lots |
+| POST | `/api/v1/admin/mrf/vendors` | Admin or scoped MRF supervisor + CSRF | Submit a recipient and authorization document |
+| PATCH | `/api/v1/admin/mrf/vendors/{id}/review` | Admin + CSRF | Approve after download, reject or revoke with reason |
+| GET | `/api/v1/admin/mrf/proofs/{id}` | Admin or scoped MRF supervisor | Download private evidence with an audit entry |
+| POST | `/api/v1/admin/mrf/dispatches` | Admin or scoped MRF supervisor + CSRF | Record a reviewed recipient, transport proof and FIFO allocations |
 | POST | `/api/v1/admin/mrf/evidence/{entityType}/{entityId}` | Admin or scoped MRF supervisor + CSRF | Upload private MRF quality or recycler evidence |
 | POST | `/api/v1/admin/mrf/facilities` | Admin + CSRF | Create an MRF facility |
 | POST | `/api/v1/admin/mrf/operations/{operationId}/corrections` | Admin + CSRF | Append a compensating MRF correction |

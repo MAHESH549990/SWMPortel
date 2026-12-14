@@ -1,6 +1,6 @@
 # SWM Portal handover checklist
 
-Reviewed on 13 December 2026 against the owner's master requirements. The [acceptance report](../project-completion-status.md) records completed checks. The priorities below describe remaining work and the evidence needed to close it.
+Reviewed on 14 December 2026 against the owner's master requirements. The [acceptance report](../project-completion-status.md) records completed checks. The priorities below describe remaining work and the evidence needed to close it.
 
 ## Before an organization relies on the service
 
@@ -8,7 +8,7 @@ Reviewed on 13 December 2026 against the owner's master requirements. The [accep
 | --- | --- | --- |
 | 1. Collection exceptions and bag checks | Reviewers can return evidence to the driver. Old photos and source weights are archived. The [bag register](bag-custody.md) records labels, quantities and handovers. | Confirm the organization's colours, weight limits, stock policy and physical seals. Test device camera scans, print durability, GPS refusal and disputed handovers with field staff. |
 | 2. Pending waste | Threshold rules sum each client's outstanding stream, deduct confirmed collections and check the oldest outstanding date. Both first-pickup and multi-day totals have been exercised. | Confirm the chosen reminder frequency with the owner. Verify actual delivery across scheduler restarts and a time-zone boundary. |
-| 3. Vendor and dispatch evidence | Inventory movements, allocations, recycler receipts and Form 5 references are recorded. | Require reviewer evidence of vendor authorization. Link recipient, PCB authorization, invoice, vehicle, transport and weighbridge details to each dispatch. Test expired and missing authorizations and a mixed-client dispatch. |
+| 3. Vendor and dispatch evidence | [Dispatch review](dispatch.md) ties a facility and stream to an administrator-reviewed recipient, private proof, transport references and source allocations. Mixed-client lots, expiry, access and duplicates have been exercised. | Confirm recipient evidence and invoice policy with the owner. Verify any separate driver-side transporter authorization and external checks. Rehearse the storage and cutover steps. |
 | 4. Data protection | Local fixtures and simulated providers exercise the workflow. | Verify private cloud upload and download after a redeploy and an actual denied download across clients. Restore a database and its matching files into a separate environment. Confirm staff access, private file and GPS retention, and the rollback owner. |
 | 5. Transactional email | Contact verification and pickup codes work with simulated delivery. | Verify the sender, account recovery, contact confirmation, real OTP delivery, retries and delivery status in staging. Check the independent scheduler when the web service sleeps. Use only approved staging recipients. |
 | 6. Driver devices | The web form submits collection proof. The companion app handles sign-in, assignment viewing and consented GPS. | Build and sign Android and iPhone apps. Test a walk or drive using an authorized test pickup with the screen locked, permission refused or revoked, network loss, stop and logout. Verify the map marks old readings stale. Document OS interruptions and force-close behavior. |

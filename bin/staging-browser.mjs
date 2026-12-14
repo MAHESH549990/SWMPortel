@@ -12,7 +12,7 @@ const pages = {
 };
 
 // Only used by the isolated staging suite. Never attach to a signed-in profile.
-export async function checkPortal(origin, accounts, sampleLabels = []) {
+export async function checkPortal(origin, accounts, sampleLabels = [], dispatchFixture) {
   assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const problems = [];
@@ -68,6 +68,47 @@ export async function checkPortal(origin, accounts, sampleLabels = []) {
           await page.locator('.position-map .leaflet-overlay-pane path').first().waitFor();
           await page.getByRole('button', { name: 'Fit pickup area' }).click();
           await page.locator('.position-details').getByText(/Reported accuracy/).waitFor();
+        }
+        if (dispatchFixture && (path === '/admin/mrf' || role === 'supervisor')) {
+          console.log('Checking dispatch register for',role);
+          const {facilityId, categoryId, today, png} = dispatchFixture;
+          const scope = page.locator('.dispatch-register');
+          await page.locator('.mrf-facility-select select').selectOption(String(facilityId));
+          const click = name => scope.getByRole('button',{name,exact:true}).click();
+          await click('Dispatch history');
+          const detail = scope.locator('details').first();
+          await detail.locator('summary').click();
+          await detail.getByText(/Lot #/).first().waitFor();
+          assert.equal(await detail.locator('a[download]').count(),2);
+          await checkLayout(page,role + ' dispatch sources');
+          const fill = async (details) => {
+            for (const [name,value] of Object.entries(details)) await scope.locator('input[name="' + name + '"]').fill(value);
+            await scope.locator('input[type=file]').setInputFiles({ name:'fixture.png',mimeType:'image/png',buffer:png });
+          };
+          if (role==='admin') {
+            await click('Add recipient');
+            await scope.locator('select[name=categoryId]').selectOption(String(categoryId));
+            await fill({recipientName:'UI recipient',pcbNumber:'UI-PROOF',address:'Sample test address',contact:'ui@example.invalid',validFrom:today,validUntil:today});
+            await checkLayout(page,'admin add recipient');
+            await click('Submit for review');
+            const approval = scope.locator('details').filter({hasText:'UI recipient'});
+            await approval.locator('summary').click();
+            const [download] = await Promise.all([page.waitForEvent('download'),approval.getByText('Download authorization').click()]);
+            assert.equal(await download.failure(),null);
+            await approval.getByLabel('Review note').fill('Test document inspected');
+            page.once('dialog',d=>d.accept());
+            await click('Approve after review');
+            await approval.getByText('approved',{exact:true}).waitFor();
+          } else {
+            assert.equal(await scope.locator('.vendor-review').count(),0);
+            await click('New dispatch');
+            await scope.locator('select').selectOption({index:1});
+            await fill({quantityKg:'0.5',invoice:'UI-INV',invoiceDate:today,vehicle:'UI-01',slip:'UI-SLIP',ewayBill:'UI-BILL'});
+            await checkLayout(page,'supervisor dispatch');
+            page.once('dialog',d=>d.accept());
+            await click('Record dispatch');
+            await scope.locator('details').first().getByText('UI recipient').waitFor();
+          }
         }
         if (path.endsWith('/bags')) {
           await page.getByRole('button', {name:'View stamps'}).last().click();
