@@ -1,3 +1,4 @@
+import DocumentRenewalCalendar from './DocumentRenewalCalendar.jsx';
 import { PackingFields, SelectBags, BagScanner, BagIssue, ReceiveBags, toGrams } from './BagControls.jsx';
 import BagRegister from './BagRegister.jsx';
 import { PickupPhoto, PickupTimeline, SupervisorLocations, usePickupStatus } from './PickupEvidence.jsx';
@@ -1787,6 +1788,7 @@ function AdminStatutoryDocumentsPage() {
   return <section className="waste-page statutory-page admin-statutory-page">
     <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / FORM 4</div><h1>Statutory documents<span className="title-period">.</span></h1><p>Review client approvals, validity dates and renewal submissions.</p></div><span className="record-label">PRIVATE EVIDENCE · AUTHORIZED ACCESS</span></div>
     {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>} {error && <Flash flash={{ type: 'error', text: error }} onDismiss={() => setError('')}/>}
+    <DocumentRenewalCalendar revision={documents}/>
     <section className="statutory-admin-section"><div className="waste-toolbar"><div><span className="eyebrow">DOCUMENT QUEUE</span><h2>Client submissions</h2><p>Documents remain versioned; review decisions are recorded with reviewer and timestamp.</p></div><label className="statutory-filter"><span className="sr-only">Filter documents</span><select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="pending">Awaiting review</option><option value="expiring">Expires within 90 days</option><option value="expired">Expired</option><option value="approved">Approved</option><option value="changes_requested">Changes requested</option><option value="all">All records</option></select></label></div>
       {aiEnabled && <aside className="document-ai-notice"><b>Optional AI document analysis</b><span>It sends a pending file to OpenAI and may incur provider charges. Results are advisory; only an administrator can approve or return a document.</span></aside>}
       {!aiEnabled && <aside className="document-ai-notice document-ai-notice-muted"><b>AI analysis is off</b><span>To enable it, configure AI_PROVIDER, AI_API_KEY and AI_MODEL on the server, then set ENABLE_AI=true.</span></aside>}
