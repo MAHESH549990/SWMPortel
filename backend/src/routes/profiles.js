@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { env } from '../config/env.js';
 import { clientProfileSchema } from '../validators/client-profile.js';
 import { pool } from '../db/pool.js';
 import { requireCsrf } from '../middleware/csrf.js';
@@ -44,7 +45,8 @@ router.get('/me/profile', requireRole('client'), async (req, res, next) => {
     const [[profileRows], [fields]] = await Promise.all([pool.execute('SELECT p.*, p.id AS profile_record_id FROM client_profiles p WHERE p.client_user_id=? LIMIT 1', [req.user.id]), pool.execute("SELECT field_key,label,field_type,is_required,options,schema_version FROM dynamic_field_definitions WHERE form_key='form1' AND active=1 ORDER BY sort_order,id LIMIT 40")]);
     const profile = profileRows[0];
     const dynamicFields = fields.map((field) => ({ ...field, isRequired: Boolean(field.is_required), schemaVersion: Number(field.schema_version), options: typeof field.options === 'string' ? JSON.parse(field.options) : field.options || [] }));
-    if (!profile) return res.json({ data: { profile: null, pendingRequest: null, fields: dynamicFields } });
+    const pickupEmail = { enabled: env.email.enabled, codeRequired: env.requirePickupOtp };
+    if (!profile) return res.json({ data: { profile: null, pendingRequest: null, fields: dynamicFields, pickupEmail } });
     const profileId = profile.profile_record_id ?? profile.id ?? profile.ID;
     if (profileId == null) throw new TypeError('Client profile primary key was not returned by the database.');
     const [[contacts], [pendingRows], [lastReviewRows]] = await Promise.all([
@@ -55,7 +57,7 @@ router.get('/me/profile', requireRole('client'), async (req, res, next) => {
     const pending = pendingRows[0];
     const lastReview = lastReviewRows[0];
     if (lastReview?.proposed_profile && typeof lastReview.proposed_profile === 'string') lastReview.proposed_profile = JSON.parse(lastReview.proposed_profile);
-    res.json({ data: { fields: dynamicFields, profile: {
+    res.json({ data: { pickupEmail, fields: dynamicFields, profile: {
       id: Number(profileId), companyName: profile.company_name || '', address: profile.address || '',
       geofence: { minLat: profile.geofence_min_lat == null ? null : Number(profile.geofence_min_lat), minLng: profile.geofence_min_lng == null ? null : Number(profile.geofence_min_lng), maxLat: profile.geofence_max_lat == null ? null : Number(profile.geofence_max_lat), maxLng: profile.geofence_max_lng == null ? null : Number(profile.geofence_max_lng) },
       contacts: Array.from({ length: 3 }, (_, i) => { const c = contacts[i]; return { name: c?.name || '', designation: c?.designation || '', mobile: c?.mobile || '', email: c?.email || '', mobileVerified: Boolean(c?.mobile_verified_at), emailVerified: Boolean(c?.email_verified_at) }; }),

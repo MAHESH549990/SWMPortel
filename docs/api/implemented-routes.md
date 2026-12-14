@@ -11,7 +11,7 @@ Routes are same-origin under `/api/v1`. Uploads and downloads can be binary. For
 | POST | `/api/v1/driver/pickups/{pickupId}/bag-issue` | Assigned driver | Report expected versus observed counts before collection |
 | GET | `/api/v1/admin/audit-log` | Admin | Read the latest account audit events |
 | GET | `/api/v1/admin/compliance/findings` | Admin | List current compliance findings |
-| GET | `/api/v1/admin/compliance/rules` | Admin | List compliance alert rules |
+| GET | `/api/v1/admin/compliance/rules` | Admin | List alert rules, email configuration status and aggregate queue counts |
 | POST | `/api/v1/admin/compliance/rules` | Admin + CSRF | Save a compliance alert rule |
 | POST | `/api/v1/admin/compliance/run` | Admin + CSRF | Run the idempotent compliance, overdue-pickup and stale-GPS alert check |
 | GET | `/api/v1/admin/daily-waste-logs` | Admin | Read the latest measured client records |
@@ -67,7 +67,7 @@ Routes are same-origin under `/api/v1`. Uploads and downloads can be binary. For
 | GET | `/api/v1/auth/csrf` | Public session | Issue the session CSRF token |
 | POST | `/api/v1/auth/mobile/login` | Public + rate limits | Create a short-lived bearer session for an active driver; the returned token is stored only as a keyed hash on the server |
 | POST | `/api/v1/auth/mobile/logout` | Active driver + bearer token | Revoke the current driver mobile session |
-| POST | `/api/v1/auth/contact-verification/request` | Client + CSRF | Send a verification link to the approved Form 1 primary email |
+| POST | `/api/v1/auth/contact-verification/request` | Client + CSRF | Queue a verification link for the approved Form 1 primary contact when delivery is enabled |
 | POST | `/api/v1/auth/email-verification/complete` | Public + CSRF | Verify the account or primary contact named by the single-use link |
 | POST | `/api/v1/auth/email-verification/request` | Public + CSRF | Request an email verification link |
 | POST | `/api/v1/auth/login` | Public + CSRF + rate limits | Authenticate active account and rotate session |
@@ -89,7 +89,7 @@ Routes are same-origin under `/api/v1`. Uploads and downloads can be binary. For
 | PATCH | `/api/v1/clients/me/pickups/{pickupId}/cancel` | Owning client + CSRF | Cancel a request before driver assignment and release its allocation |
 | PATCH | `/api/v1/clients/me/pickups/{pickupId}/confirm` | Owning client + CSRF | Confirm receipt after accepted review or dispute with a required note; production requires a verified-recipient OTP |
 | POST | `/api/v1/clients/me/pickups/{pickupId}/confirmation-code` | Owning client + CSRF + production email OTP | Send a short-lived one-time receipt code to verified primary contact |
-| GET | `/api/v1/clients/me/profile` | Active client | Read own Form 1 profile and pending review status |
+| GET | `/api/v1/clients/me/profile` | Active client | Read own Form 1, pending review and pickup email availability |
 | PUT | `/api/v1/clients/me/profile` | Active client + CSRF | Save initial draft, submit initial profile, or request a reviewed change |
 | GET | `/api/v1/clients/me/statutory-documents` | Active client | List own Form 4 document versions and review status |
 | POST | `/api/v1/clients/me/statutory-documents` | Active client + CSRF | Upload a PDF/image with validity metadata for administrator review; development storage only |

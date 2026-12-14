@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { env } from '../config/env.js';
 import { z } from 'zod';
 import { pool } from '../db/pool.js';
 import { requireUser } from '../middleware/auth.js';
@@ -19,7 +20,17 @@ const ruleSchema = z.object({
 }).strict();
 
 router.get('/rules', async (_req, res, next) => {
-  try { res.json({ data: { rules: await getComplianceRules() } }); }
+  try {
+    const [rules,[queue]] = await Promise.all([
+      getComplianceRules(),
+      pool.query("SELECT status,COUNT(*) AS total FROM email_outbox WHERE status IN ('queued','sending','failed') GROUP BY status"),
+    ]);
+    const counts = Object.fromEntries(queue.map(r=>[r.status, Number(r.total)]));
+    res.json({ data: { rules, delivery: {
+      enabled:env.email.enabled, codeRequired:env.requirePickupOtp,
+      queued:counts.queued || 0, sending:counts.sending || 0, failed:counts.failed || 0,
+    } } });
+  }
   catch (error) { next(error); }
 });
 

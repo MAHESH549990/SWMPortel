@@ -92,6 +92,7 @@ function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(location.state?.flash || null);
+  const [needsVerification,setNeedsVerification] = useState(false);
   const [busy, setBusy] = useState(false);
   if (user) return <Navigate to={homeForRole(user.role)} replace/>;
   async function submit(event) {
@@ -99,11 +100,15 @@ function LoginPage() {
     try {
       const signedIn = await login(email, password);
       navigate(homeForRole(signedIn.role), { replace: true, state: { flash: { type: 'success', text: `Welcome back, ${signedIn.name}.` } } });
-    } catch (caught) { setError(caught.message || 'Sign in could not be completed.'); }
+    } catch (caught) {
+      setNeedsVerification(caught.code === 'EMAIL_NOT_VERIFIED');
+      setError(caught.message || 'Sign in could not be completed.');
+    }
     finally { setBusy(false); }
   }
   return <AuthFrame mode="login">
     <Flash flash={error ? { type: 'error', text: error } : notice} onDismiss={() => { setError(''); setNotice(null); }}/>
+    {needsVerification && <Link to="/verify-email" className="text-button">Request a new verification link</Link>}
     <form className="auth-form" onSubmit={submit}>
       <label className="field"><span>Work email</span><span className="input-wrap"><span className="field-icon">@</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" placeholder="name@organization.com" required maxLength={190}/></span></label>
       <PasswordField label="Password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password"/>
@@ -130,8 +135,8 @@ function SignupPage() {
     if (new TextEncoder().encode(password).length > 72) return setError('Choose a password up to 72 bytes long.');
     setBusy(true);
     try {
-      await signup({ name, email, password });
-      navigate('/login', { replace: true, state: { flash: { type: 'success', text: 'Your request was sent. An administrator must approve it before you can sign in.' } } });
+      const result = await signup({ name, email, password });
+      navigate('/login', { replace: true, state: { flash: { type: 'success', text: result.message } } });
     } catch (caught) { setError(caught.message || 'Your request could not be submitted.'); }
     finally { setBusy(false); }
   }
@@ -531,6 +536,7 @@ function ClientDailyWasteLogsPage() {
   const [confirmationRemarks, setConfirmationRemarks] = useState('');
   const [confirmationCodePickupId, setConfirmationCodePickupId] = useState(null);
   const [requiresRecipientCode, setRequiresRecipientCode] = useState(true);
+  const [pickupEmailEnabled, setPickupEmailEnabled] = useState(false);
   const [confirmationCode, setConfirmationCode] = useState('');
   async function load() {
     setLoading(true);
@@ -558,7 +564,7 @@ function ClientDailyWasteLogsPage() {
       setDisclosureLoadError(disclosureResult.reason.message);
       setError((current) => current ? `${current} ${disclosureResult.reason.message}` : disclosureResult.reason.message);
     }
-    if (pickupResult.status === 'fulfilled') { setPickups(pickupResult.value.data.pickups || []); setRequiresRecipientCode(pickupResult.value.data.requiresRecipientCode !== false); }
+    if (pickupResult.status === 'fulfilled') { setPickups(pickupResult.value.data.pickups || []); setRequiresRecipientCode(pickupResult.value.data.requiresRecipientCode !== false); setPickupEmailEnabled(pickupResult.value.data.pickupEmailEnabled === true); }
     else { setPickupError(pickupResult.reason.message); setPickups([]); }
     setLoading(false);
   }
@@ -645,7 +651,7 @@ function ClientDailyWasteLogsPage() {
       </form>}
       <div className="waste-toolbar pickup-history-heading"><div><span className="eyebrow">REQUEST HISTORY</span><h2>Collection requests</h2></div><span className="status-pill status-active">{pickups.length} {pickups.length === 1 ? 'request' : 'requests'}</span></div>
     {allPickups.length > 0 && pickupFilter}
-      {loading ? <div className="waste-empty">Loading pickup requests…</div> : pickupError ? null : pickups.length ? <div className="waste-table-wrap"><table className="client-table"><thead><tr><th>REQUEST</th><th>STATUS</th><th>WEIGHT</th><th>DRIVER / VEHICLE</th><th>SCHEDULE</th><th>ACTION</th></tr></thead><tbody>{pickups.map((pickup) => <tr key={pickup.id}><td>#{pickup.id}<PickupTimeline id={pickup.id}/><small className="table-subline">{pickup.logCount} measured source{Number(pickup.logCount) === 1 ? '' : 's'}</small></td><td><span className={`status-pill ${['assigned','driver_picked','supervisor_reviewed','completed'].includes(pickup.status) ? 'status-active' : ''}`}>{pickup.status.replaceAll('_', ' ')}</span></td><td>{Number(pickup.requestedWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg{pickup.actualWeightKg != null && <small className="table-subline">Driver reports {Number(pickup.actualWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg · client {pickup.client_confirmation_status?.replaceAll('_',' ') || 'pending'}</small>}{pickup.client_confirmation_remarks && <small className="table-subline">Client note: {pickup.client_confirmation_remarks}</small>}</td><td>{pickup.driver_name || 'Awaiting assignment'}{pickup.vehicle_number && <small className="table-subline">{pickup.vehicle_number}</small>}</td><td>{pickup.scheduled_at ? new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(pickup.scheduled_at)) : pickup.desired_date ? String(pickup.desired_date).slice(0,10) : 'Not scheduled'}</td><td className="pickup-client-actions">{pickup.review_status === 'correction_requested' ? <span>Driver correction requested</span> : pickup.photoUploaded && <PickupPhoto id={pickup.id} submitted={pickup.actualWeightKg != null}/>} {pickup.status === 'requested' && <button className="button button-outline pickup-cancel-button" disabled={busy} onClick={() => cancelPickup(pickup.id)}>Cancel</button>}{pickup.status === 'supervisor_reviewed' && pickup.client_confirmation_status === 'pending' && <><div className="pickup-confirmation-actions">{!requiresRecipientCode ? <button className="button button-green pickup-cancel-button" disabled={busy} onClick={() => confirmPickup(pickup.id,'confirmed')}>Confirm receipt</button> : confirmationCodePickupId !== pickup.id ? <button className="button button-green pickup-cancel-button" disabled={busy} onClick={() => requestPickupConfirmationCode(pickup.id)}>Send confirmation code</button> : <div className="pickup-dispute-form"><p className="pickup-driver-note">Enter the code sent to your verified primary contact email.</p><label className="profile-field"><span>Confirmation code</span><input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength="6" pattern="[0-9]{6}" value={confirmationCode} onChange={(event)=>setConfirmationCode(event.target.value.replace(/\D/g,'').slice(0,6))} disabled={busy}/></label><button className="button button-green pickup-cancel-button" disabled={busy || confirmationCode.length!==6} onClick={() => confirmPickup(pickup.id,'confirmed')}>Confirm receipt</button><button className="text-button" disabled={busy} onClick={() => requestPickupConfirmationCode(pickup.id)}>Resend code</button></div>}</div><button className="text-button" disabled={busy} onClick={() => { setConfirmationIssueId(confirmationIssueId === pickup.id ? null : pickup.id); setConfirmationRemarks(''); }}>Report an issue</button>{confirmationIssueId === pickup.id && <div className="pickup-dispute-form"><label className="profile-field"><span>What needs review?</span><textarea rows="2" maxLength="1000" required value={confirmationRemarks} onChange={(event)=>setConfirmationRemarks(event.target.value)}/></label><button className="button button-outline pickup-cancel-button" disabled={busy || !confirmationRemarks.trim()} onClick={() => confirmPickup(pickup.id,'disputed')}>Send issue to admin</button></div>}</>}</td></tr>)}</tbody></table></div> : <div className="waste-empty"><span>{filtered ? "No requests match this status." : "No pickup requests have been submitted."}</span></div>}
+      {loading ? <div className="waste-empty">Loading pickup requests…</div> : pickupError ? null : pickups.length ? <div className="waste-table-wrap"><table className="client-table"><thead><tr><th>REQUEST</th><th>STATUS</th><th>WEIGHT</th><th>DRIVER / VEHICLE</th><th>SCHEDULE</th><th>ACTION</th></tr></thead><tbody>{pickups.map((pickup) => <tr key={pickup.id}><td>#{pickup.id}<PickupTimeline id={pickup.id}/><small className="table-subline">{pickup.logCount} measured source{Number(pickup.logCount) === 1 ? '' : 's'}</small></td><td><span className={`status-pill ${['assigned','driver_picked','supervisor_reviewed','completed'].includes(pickup.status) ? 'status-active' : ''}`}>{pickup.status.replaceAll('_', ' ')}</span></td><td>{Number(pickup.requestedWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg{pickup.actualWeightKg != null && <small className="table-subline">Driver reports {Number(pickup.actualWeightKg).toLocaleString('en-IN',{maximumFractionDigits:3})} kg · client {pickup.client_confirmation_status?.replaceAll('_',' ') || 'pending'}</small>}{pickup.client_confirmation_remarks && <small className="table-subline">Client note: {pickup.client_confirmation_remarks}</small>}</td><td>{pickup.driver_name || 'Awaiting assignment'}{pickup.vehicle_number && <small className="table-subline">{pickup.vehicle_number}</small>}</td><td>{pickup.scheduled_at ? new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(pickup.scheduled_at)) : pickup.desired_date ? String(pickup.desired_date).slice(0,10) : 'Not scheduled'}</td><td className="pickup-client-actions">{pickup.review_status === 'correction_requested' ? <span>Driver correction requested</span> : pickup.photoUploaded && <PickupPhoto id={pickup.id} submitted={pickup.actualWeightKg != null}/>} {pickup.status === 'requested' && <button className="button button-outline pickup-cancel-button" disabled={busy} onClick={() => cancelPickup(pickup.id)}>Cancel</button>}{pickup.status === 'supervisor_reviewed' && pickup.client_confirmation_status === 'pending' && <><div className="pickup-confirmation-actions">{!requiresRecipientCode ? <button className="button button-green pickup-cancel-button" disabled={busy} onClick={() => confirmPickup(pickup.id,'confirmed')}>Confirm receipt</button> : !pickupEmailEnabled ? <span className="pickup-driver-note">Confirmation is paused until your administrator enables email. A pickup code is required.</span> : confirmationCodePickupId !== pickup.id ? <button className="button button-green pickup-cancel-button" disabled={busy} onClick={() => requestPickupConfirmationCode(pickup.id)}>Send confirmation code</button> : <div className="pickup-dispute-form"><p className="pickup-driver-note">Enter the code sent to your verified primary contact email.</p><label className="profile-field"><span>Confirmation code</span><input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength="6" pattern="[0-9]{6}" value={confirmationCode} onChange={(event)=>setConfirmationCode(event.target.value.replace(/\D/g,'').slice(0,6))} disabled={busy}/></label><button className="button button-green pickup-cancel-button" disabled={busy || confirmationCode.length!==6} onClick={() => confirmPickup(pickup.id,'confirmed')}>Confirm receipt</button><button className="text-button" disabled={busy} onClick={() => requestPickupConfirmationCode(pickup.id)}>Resend code</button></div>}</div><button className="text-button" disabled={busy} onClick={() => { setConfirmationIssueId(confirmationIssueId === pickup.id ? null : pickup.id); setConfirmationRemarks(''); }}>Report an issue</button>{confirmationIssueId === pickup.id && <div className="pickup-dispute-form"><label className="profile-field"><span>What needs review?</span><textarea rows="2" maxLength="1000" required value={confirmationRemarks} onChange={(event)=>setConfirmationRemarks(event.target.value)}/></label><button className="button button-outline pickup-cancel-button" disabled={busy || !confirmationRemarks.trim()} onClick={() => confirmPickup(pickup.id,'disputed')}>Send issue to admin</button></div>}</>}</td></tr>)}</tbody></table></div> : <div className="waste-empty"><span>{filtered ? "No requests match this status." : "No pickup requests have been submitted."}</span></div>}
     </section>
   </section>;
 }
@@ -710,13 +716,14 @@ function AdminReportsPage() {
 }
 
 function AdminCompliancePage() {
+  const [delivery,setDelivery] = useState(null);
   const [rules, setRules] = useState([]); const [findings, setFindings] = useState([]);
   const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(''); const [flash, setFlash] = useState(null);
   const [form, setForm] = useState({ ruleKey: 'document-renewal', ruleType: 'document_expiry', subjectType: 'all', daysBefore: '30', repeatEveryDays: '7', enabled: true });
   async function load() {
     setLoading(true); setError('');
-    try { const [ruleResult, findingResult] = await Promise.all([apiGet('/api/v1/admin/compliance/rules'), apiGet('/api/v1/admin/compliance/findings')]); setRules(ruleResult.data.rules || []); setFindings(findingResult.data.findings || []); }
+    try { const [ruleResult, findingResult] = await Promise.all([apiGet('/api/v1/admin/compliance/rules'), apiGet('/api/v1/admin/compliance/findings')]); setDelivery(ruleResult.data.delivery); setRules(ruleResult.data.rules || []); setFindings(findingResult.data.findings || []); }
     catch (caught) { setError(caught.message); }
     finally { setLoading(false); }
   }
@@ -740,6 +747,11 @@ function AdminCompliancePage() {
   return <section className="insight-page compliance-page">
     <div className="page-title-row"><div><div className="eyebrow">ADMINISTRATION / COMPLIANCE</div><h1>Compliance alerts<span className="title-period">.</span></h1><p>Review statutory document expiry, Form 2 thresholds, overdue pickups and stale location sessions.</p></div><div className="insight-page-actions"><button className="button button-outline" onClick={load} disabled={loading || busy}>Refresh findings</button><button className="button button-green" onClick={runReminders} disabled={busy || loading}>{busy ? 'Working…' : 'Run alert check'}</button></div></div>
     {flash && <Flash flash={flash} onDismiss={() => setFlash(null)}/>} {error && <Flash flash={{ type: 'error', text: error }} onDismiss={() => setError('')}/>}
+    {delivery && <aside className="profile-notice" aria-label="Email settings">
+      <b>{delivery.enabled ? 'Email configured' : 'Email delivery is off'}</b>
+      <span>{delivery.queued} queued · {delivery.sending} sending · {delivery.failed} failed</span>
+      {!delivery.enabled && <span>Configure a verified sender and a Resend sending key on the server. Account verification and recovery are unavailable.{delivery.codeRequired && ' Pickup confirmation also requires email.'}</span>}
+    </aside>}
     <section className="statutory-admin-section"><div className="waste-toolbar"><div><span className="eyebrow">ALERT RULES</span><h2>Configure compliance checks</h2><p>Disabled rules are saved without sending client notifications. Use “all” to include every document type or waste stream.</p></div><span className="status-pill status-active">{rules.filter((rule) => rule.enabled).length} enabled</span></div>
       <form className="insight-filters compliance-rule-form" onSubmit={saveRule}>
         <label className="profile-field"><span>Rule key</span><input required minLength="3" maxLength="64" pattern="[a-z][a-z0-9_-]{2,63}" value={form.ruleKey} onChange={(event) => setForm({ ...form, ruleKey: event.target.value })}/></label>
@@ -1218,12 +1230,19 @@ const blankProfile = () => ({ companyName: '', address: '', geofence: { minLat: 
 function ClientProfilePage() {
   const [profile, setProfile] = useState(blankProfile);
   const [primary, setPrimary] = useState(null);
+  const [pickupEmail, setPickupEmail] = useState(null);
+  const [verificationQueued, setVerificationQueued] = useState(false);
   async function requestVerification() {
-    setBusy(true);
+    if (!pickupEmail?.enabled || busy) return;
+    setBusy(true); setFlash(null);
     try {
       const result = await apiMutate('/api/v1/auth/contact-verification/request', 'POST', {});
+      setVerificationQueued(true);
       setFlash({ type: 'success', text: result.message });
-    } catch (err) { setFlash({ type: 'error', text: err.message }); }
+    } catch (err) {
+      if (err.code === 'EMAIL_DELIVERY_DISABLED') setPickupEmail(current => ({ ...current, enabled:false }));
+      else setFlash({ type: 'error', text: err.message });
+    }
     finally { setBusy(false); }
   }
   const [form1Fields, setForm1Fields] = useState([]);
@@ -1242,6 +1261,8 @@ function ClientProfilePage() {
       const response = await apiGet('/api/v1/clients/me/profile');
       setForm1Fields(response.data.fields || []);
       setPrimary(response.data.profile?.contacts?.[0] ?? null);
+      setPickupEmail(response.data.pickupEmail ?? null);
+      setVerificationQueued(false);
       if (response.data.profile) {
         const p = response.data.profile;
         const rejected = response.data.lastReview?.status === 'rejected' ? response.data.lastReview.proposed_profile : null;
@@ -1278,8 +1299,14 @@ function ClientProfilePage() {
     {status === 'approved' && <div className="profile-notice">
       <b>Pickup confirmation email</b>
       {!primary?.email ? <span>Add an email for your primary contact and submit the change for review.</span> :
-        <><span>{primary.email} · {primary.emailVerified ? 'Verified' : 'Verify this approved address to receive pickup codes.'}</span>
-          {!primary.emailVerified && <button className="button button-outline" type="button" disabled={busy} onClick={requestVerification}>Send verification link</button>}</>}
+        <><span>{primary.email} · {primary.emailVerified ? 'Verified' : 'Unverified'}</span>
+          {!pickupEmail?.enabled ? <span role="status">{pickupEmail?.codeRequired === false
+            ? 'Pickup codes are off in this workspace. Email verification is unavailable until your administrator enables email.'
+            : 'Your company profile is approved. Pickup confirmation needs email delivery. Ask your administrator to enable it.'}</span>
+            : !primary.emailVerified && <>
+              <span>{verificationQueued ? 'Check the primary contact inbox. Only the latest link works.' : 'Verify this address to receive pickup codes.'}</span>
+              <button className="button button-outline" type="button" disabled={busy} onClick={requestVerification}>{verificationQueued ? 'Request another link' : 'Send verification link'}</button>
+            </>}</>}
     </div>}
     <form className="profile-form" onSubmit={(event) => { event.preventDefault(); save('submit'); }}>
       <section className="profile-section"><div className="profile-section-head"><span>01</span><div><h2>Company and facility</h2><p>Registered organization and operating location</p></div></div><div className="profile-fields">

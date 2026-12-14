@@ -122,6 +122,7 @@ async function journey() {
   const { id: clientId } = await client('auth/signup', 'POST', account, 201);
   await client('auth/login', 'POST', credentials(account), 403);
   await admin('admin/users/' + clientId + '/status', 'PATCH', { status: 'active' });
+  await client('auth/login', 'POST', credentials(account),403);
   await verifyMail(client, account.email);
   await client('auth/login', 'POST', credentials(account));
   await client('admin/overview', 'GET', undefined, 403);
@@ -135,8 +136,20 @@ async function journey() {
   const review = (await admin('admin/profile-requests')).requests.find(row => row.clientUserId === clientId);
   await admin('admin/profile-requests/' + review.id, 'PATCH', approved);
   const verifyPath = 'auth/contact-verification/request';
+  assert.deepEqual((await client('clients/me/profile')).pickupEmail,{enabled:true,codeRequired:true});
+  assert.equal((await client('clients/me/pickups')).pickupEmailEnabled,true);
+  const delivery = (await admin('admin/compliance/rules')).delivery;
+  assert.equal(delivery.enabled,true);
+  assert.equal(delivery.codeRequired,true);
+  assert.equal(delivery.failed,0);
   await admin(verifyPath, 'POST', {}, 403);
   await client(verifyPath, 'POST', {}, 202);
+  const {drainEmailOutbox}=await import('../backend/src/services/notifications.js');
+  const drained = await drainEmailOutbox();
+  assert.equal(drained.failed,0);
+  const delivered = messages.filter(m=>m.to.length===1 && m.to[0]===contact);
+  assert.equal(delivered.length,1);
+  assert.ok(/verify-email\?token=[A-Za-z0-9_-]+/.test(delivered[0].text));
   await verifyMail(client, contact);
   assert.equal((await client('clients/me/profile')).profile.contacts[0].emailVerified, true);
   await client(verifyPath, 'POST', {}, 409);

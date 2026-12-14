@@ -35,6 +35,16 @@ test('liveness and protected role routes work without opening an unauthenticated
     const contact = await fetch(auth + '/contact-verification/request', { method: 'POST' });
     assert.equal(contact.status, 401, 'session checks must not consume the sign-in budget');
     assert.equal((await contact.json()).error.code, 'AUTH_REQUIRED');
+    for (let i=0;i<30;i++) {
+      const denied = await fetch(auth + '/contact-verification/request',{method:'POST'});
+      assert.equal(denied.status,i===29?429:401);
+      await denied.text();
+    }
+    for (const path of ['/mobile/logout','/logout']) {
+      const response = await fetch(auth+path,{method:'POST'});
+      assert.notEqual(response.status,429,'An exhausted sign-in budget must not prevent sign-out');
+      await response.text();
+    }
   } finally {
     server.closeAllConnections();
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

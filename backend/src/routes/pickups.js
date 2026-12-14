@@ -66,6 +66,7 @@ router.get('/me/pickups', requireUser, requireRole('client'), async (req, res, n
       }),
       pickups: pickups.map((row) => ({ ...row, id: Number(row.id), logCount: Number(row.log_count), requestedWeightKg: Number(row.requested_weight_kg), actualWeightKg: row.actual_weight_kg == null ? null : Number(row.actual_weight_kg), photoUploaded: row.photo_id != null })),
       requiresRecipientCode: env.requirePickupOtp,
+      pickupEmailEnabled: env.email.enabled,
     } });
   } catch (error) { next(error); }
 });

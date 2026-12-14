@@ -26,6 +26,14 @@ Optional Form 4 AI advice stays off unless `ENABLE_AI=true`, `AI_PROVIDER=openai
 
 Set secrets in the deployment platform's secret/environment panel. Generate `SESSION_SECRET` locally. Never reuse production keys in staging or commit them. Restart/redeploy after changing variables.
 
+## When a client cannot request an email
+
+1. Open **Admin → Compliance alerts**. The mail panel shows whether email is configured and how many outbox items are waiting, sending or failed. A successful readiness probe alone does not verify delivery.
+2. On the affected server, check `EMAIL_PROVIDER=resend`, `MAIL_FROM` on a [verified Resend domain](https://resend.com/docs/dashboard/domains/introduction), and a separate [sending key](https://resend.com/docs/dashboard/api-keys/introduction) in `EMAIL_API_KEY`. Set `APP_URL` to the matching web origin. The recipient's personal address belongs in Form 1. Keep API keys in the server's secret settings.
+3. Before enabling mail, check for old queued messages and existing unverified users. `ENABLE_EMAIL=true` starts outbox delivery and requires non-admin accounts to verify their login email. Give affected users the **Request a new verification link** route at `/verify-email`. Restart the correct server after updating configuration. Keep production pickup OTP enabled.
+4. An approved profile still requires separate proof of control over its primary address. Refresh **Company profile**, request a link and follow the newest one within 30 minutes. A queue confirmation means the message was accepted for processing. Confirm delivery at the recipient mailbox before concluding the provider works.
+5. If email is disabled, Form 1 remains approved. The client sees the current status. Where OTP is required, confirmation remains blocked until delivery is working. Do not set verification timestamps or mark a pickup completed by hand.
+
 ## Verify delivery and storage
 
 - Use a staging mailbox and a verified sender. Request a verification email, check delivery, verify the primary pickup address, then complete a pickup with a fresh code. Confirm the email queue leaves no stuck messages. Enable `ENABLE_COMPLIANCE_REMINDERS=true` in staging when testing the 15-minute scheduler.

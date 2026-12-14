@@ -192,7 +192,14 @@ export function createApp() {
     windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false,
     message: { error: { code: 'RATE_LIMITED', message: 'Too many session checks. Try again shortly.' } },
   });
+  // A shared IP can exhaust the sign-in or verification budget. Drivers
+  // still need to revoke mobile sessions and stop active location sharing.
+  const logoutLimiter = rateLimit({
+    windowMs:60_000, limit:30, skipSuccessfulRequests:true, standardHeaders:'draft-8', legacyHeaders:false,
+    message: { error: { code:'RATE_LIMITED', message:'Too many failed sign-out requests. Try again shortly.' } },
+  });
   app.use('/api/v1/auth', (req, res, next) => {
+    if (req.method === 'POST' && /^\/(?:mobile\/)?logout\/?$/i.test(req.path)) return logoutLimiter(req,res,next);
     const limiter = ['GET', 'HEAD'].includes(req.method) ? sessionReadLimiter : authLimiter;
     return limiter(req, res, next);
   }, authRoutes);

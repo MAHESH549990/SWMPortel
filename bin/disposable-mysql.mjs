@@ -128,7 +128,7 @@ try {
   Object.assign(process.env, {
     DB_HOST:'127.0.0.1',DB_PORT:String(port),DB_USER:'swm_test',DB_NAME:name,DB_PASS:password,
     DB_SSL_CA:ca,DB_SSL_CA_BASE64:'',DOTENV_CONFIG_PATH:join(dir,'empty.env'),NODE_ENV:'test',
-    SESSION_SECRET:secret(),APP_URL:'http://127.0.0.1',TRUST_PROXY:'0',ENABLE_EMAIL:'false',
+    SESSION_SECRET:secret(),APP_URL:'http://127.0.0.1',TRUST_PROXY:'0',ENABLE_EMAIL:'false',REQUIRE_PICKUP_OTP:'true',
     ENABLE_AI:'false',ENABLE_COMPLIANCE_REMINDERS:'false',STORAGE_PROVIDER:'local',STORAGE_LOCAL_PATH:join(dir,'proofs'),
   });
   const {pool} = await import('../backend/src/db/pool.js');
@@ -149,7 +149,7 @@ try {
     const url = 'http://127.0.0.1:'+app.address().port+'/api/v1/';
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
     const mrf = 'admin/mrf/';
-    async function login() {
+    async function login(account=email,pass=passwd) {
       let csrf, cookie;
       const call = async (path,method,body,expected=200,proof=false) => {
         const headers = {};
@@ -166,10 +166,44 @@ try {
         return result.error?.code || result.data;
       };
       await call('auth/csrf','GET');
-      await call('auth/login','POST',{email,password:passwd});
+      await call('auth/login','POST',{email:account,password:pass});
       return call;
     }
     const first = await login(), second = await login();
+    const clientEmail='packing@example.invalid', clientPass=secret();
+    await db.execute('UPDATE users SET password_hash=? WHERE id=?',[await hashPassword(clientPass),user.insertId]);
+    const [profile] = await db.execute("INSERT INTO client_profiles(client_user_id,company_name,onboarding_status) VALUES (?,'Sample','approved')",[user.insertId]);
+    await db.execute("INSERT INTO client_profile_contacts(profile_id,contact_order,name,email) VALUES (?,1,'Pickup',?)",[profile.insertId,clientEmail]);
+    const client=await login(clientEmail,clientPass);
+    const profileState=await client('clients/me/profile','GET');
+    assert.equal(profileState.profile.contacts[0].emailVerified,false);
+    assert.deepEqual(profileState.pickupEmail,{enabled:false,codeRequired:true});
+    assert.equal((await client('clients/me/pickups','GET')).pickupEmailEnabled,false);
+    assert.equal((await client('auth/contact-verification/request','POST',{},503)),'EMAIL_DELIVERY_DISABLED');
+    assert.equal((await client('clients/me/pickups/1/confirmation-code','POST',{},503)),'EMAIL_DELIVERY_UNAVAILABLE');
+    assert.deepEqual((await first('admin/compliance/rules','GET')).delivery,{enabled:false,codeRequired:true,queued:0,sending:0,failed:0});
+    const [[counts]]=await db.query('SELECT (SELECT COUNT(*) FROM auth_challenges) AS tokens,(SELECT COUNT(*) FROM email_outbox) AS messages');
+    assert.deepEqual([Number(counts.tokens),Number(counts.messages)],[0,0]);
+    if (process.argv.includes('--browser')) {
+      const {chromium} = await import('playwright-core');
+      const browser=await chromium.launch({channel:'chrome',headless:true});
+      try {
+        const origin=new URL(url).origin;
+        const page=await browser.newPage({viewport:{width:360,height:800},serviceWorkers:'block'});
+        await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+        await page.goto(origin+'/login');
+        await page.locator('form input[type=email]').fill(clientEmail);
+        await page.locator('form input[type=password]').fill(clientPass);
+        await page.keyboard.press('Enter');
+        await page.waitForURL(origin+'/dashboard');
+        await page.goto(origin+'/client/profile');
+        await page.getByText(/Pickup confirmation needs email delivery/).waitFor();
+        assert.equal(await page.getByRole('button',{name:'Send verification link'}).count(),0);
+        assert.equal(await page.getByText('Unverified',{exact:false}).count()>0,true);
+        console.log('Disabled pickup email shows the setup notice on a narrow client profile with no unusable send button');
+      } finally {await browser.close();}
+    }
+    console.log('Disabled email keeps pickup codes required and creates no challenges or outbound messages');
     const today = new Date(Date.now()+19800000).toISOString().slice(0,10);
     const shared = {facilityId,categoryId,originalName:'test.png'};
     const vendor = await first(mrf+'vendors','POST',{...shared,recipientName:'Recycler',contact:'test@example.invalid',address:'Test yard',pcbNumber:'TEMP',validFrom:today,validUntil:today},201,true);

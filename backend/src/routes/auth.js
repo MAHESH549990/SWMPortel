@@ -107,7 +107,7 @@ router.post('/signup', requireCsrf, async (req, res, next) => {
         await connection.commit();
       } catch (error) { await connection.rollback(); throw error; }
       finally { connection.release(); }
-      res.status(201).json({ data: { id: Number(result.insertId), status: 'pending' }, message: 'Your access request was sent to an administrator for approval.' });
+      res.status(201).json({ data: { id: Number(result.insertId), status: 'pending' }, message: env.email.enabled ? 'Check your work email for the verification link. You also need administrator approval before you can sign in.' : 'Your access request was sent to an administrator for approval.' });
     } catch (error) {
       if (error.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: { code: 'ACCOUNT_EXISTS', message: 'An account request for this email already exists. Contact your organization administrator.' } });
       throw error;
