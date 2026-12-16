@@ -16,6 +16,7 @@ Object.assign(process.env, {
   SESSION_SECRET: randomBytes(48).toString('hex'), TRUST_PROXY: '0',
   STORAGE_PROVIDER: 'local', STORAGE_LOCAL_PATH: directory, ENABLE_AI: 'false',
   ENABLE_EMAIL: 'true', EMAIL_PROVIDER: 'resend', EMAIL_API_KEY: 'test-only',
+  RESEND_TEST_INBOX: '', RESEND_TEST_API_KEY: '',
   MAIL_FROM: 'portal@example.invalid', ENABLE_COMPLIANCE_REMINDERS: 'false', REQUIRE_PICKUP_OTP: 'true',
 });
 
@@ -30,7 +31,7 @@ globalThis.fetch = async (url, options) => {
   assert.ok(mail.to.every(address => address.endsWith('@example.invalid')));
   if (failDelivery) return new Response(null, { status: 503 });
   messages.push(mail);
-  return new Response(null, { status: 202 });
+  return Response.json({ id: 'simulated-' + messages.length });
 };
 
 // Use the real routes, login, session store and DB. Route-level transactions

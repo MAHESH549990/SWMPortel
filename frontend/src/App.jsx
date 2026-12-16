@@ -1235,7 +1235,7 @@ function ClientProfilePage() {
   const [verificationQueued, setVerificationQueued] = useState(false);
   async function requestVerification() {
     if (!pickupEmail?.enabled || busy) return;
-    setBusy(true); setFlash(null);
+    setBusy(true); setFlash(null); setVerificationQueued(false);
     try {
       const result = await apiMutate('/api/v1/auth/contact-verification/request', 'POST', {});
       setVerificationQueued(true);
@@ -1305,8 +1305,9 @@ function ClientProfilePage() {
             ? 'Pickup codes are off in this workspace. Email verification is unavailable until your administrator enables email.'
             : 'Your company profile is approved. Pickup confirmation needs email delivery. Ask your administrator to enable it.'}</span>
             : !primary.emailVerified && <>
-              <span>{verificationQueued ? 'Check the primary contact inbox. Only the latest link works.' : 'Verify this address to receive pickup codes.'}</span>
-              <button className="button button-outline" type="button" disabled={busy} onClick={requestVerification}>{verificationQueued ? 'Request another link' : 'Send verification link'}</button>
+              <span>{pickupEmail.testOnly ? 'Local inbox test only. This verifies your contact. Client email and pickup codes remain off.' :
+                verificationQueued ? 'Check the primary contact inbox. Only the latest link works.' : 'Verify this address to receive pickup codes.'}</span>
+              <button className="button button-outline" type="button" disabled={busy} onClick={requestVerification}>{verificationQueued ? 'Request another link' : pickupEmail.testOnly ? 'Send test link' : 'Send verification link'}</button>
             </>}</>}
     </div>}
     <form className="profile-form" onSubmit={(event) => { event.preventDefault(); save('submit'); }}>

@@ -26,7 +26,9 @@ const schema = z.object({
   STORAGE_SECRET_KEY: z.string().default(''),
   ENABLE_EMAIL: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   EMAIL_PROVIDER: z.enum(['none', 'resend']).default('none'),
-  EMAIL_API_KEY: z.string().default(''),
+  EMAIL_API_KEY: z.string().trim().default(''),
+  RESEND_TEST_INBOX: z.string().trim().toLowerCase().default(''),
+  RESEND_TEST_API_KEY: z.string().trim().default(''),
   MAIL_FROM: z.string().trim().default(''),
   REQUIRE_PICKUP_OTP: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   ENABLE_COMPLIANCE_REMINDERS: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
@@ -75,6 +77,15 @@ const schema = z.object({
       try { if (new URL(values.STORAGE_ENDPOINT).protocol !== 'https:') throw new Error(); }
       catch { context.addIssue({ code: 'custom', path: ['STORAGE_ENDPOINT'], message: 'S3 storage endpoint must be an HTTPS URL.' }); }
     }
+  }
+  if (values.RESEND_TEST_INBOX || values.RESEND_TEST_API_KEY) {
+    if (values.NODE_ENV !== 'development' || values.ENABLE_EMAIL || !values.RESEND_TEST_API_KEY ||
+        !z.email().safeParse(values.RESEND_TEST_INBOX).success) {
+      context.addIssue({ code: 'custom', path: ['RESEND_TEST_INBOX'], message: 'The inbox test requires development, disabled organization email, a single address and a test key.' });
+    }
+  }
+  if (values.ENABLE_EMAIL && /@resend\.dev\b/i.test(values.MAIL_FROM)) {
+    context.addIssue({ code: 'custom', path: ['MAIL_FROM'], message: 'The Resend test sender is limited to the local inbox test.' });
   }
   if (values.ENABLE_EMAIL && (values.EMAIL_PROVIDER !== 'resend' || !values.EMAIL_API_KEY || !values.MAIL_FROM)) {
     context.addIssue({ code: 'custom', path: ['ENABLE_EMAIL'], message: 'Enabled email requires EMAIL_PROVIDER=resend, EMAIL_API_KEY and MAIL_FROM.' });
@@ -132,6 +143,9 @@ export const env = Object.freeze({
     secretKey: values.STORAGE_SECRET_KEY,
   }),
   email: Object.freeze({ enabled: values.ENABLE_EMAIL, provider: values.EMAIL_PROVIDER, apiKey: values.EMAIL_API_KEY, from: values.MAIL_FROM }),
+  inboxTest: values.RESEND_TEST_INBOX
+    ? Object.freeze({ address: values.RESEND_TEST_INBOX, apiKey: values.RESEND_TEST_API_KEY })
+    : null,
   requirePickupOtp: values.REQUIRE_PICKUP_OTP,
   complianceRemindersEnabled: values.ENABLE_COMPLIANCE_REMINDERS,
   aiAnalysis: Object.freeze({ enabled: values.ENABLE_AI, provider: values.AI_PROVIDER, apiKey: values.AI_API_KEY, model: values.AI_MODEL }),

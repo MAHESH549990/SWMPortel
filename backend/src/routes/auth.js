@@ -7,6 +7,7 @@ import { requireCsrf, issueCsrf } from '../middleware/csrf.js';
 import { requireUser } from '../middleware/auth.js';
 import { env } from '../config/env.js';
 import { enqueueEmail } from '../services/notifications.js';
+import { canTestContact, sendInboxTest } from '../integrations/email.js';
 import { mobileSessionId } from '../auth/mobile-session.js';
 import { emailVerificationRequired } from '../auth/login-policy.js';
 import { requireRole } from '../middleware/authorization.js';
@@ -273,8 +274,10 @@ router.post('/email-verification/request', requireCsrf, async (req, res, next) =
 // Account verification has no resource. A pickup contact link is valid only
 // for the specific approved contact row, which is replaced on profile edits.
 router.post('/contact-verification/request', requireUser, requireRole('client'), requireCsrf, async (req, res, next) => {
-  if (!env.email.enabled) return res.status(503).json({ error: { code: 'EMAIL_DELIVERY_DISABLED', message: 'Email delivery is unavailable. Contact your administrator.' } });
+  const disabled = () => res.status(503).json({ error: { code: 'EMAIL_DELIVERY_DISABLED', message: 'Email delivery is unavailable. Contact your administrator.' } });
+  if (!env.email.enabled && !canTestContact(req, req.user.email)) return disabled();
   const connection = await pool.getConnection();
+  let inboxToken;
   try {
     await connection.beginTransaction();
     const [[contact]] = await connection.execute(
@@ -286,6 +289,10 @@ router.post('/contact-verification/request', requireUser, requireRole('client'),
       await connection.rollback();
       return res.status(409).json({ error: { code: 'CONTACT_UNAVAILABLE', message: 'Check the approved primary email and its verification status in your company profile.' } });
     }
+    if (!env.email.enabled && !canTestContact(req, contact.email)) {
+      await connection.rollback();
+      return disabled();
+    }
     const [[rate]] = await connection.execute(
       "SELECT COUNT(*) AS total FROM auth_challenges WHERE user_id=? AND purpose='email_verification' AND resource_id IS NOT NULL AND created_at>UTC_TIMESTAMP()-INTERVAL 15 MINUTE", [req.user.id],
     );
@@ -295,14 +302,24 @@ router.post('/contact-verification/request', requireUser, requireRole('client'),
     }
     const token = randomBytes(32).toString('base64url');
     const challengeId = await issueChallenge(connection, { userId: req.user.id, purpose: 'email_verification', resourceId: contact.id, rawToken: token, lifetimeMinutes: 30 });
-    await enqueueEmail(connection, {
+    if (env.email.enabled) await enqueueEmail(connection, {
       eventKey: `contact-verify:${challengeId}`, to: contact.email, subject: 'Confirm your pickup contact email',
       text: `Confirm this address to receive SWM pickup codes. Open this link within 30 minutes: ${emailLink('/verify-email', token)}\n\nIf you are not the pickup contact, ignore this message.`,
     });
     await connection.commit();
-    res.status(202).json({ data: null, message: 'Verification email queued. The primary contact has 30 minutes to confirm the link.' });
-  } catch (error) { await connection.rollback(); next(error); }
+    if (env.email.enabled) return res.status(202).json({ data: null, message: 'Verification email queued. The primary contact has 30 minutes to confirm the link.' });
+    inboxToken = token;
+  } catch (error) { await connection.rollback(); return next(error); }
   finally { connection.release(); }
+
+  // Keep network calls outside the contact lock. Failed attempts still count
+  // toward the same short-lived challenge limit as normal verification.
+  try {
+    await sendInboxTest(inboxToken);
+    res.status(202).json({ data: null, message: 'Resend accepted the test email. Open the link on this computer within 30 minutes.' });
+  } catch {
+    res.status(502).json({ error: { code: 'INBOX_TEST_FAILED', message: 'Resend did not confirm the test. Check the account inbox and sending key.' } });
+  }
 });
 
 router.post('/email-verification/complete', requireCsrf, async (req, res, next) => {

@@ -82,7 +82,7 @@ test('outbox retries delivery failures with the same key and caps attempts', asy
   t.mock.method(globalThis, 'fetch', async (_url, { headers }) => {
     keys.push(headers['Idempotency-Key']);
     if (row.attempts === 1) throw new Error('simulated network timeout');
-    return new Response(null, { status: row.attempts === 2 ? 202 : 503 });
+    return row.attempts === 2 ? Response.json({id: 'mock-message'}) : new Response(null, {status: 503});
   });
   const start = Date.now();
   assert.deepEqual(await drainEmailOutbox(), { examined: 1, sent: 0, failed: 1 });

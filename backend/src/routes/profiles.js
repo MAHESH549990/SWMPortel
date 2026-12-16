@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { env } from '../config/env.js';
+import { canTestContact } from '../integrations/email.js';
 import { clientProfileSchema } from '../validators/client-profile.js';
 import { pool } from '../db/pool.js';
 import { requireCsrf } from '../middleware/csrf.js';
@@ -54,6 +55,11 @@ router.get('/me/profile', requireRole('client'), async (req, res, next) => {
       pool.execute("SELECT id, request_type, status, reason, created_at FROM client_profile_requests WHERE profile_id=? AND status='pending' ORDER BY id DESC LIMIT 1", [profileId]),
       pool.execute("SELECT id, request_type, status, reason, review_remarks, proposed_profile, reviewed_at FROM client_profile_requests WHERE profile_id=? AND status IN ('approved','rejected') ORDER BY id DESC LIMIT 1", [profileId]),
     ]);
+    if (profile.onboarding_status === 'approved' && Number(contacts[0]?.contact_order) === 1 &&
+        canTestContact(req, contacts[0].email)) {
+      pickupEmail.enabled = true;
+      pickupEmail.testOnly = true;
+    }
     const pending = pendingRows[0];
     const lastReview = lastReviewRows[0];
     if (lastReview?.proposed_profile && typeof lastReview.proposed_profile === 'string') lastReview.proposed_profile = JSON.parse(lastReview.proposed_profile);

@@ -34,6 +34,15 @@ Set secrets in the deployment platform's secret/environment panel. Generate `SES
 4. An approved profile still requires separate proof of control over its primary address. Refresh **Company profile**, request a link and follow the newest one within 30 minutes. A queue confirmation means the message was accepted for processing. Confirm delivery at the recipient mailbox before concluding the provider works.
 5. If email is disabled, Form 1 remains approved. The client sees the current status. Where OTP is required, confirmation remains blocked until delivery is working. Do not set verification timestamps or mark a pickup completed by hand.
 
+### Test just the Resend account inbox
+
+The [Resend test sender](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) works only for the account mailbox. Adding a name in the [domains dashboard](https://resend.com/domains) does not register a domain. For organization mail, use a domain you control, publish the exact DKIM TXT, sending MX and SPF TXT shown in the dashboard at its authoritative DNS provider, then restart verification.
+
+1. In the ignored local `.env`, keep `NODE_ENV=development` and `ENABLE_EMAIL=false`. Set `RESEND_TEST_INBOX` to the account email and `RESEND_TEST_API_KEY` to a separate sending-only key. Keep both settings out of Render and version control.
+2. Run `npm run email:test` to check configuration without sending. Run `npm run email:test -- --send` to send one generic test. Neither command opens a database connection. Provider acceptance still requires an inbox check.
+3. For Form 1, use an isolated development database. Build and restart the app, open it directly at `http://localhost:8080` and sign in as the client whose account and approved primary email both match the inbox. Choose **Send test link** and open the link on the same computer. This uses the existing one-time verification workflow and updates the contact when confirmed. Every attempt counts toward the limit of three in 15 minutes.
+4. Clear both test settings and restart after the demo. The test never redirects another user's mail, drains the outbox, sends pickup codes or turns on general login verification.
+
 ## Verify delivery and storage
 
 - Use a staging mailbox and a verified sender. Request a verification email, check delivery, verify the primary pickup address, then complete a pickup with a fresh code. Confirm the email queue leaves no stuck messages. Enable `ENABLE_COMPLIANCE_REMINDERS=true` in staging when testing the 15-minute scheduler.

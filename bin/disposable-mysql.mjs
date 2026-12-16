@@ -85,7 +85,7 @@ try {
   console.log('Isolated MySQL schema, ' + migrations.length + ' migrations and additive replays passed');
   phase = 'isolated journey';
   child = spawn(process.execPath,['bin/staging-acceptance.mjs',name,...(process.argv.includes('--browser') ? ['--browser'] : [])],
-    {windowsHide:true,stdio:'inherit',env:{...process.env,DB_HOST:'127.0.0.1',DB_PORT:String(port),DB_USER:'swm_test',
+    {windowsHide:true,stdio:'inherit',env:{...process.env,RESEND_TEST_INBOX:'',RESEND_TEST_API_KEY:'',DB_HOST:'127.0.0.1',DB_PORT:String(port),DB_USER:'swm_test',
       DB_PASS:password,DB_NAME:name,DB_SSL_CA:ca,DB_SSL_CA_BASE64:'',DOTENV_CONFIG_PATH:join(dir,'empty.env')}});
   const [code] = await once(child,'exit');
   assert.equal(code,0);
