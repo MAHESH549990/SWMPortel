@@ -6,6 +6,10 @@ Use the [operations runbook](runbook.md) to back up the database and matching pr
 
 The migration adds an empty table. No historical declaration becomes verified. Deploy the API, browser build and scheduled worker together. An old worker ignores reminder pauses. During a rollback, suspend outdated workers until they can respect verified decisions, retain the table and private files and reconcile any uncertain uploads against storage keys.
 
+## Review a date range
+
+Administrators can open **Statutory documents → Expiry calendar and renewals → Compare date range**. Choose both dates and select **Apply dates**. The register compares the last approved expiry with the most recently submitted version. It also includes pending submissions and client-reported renewals outside that range. A new version does not replace an approved expiry until an administrator approves it. Use **Approved dates** for the monthly view and evidence review.
+
 ## Client
 
 1. Open **Documents** and expand **Expiry calendar and renewals**.

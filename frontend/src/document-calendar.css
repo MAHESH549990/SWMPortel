@@ -72,3 +72,12 @@
 .renewal-proof .renewal-check input[type=checkbox] { flex: 0 0 17px; width: 17px; height: 17px; margin: .2rem 0; }
 .renewal-proof [role=alert] { color: #932e1a; }
 .expiry-panel .renewal-proof button[type=submit] { background: #12543f; color: #fff; min-height: 44px; }
+.expiry-panel [role=group].expiry-controls { justify-content: flex-start; margin: 1rem 0; }
+.expiry-panel .expiry-controls button[aria-pressed=true] { background: #12543f; border-color: #12543f; color: white; }
+.renewal-comparison .expiry-controls { align-items: end; justify-content: flex-start; margin: 1rem 0; }
+.renewal-comparison .profile-field { flex: 1 1 13rem; min-width: 0; }
+.renewal-comparison input[type=date] { min-width: 0; width: 100%; font-size: 1rem; }
+.renewal-comparison .statutory-card { min-width: 0; padding: 1rem 0; }
+.renewal-comparison-record { display: flex; flex: 1 1 24rem; min-width: 0; align-items: flex-start; flex-wrap: wrap; gap: .8rem; }
+.renewal-comparison-record > div { flex: 1 1 15rem; min-width: 0; }
+.renewal-comparison .button { max-width: 100%; white-space: normal; }

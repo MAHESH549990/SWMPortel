@@ -67,6 +67,47 @@ router.get('/', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+
+// Read-only calendar: retain the last approved expiry even while a renewal
+// awaits review. A submitted renewal never silently extends validity.
+router.get('/calendar', async (req, res, next) => {
+  const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
+    const d = new Date(value + 'T00:00:00Z');
+    return Number.isFinite(d.valueOf()) && d.toISOString().slice(0, 10) === value;
+  });
+  const parsed = z.object({ from: date, to: date, page: z.coerce.number().int().min(1).max(10000).default(1) }).strict().safeParse(req.query);
+  if (!parsed.success || parsed.data.from > parsed.data.to || (Date.parse(parsed.data.to) - Date.parse(parsed.data.from)) / 86400000 > 366) {
+    return res.status(422).json({ error: { code: 'INVALID_CALENDAR_RANGE', message: 'Choose a valid date range of at most 366 days.' } });
+  }
+  const { from, to, page } = parsed.data;
+  const today = dateInTimeZone();
+  try {
+    const [rows] = await executeQuery(
+      `SELECT latest.id AS latest_id, latest.client_user_id, u.name AS client_name,
+              latest.document_type, latest.status AS latest_status, latest.renewal_applied,
+              approved.id AS approved_id, DATE_FORMAT(approved.valid_until,'%Y-%m-%d') AS approved_expiry,
+              DATE_FORMAT(latest.valid_until,'%Y-%m-%d') AS submitted_expiry
+       FROM (
+         SELECT client_user_id,document_type,MAX(version) AS latest_version,
+           MAX(CASE WHEN status='approved' THEN version END) AS approved_version
+         FROM client_statutory_documents
+         GROUP BY client_user_id,document_type
+       ) versions
+       JOIN client_statutory_documents latest ON latest.client_user_id=versions.client_user_id
+         AND latest.document_type=versions.document_type AND latest.version=versions.latest_version
+       JOIN users u ON u.id=latest.client_user_id
+       LEFT JOIN client_statutory_documents approved ON approved.client_user_id=versions.client_user_id
+         AND approved.document_type=versions.document_type AND approved.version=versions.approved_version
+       WHERE approved.valid_until BETWEEN ? AND ? OR latest.status='pending_review' OR latest.renewal_applied=1
+       ORDER BY approved.valid_until IS NULL, approved.valid_until, latest.id
+       LIMIT 101 OFFSET ${(page-1)*100}`, [from, to]);
+    res.json({ data: { from, to, today, page, hasMore: rows.length > 100, documents: rows.slice(0, 100).map(row => ({
+      ...row, renewalApplied: Boolean(row.renewal_applied),
+      validity: !row.approved_id ? 'unverified' : !row.approved_expiry ? 'no_expiry_recorded' : row.approved_expiry < today ? 'expired' : 'current',
+    })) } });
+  } catch (error) { next(error); }
+});
+
 router.post('/:id/ai-analysis', aiAnalysisLimiter, requireCsrf, async (req, res, next) => {
   const id = Number(req.params.id);
   const parsed = z.object({ confirmExternalProcessing: z.literal(true) }).strict().safeParse(req.body);

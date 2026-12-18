@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiGet } from './api.js';
+import DocumentRenewalCalendar from './DocumentRenewalCalendar.jsx';
 import RenewalProof from './RenewalProof.jsx';
 import './document-calendar.css';
 
@@ -96,8 +97,13 @@ function CalendarBody({admin}) {
 
 export default function DocumentCalendar({admin=false,revision}) {
   const [open,setOpen]=useState(false);
+  const [range,setRange]=useState(false);
   return <details className="expiry-panel" onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>Expiry calendar and renewals</summary>
-    {open && <CalendarBody key={revision} admin={admin}/>}
+    {open && admin && <div className="expiry-controls" role="group" aria-label="Calendar view">
+      <button type="button" className="button button-outline" aria-pressed={!range} onClick={()=>setRange(false)}>Approved dates</button>
+      <button type="button" className="button button-outline" aria-pressed={range} onClick={()=>setRange(true)}>Compare date range</button>
+    </div>}
+    {open && (admin && range ? <DocumentRenewalCalendar revision={revision}/> : <CalendarBody key={revision} admin={admin}/>)}
   </details>;
 }

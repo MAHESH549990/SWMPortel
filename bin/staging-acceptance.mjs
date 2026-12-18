@@ -498,7 +498,17 @@ async function journey() {
     documentType:'CTO',documentName:'Current certificate',validFrom:today,validUntil:today,renewalApplied:true,
   }));
   assert.equal((await client(calendar)).records[0].id,doc.id);
+  const compare='admin/documents/calendar?from='+today+'&to='+today;
+  await client(compare,'GET',undefined,403);
+  await supervisor(compare,'GET',undefined,403);
+  await admin('admin/documents/calendar?from=2026-02-30&to=2026-03-01','GET',undefined,422);
+  await admin('admin/documents/calendar?from=2024-01-01&to=2026-01-01','GET',undefined,422);
+  const [pendingComparison]=(await admin(compare)).documents;
+  assert.deepEqual([pendingComparison.latest_id,pendingComparison.approved_id,pendingComparison.approved_expiry,pendingComparison.latest_status],
+    [renewal.id,doc.id,today,'pending_review']);
+  assert.equal((await admin('admin/documents/calendar?from=2020-01-01&to=2020-01-02')).documents.length,1);
   await admin('admin/documents/'+renewal.id+'/review','PATCH',checkedApproval);
+  assert.equal((await admin(compare)).documents[0].approved_id,renewal.id);
   const after=await client(calendar+'?view=renewal');
   assert.equal(after.total,1);
   assert.equal(after.records[0].id,renewal.id);

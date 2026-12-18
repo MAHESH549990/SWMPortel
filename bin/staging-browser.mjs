@@ -156,6 +156,16 @@ export async function checkPortal(origin, accounts, sampleLabels = [], dispatchF
           await checkReader(page,role,checkLayout);
           const calendar = page.locator('.expiry-panel');
           await calendar.locator('summary').click();
+          if (role==='admin') {
+            await calendar.getByRole('button',{name:'Compare date range'}).click();
+            const range=calendar.locator('.renewal-comparison');
+            await range.getByLabel('Expiry from').fill(dispatchFixture.today);
+            await range.getByLabel('Expiry through').fill(dispatchFixture.today);
+            await range.getByRole('button',{name:'Apply dates'}).click();
+            await range.getByText('Approved expiry · '+dispatchFixture.today,{exact:true}).first().waitFor();
+            await checkLayout(page,'admin range and submitted dates');
+            await calendar.getByRole('button',{name:'Approved dates',exact:true}).click();
+          }
           await calendar.getByRole('button',{name:/1 due$/}).first().click();
           await calendar.getByText('Show full month').waitFor();
           await calendar.getByText('Current certificate',{exact:true}).waitFor();

@@ -4,6 +4,12 @@ This document tracks implementation of the owner-supplied master requirements. A
 
 The [remaining work checklist](operations/remaining-work.md) separates code gaps, release checks and recommended additions. A green readiness response does not establish full acceptance.
 
+## Calendar integration and staging on 2026-12-18
+
+- Integrated the date-range register from GitHub main revision `99497c2` into the existing admin calendar on the development branch. It uses a grouped version lookup for TiDB and keeps approved dates separate from pending submissions. The [API contract](api/openapi.json) covers 121 paths and 132 operations.
+- The updated Node 24 build passed. The 99 automated tests, 381 disposable MySQL HTTP checks and 141 Chrome layout checks passed, including the date-range view at 360, 768 and 1366 pixels. After rollback the test checked all 45 tables, verified concurrent bag, notice and dispatch requests, then removed the disposable instance.
+- TiDB staging passed 335 HTTP checks including the [client notice](operations/client-notices.md) workflow with a simulated email provider. A separate TiDB transaction then exercised the revised date-range query with three versions and verified rollback. An independent check found no users or business records in the 45 staging tables. Eight standard categories and one session remained. Sign-in attempts rose from five to eight during testing. The count of attempts using example.invalid remained two. No unrelated session or sign-in records were removed.
+
 ## Client notices on 2026-12-18
 
 - [Client notices](operations/client-notices.md) cover individual or all active clients, exact-recipient previews, expiring confirmations, approved portal links, optional email consent, delivery history and address checks on retry. Portal delivery remains available with email off. The API contract covers 120 paths and 131 operations.

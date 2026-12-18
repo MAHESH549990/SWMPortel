@@ -20547,6 +20547,185 @@
           }
         }
       }
+    },
+    "/api/v1/admin/documents/calendar": {
+      "get": {
+        "operationId": "get_api_v1_admin_documents_calendar",
+        "summary": "Compare the most recent submission and last approved expiry by client and document type",
+        "description": "Administrator access. Includes pending submissions and reported renewals outside the selected approved expiry range. Dates are in IST.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Selected approvals and renewal submissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "today": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "hasMore": {
+                          "type": "boolean"
+                        },
+                        "documents": {
+                          "type": "array",
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "latest_id": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "client_user_id": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "client_name": {
+                                "type": "string"
+                              },
+                              "document_type": {
+                                "type": "string"
+                              },
+                              "latest_status": {
+                                "type": "string"
+                              },
+                              "renewal_applied": {
+                                "enum": [
+                                  0,
+                                  1
+                                ]
+                              },
+                              "approved_id": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "approved_expiry": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date"
+                              },
+                              "submitted_expiry": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date"
+                              },
+                              "renewalApplied": {
+                                "type": "boolean"
+                              },
+                              "validity": {
+                                "enum": [
+                                  "unverified",
+                                  "no_expiry_recorded",
+                                  "expired",
+                                  "current"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "latest_id",
+                              "client_user_id",
+                              "client_name",
+                              "document_type",
+                              "latest_status",
+                              "renewal_applied",
+                              "approved_id",
+                              "approved_expiry",
+                              "submitted_expiry",
+                              "renewalApplied",
+                              "validity"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "today",
+                        "page",
+                        "hasMore",
+                        "documents"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required."
+          },
+          "403": {
+            "description": "Administrator access required."
+          },
+          "422": {
+            "description": "Invalid dates, interval or page."
+          }
+        }
+      }
     }
   }
 }

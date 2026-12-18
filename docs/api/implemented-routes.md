@@ -18,6 +18,7 @@ Routes are same-origin under `/api/v1`. Uploads and downloads can be binary. For
 | GET | `/api/v1/admin/documentary-evidence` | Admin | Search Form 5 evidence records |
 | PATCH | `/api/v1/admin/documentary-evidence/{id}/review` | Admin + CSRF | Approve or return Form 5 evidence |
 | POST | `/api/v1/admin/documentary-evidence/export.csv` | Admin + CSRF | Export filtered Form 5 evidence |
+| GET | `/api/v1/admin/documents/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD&page=1` | Admin | Compare submitted and approved expiry dates, including pending submissions and reported renewals |
 | GET | `/api/v1/admin/documents` | Admin | List statutory documents with pending, approved, changes-requested, expired, expiring or all filters |
 | POST | `/api/v1/admin/documents/{id}/ai-analysis` | Admin + CSRF + explicit external-processing confirmation | Send a pending Form 4 file to configured OpenAI for advisory extraction; stores the result separately and never changes review status |
 | PATCH | `/api/v1/admin/documents/{id}/review` | Admin + CSRF | Approval requires `datesChecked`, an intact original and no unresolved unreadable pages. Requesting changes requires a note. |
