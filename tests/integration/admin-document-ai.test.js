@@ -5,7 +5,7 @@ import express from 'express';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { randomUUID } from 'node:crypto';
+import { randomUUID,createHash } from 'node:crypto';
 import { configureTestEnvironment } from '../helpers/env.js';
 
 configureTestEnvironment();
@@ -43,7 +43,7 @@ test('AI analysis route requires admin, CSRF and confirmation, then persists adv
     const statement = String(sql);
     statements.push(statement);
     if (statement.includes('SELECT id, name, email, role, status, email_verified_at FROM users')) return [[{ id: 41, name: 'Synthetic reviewer', email: 'reviewer@example.test', role, status: 'active' }], []];
-    if (statement.includes('FROM client_statutory_documents WHERE id=?')) return [[{ id: 9, client_user_id: 52, document_type: 'Consent to Operate', valid_from: '2026-01-01', valid_until: '2027-01-01', storage_key: key, mime_type: 'application/pdf', byte_size: file.length, status: documentStatus }], []];
+    if (statement.includes('FROM client_statutory_documents WHERE id=?')) return [[{ id: 9, client_user_id: 52, document_type: 'Consent to Operate', valid_from: '2026-01-01', valid_until: '2027-01-01', storage_key: key, mime_type: 'application/pdf', byte_size: file.length, sha256:createHash('sha256').update(file).digest('hex'), status: documentStatus }], []];
     throw new Error(`Unexpected pool query: ${statement}`);
   };
   const connection = {
@@ -98,6 +98,11 @@ test('AI analysis route requires admin, CSRF and confirmation, then persists adv
     assert.equal(providerCalls, 0);
 
     documentStatus = 'pending_review';
+    await writeFile(join(storagePath,key),Buffer.from('%PDF-'+ 'X'.repeat(file.length-5)));
+    const corrupted=await originalFetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':'synthetic-csrf'},body:JSON.stringify({confirmExternalProcessing:true})});
+    assert.equal(corrupted.status,409);
+    assert.equal(providerCalls,0);
+    await writeFile(join(storagePath,key),file);
     const completed = await originalFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': 'synthetic-csrf' }, body: JSON.stringify({ confirmExternalProcessing: true }) });
     assert.equal(completed.status, 200);
     const payload = await completed.json();

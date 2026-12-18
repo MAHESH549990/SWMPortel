@@ -4,6 +4,12 @@ This document tracks implementation of the owner-supplied master requirements. A
 
 The [remaining work checklist](operations/remaining-work.md) separates code gaps, release checks and recommended additions. A green readiness response does not establish full acceptance.
 
+## Private document preview on 2026-12-18
+
+- [Document review](operations/document-review.md) now includes page navigation, PDF extraction, English OCR on the user's device, private text revisions and a manual-review hold. Approvals require a human check of the original validity dates. The contract includes 114 paths and 125 operations.
+- Node 24 passed 95 tests. Isolated MySQL passed 340 HTTP checks and 129 browser viewport checks with external browser traffic blocked. The two-page PDF, clean English scan and blank-page return all ran in Chrome. These fixtures do not measure recognition accuracy on field documents. Additional languages need manual review.
+- Isolated TiDB passed 303 HTTP checks. After rollback a separate connection found eight standard categories and no other rows in the 45 staging tables. Live storage, provider delivery, mobile hardware and production rollout remain separate acceptance steps.
+
 ## Renewal evidence and inbox testing on 2026-12-18
 
 - The isolated TiDB run passed 285 HTTP checks across five roles. After rollback a separate connection counted 45 tables, eight category seeds and zero other rows. Staging received migration 019. The live database still needs 019 before deploying this branch.

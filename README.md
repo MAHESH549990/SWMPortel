@@ -21,6 +21,8 @@ Use sample data only. This session runs on your computer with a sample company, 
 
 The [bag register and correction guide](docs/operations/bag-custody.md) covers migrations 016 and 017, QR printing, bag checks and pickup revisions. Migration 018 adds [recipient review and dispatch evidence](docs/operations/dispatch.md). Migration 019 adds [private renewal evidence and review](docs/operations/renewals.md). Apply the migrations in sequence before release.
 
+See [document review](docs/operations/document-review.md) for private previews, local English scan recognition and manual approval. The reader uses the existing storage tables.
+
 For a full rehearsal, follow the [isolated TiDB acceptance guide](docs/operations/staging-acceptance.md). It includes synthetic five-role tests with automatic rollback and an optional browser check.
 
 1. Install Node.js 24.23.0.

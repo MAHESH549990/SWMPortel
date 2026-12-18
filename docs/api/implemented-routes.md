@@ -20,7 +20,7 @@ Routes are same-origin under `/api/v1`. Uploads and downloads can be binary. For
 | POST | `/api/v1/admin/documentary-evidence/export.csv` | Admin + CSRF | Export filtered Form 5 evidence |
 | GET | `/api/v1/admin/documents` | Admin | List statutory documents with pending, approved, changes-requested, expired, expiring or all filters |
 | POST | `/api/v1/admin/documents/{id}/ai-analysis` | Admin + CSRF + explicit external-processing confirmation | Send a pending Form 4 file to configured OpenAI for advisory extraction; stores the result separately and never changes review status |
-| PATCH | `/api/v1/admin/documents/{id}/review` | Admin + CSRF | Approve a document or request changes with a required note; append audit event |
+| PATCH | `/api/v1/admin/documents/{id}/review` | Admin + CSRF | Approval requires `datesChecked`, an intact original and no unresolved unreadable pages. Requesting changes requires a note. |
 | GET | `/api/v1/admin/drivers` | Admin | List driver accounts and access counts |
 | POST | `/api/v1/admin/drivers` | Admin + CSRF | Create an active driver account, hash its password, and queue work-email verification when email is enabled |
 | PATCH | `/api/v1/admin/drivers/{id}/status` | Admin + CSRF | Disable or restore driver access; append audit event |
@@ -102,6 +102,8 @@ Routes are same-origin under `/api/v1`. Uploads and downloads can be binary. For
 | GET | `/api/v1/document-renewals/{documentId}/{attemptId}/file` | Owning client or admin | Download an integrity-checked proof for this version |
 | PATCH | `/api/v1/document-renewals/{documentId}/{attemptId}/review` | Admin + CSRF | Confirm a check, record remarks and optionally pause reminders for a verified application |
 | GET | `/api/v1/document-files/{id}` | Owning client or admin | Download private evidence after an ownership check |
+| GET | `/api/v1/document-files/{id}/reading?page=1` | Owning client or admin | Read a verified private copy of the latest saved text or flag for one page |
+| PUT | `/api/v1/document-files/{id}/reading` | Admin + CSRF | Append a checked reading or an unreadable-page flag to a pending document, subject to a version check |
 | GET | `/api/v1/driver/pickups` | Active driver + web cookie or mobile bearer | Read only pickups assigned to the signed-in driver |
 | POST | `/api/v1/driver/pickups/{pickupId}/tracking/start` | Assigned driver + consent + web CSRF or mobile bearer | Start/resume pickup-scoped location sharing and return its capability once |
 | POST | `/api/v1/driver/pickups/{pickupId}/tracking/stop` | Assigned driver + web CSRF or mobile bearer | Pause location sharing and revoke the current upload token |

@@ -40,8 +40,11 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
     "@vitejs/plugin-react": "^5.1.1",
+    "pdfjs-dist": "6.5.438",
     "playwright-core": "^1.66.0",
+    "tesseract.js": "7.0.0",
     "vite": "^7.2.2"
   }
 }

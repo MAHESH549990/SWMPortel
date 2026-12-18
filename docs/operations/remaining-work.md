@@ -16,7 +16,7 @@ Reviewed on 14 December 2026 against the owner's master requirements. The [accep
 
 ## Remaining requirements from the report
 
-- **Documents and renewals.** [Renewal review](renewals.md) links private applications to approved versions and allows a reviewer to pause reminders. Confirm the policy with the organization. Add PDF text extraction and a scanned-document fallback with manual confirmation.
+- **Documents and renewals.** [Renewal review](renewals.md) covers private applications and optional reminder pauses. [Document review](document-review.md) covers PDF text, English scan recognition and manual confirmation. Confirm the organization's policy and verify real document layouts, storage and performance on the intended devices.
 - **Communications.** Add an administrator recipient preview, selected or all eligible clients, explicit confirmation, private links and per-recipient delivery history. Keep optional channels disabled until approved.
 - **Reports and compliance.** Extend client and municipal reporting within their assigned scopes. Show missing evidence, unverified vendor records, discrepancies, dispatch references and delivery failures. Check printed PDFs and spreadsheets against the same filtered totals. Validate any EBWGR rules and their sources with the organization before using them for advice.
 - **AI assistance.** Form 4 analysis has a provider adapter and mock tests. Real analysis, approved document handling, quotas and spending limits remain unverified. Keep human review mandatory. Optional assisted audit drafts and proposed custom fields need a preview and explicit confirmation.

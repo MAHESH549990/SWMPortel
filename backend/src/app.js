@@ -241,6 +241,12 @@ export function createApp() {
   app.use('/api', (req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'API route not found.', requestId: req.requestId } }));
   const frontendDist = resolve(fileURLToPath(new URL('../../frontend/dist', import.meta.url)));
   if (existsSync(frontendDist)) {
+    // Only the isolated OCR worker needs WebAssembly. Keep the application
+    // policy unchanged and limit language and script requests to our origin.
+    app.get('/document-tools/worker.min.js', (_req,res,next) => {
+      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
+      next();
+    });
     app.use(express.static(frontendDist, { index: false, maxAge: env.production ? '1h' : 0 }));
     // Express 5 uses a named wildcard. The braces make it include `/` as well as nested SPA routes.
     app.get('/{*splat}', (_req, res) => res.sendFile(resolve(frontendDist, 'index.html')));

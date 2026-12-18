@@ -7,6 +7,7 @@ import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
 import { requireCsrf } from '../middleware/csrf.js';
 import { detectPrivateDocument, removePrivateDocument, savePrivateDocument } from '../storage/private-documents.js';
+import { validPickupImage } from '../services/pickup-photo.js';
 import { loadDynamicFieldDefinitions, validateDynamicFieldValues } from '../services/dynamic-fields.js';
 
 const router = Router();
@@ -45,9 +46,9 @@ router.post('/me/statutory-documents', requireCsrf, express.raw({ type: ['applic
   } catch { metadata = null; }
   if (!metadata?.success) return res.status(422).json({ error: { code: 'INVALID_DOCUMENT_METADATA', message: metadata?.error?.issues[0]?.message || 'Enter the document name, type and validity dates.' } });
   const detected = detectPrivateDocument(req.body, req.get('content-type')?.split(';')[0].trim().toLowerCase());
-  if (!detected) return res.status(422).json({ error: { code: 'INVALID_DOCUMENT_FILE', message: 'Upload a valid PDF, JPEG, PNG or WebP file.' } });
+  if (!detected || (detected.mime === 'application/pdf' ? !req.body.subarray(-2048).includes(Buffer.from('%%EOF')) : !await validPickupImage(req.body,detected.mime))) return res.status(422).json({ error: { code: 'INVALID_DOCUMENT_FILE', message: 'Upload a valid PDF, JPEG, PNG or WebP file.' } });
   if (req.body.length > 10 * 1024 * 1024) return res.status(413).json({ error: { code: 'DOCUMENT_TOO_LARGE', message: 'The document must be 10 MB or smaller.' } });
-  let storageKey;
+  let storageKey, committing=false;
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
@@ -66,11 +67,12 @@ router.post('/me/statutory-documents', requireCsrf, express.raw({ type: ['applic
       [req.user.id, metadata.data.documentType, metadata.data.documentName, metadata.data.validFrom, metadata.data.validUntil, metadata.data.renewalApplied ? 1 : 0, storageKey, detected.mime, req.body.length, sha256, Number(versionRow.next_version), JSON.stringify(custom.values), custom.schemaVersion],
     );
     await connection.execute('INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)', [req.user.id, req.user.id, 'document.statutory_uploaded', JSON.stringify({ documentId: Number(result.insertId), documentType: metadata.data.documentType, version: Number(versionRow.next_version), sha256 }), req.requestId]);
+    committing=true;
     await connection.commit();
     res.status(201).json({ data: { id: Number(result.insertId), version: Number(versionRow.next_version), status: 'pending_review' }, message: 'Statutory document submitted for administrator review.' });
   } catch (error) {
     await connection.rollback();
-    if (storageKey) await removePrivateDocument(storageKey);
+    if (storageKey && !committing) await removePrivateDocument(storageKey);
     next(error);
   } finally { connection.release(); }
 });

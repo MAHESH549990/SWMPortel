@@ -6,14 +6,14 @@ import { env } from '../config/env.js';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const hmac = (key, value, encoding) => createHmac('sha256', key).update(value).digest(encoding);
 const localFile = (key) => {
-  if (!/^[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/.test(key)) throw Object.assign(new Error('Private file was not found.'), { status: 404 });
+  if (!/^[0-9a-f-]{36}\.(pdf|jpg|png|webp|txt)$/.test(key)) throw Object.assign(new Error('Private file was not found.'), { status: 404 });
   return join(env.storage.localPath, key);
 };
 
 export function signS3Request({ method, key, body = Buffer.alloc(0), mimeType, now = new Date(), config = env.storage }) {
   const endpoint = new URL(config.endpoint);
   if (endpoint.protocol !== 'https:') throw new Error('Private object storage requires HTTPS.');
-  if (!/^[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/.test(key)) throw new Error('Invalid private object key.');
+  if (!/^[0-9a-f-]{36}\.(pdf|jpg|png|webp|txt)$/.test(key)) throw new Error('Invalid private object key.');
   const normalizedTime = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
   const date = normalizedTime.slice(0, 8);
   const objectPath = `${endpoint.pathname.replace(/\/$/, '')}/${encodeURIComponent(config.bucket)}/${encodeURIComponent(key)}`;

@@ -10526,6 +10526,58 @@
         "required": [
           "data"
         ]
+      },
+      "StatutoryReviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "changes_requested"
+            ]
+          },
+          "remarks": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Required when requesting changes."
+          },
+          "datesChecked": {
+            "type": "boolean",
+            "description": "Confirm the dates against the source, including missing dates."
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "if": {
+          "properties": {
+            "decision": {
+              "const": "approved"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "datesChecked"
+          ],
+          "properties": {
+            "datesChecked": {
+              "const": true
+            }
+          }
+        },
+        "else": {
+          "required": [
+            "remarks"
+          ],
+          "properties": {
+            "remarks": {
+              "minLength": 1
+            }
+          }
+        }
       }
     }
   },
@@ -11377,7 +11429,7 @@
     "/api/v1/admin/documents/{id}/review": {
       "patch": {
         "operationId": "patch_api_v1_admin_documents_id_review",
-        "summary": "Approve a document or request changes with a required note; append audit event",
+        "summary": "Confirm statutory document dates and approve or return with a reason",
         "description": "Access: Admin + CSRF. Responses use the standard SWM Portal envelope.",
         "tags": [
           "Administration"
@@ -11411,7 +11463,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentDecisionRequest"
+                "$ref": "#/components/schemas/StatutoryReviewRequest"
               }
             }
           }
@@ -11435,6 +11487,15 @@
           },
           "403": {
             "description": "Role, scope or CSRF denied."
+          },
+          "404": {
+            "description": "Document no longer awaiting review."
+          },
+          "409": {
+            "description": "Manual review outstanding or source integrity check failed."
+          },
+          "422": {
+            "description": "Date confirmation or change request reason missing."
           },
           "500": {
             "description": "Request failed; include requestId when contacting support."
@@ -16363,6 +16424,9 @@
           "403": {
             "description": "Role, scope or CSRF denied."
           },
+          "409": {
+            "description": "Source verification failed."
+          },
           "500": {
             "description": "Request failed; include requestId when contacting support."
           }
@@ -19340,6 +19404,250 @@
           },
           "422": {
             "description": "Invalid evidence or review."
+          }
+        }
+      }
+    },
+    "/api/v1/document-files/{id}/reading": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "get_checked_page",
+        "summary": "Read the latest checked text or manual review flag",
+        "description": "Administrator or document owner. A version of zero means there is no reviewed text yet.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9999
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One private reading.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9999
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "method": {
+                          "enum": [
+                            "pdf",
+                            "ocr",
+                            "manual",
+                            "unreadable"
+                          ]
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 24000
+                        },
+                        "savedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "version"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role denied."
+          },
+          "404": {
+            "description": "No accessible document version."
+          },
+          "409": {
+            "description": "Source, stored text or version changed."
+          },
+          "422": {
+            "description": "Invalid page or missing confirmation."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Documents"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "save_checked_page",
+        "summary": "Save reviewed page text or flag a page as unreadable",
+        "description": "Administrator on a pending document. Locks the source, checks its checksum and appends a version. The original validity dates are retained.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "method",
+                  "text",
+                  "page",
+                  "baseVersion",
+                  "checked"
+                ],
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9999
+                  },
+                  "baseVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "method": {
+                    "enum": [
+                      "pdf",
+                      "ocr",
+                      "manual",
+                      "unreadable"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 24000
+                  },
+                  "checked": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New reading version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9999
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "method": {
+                          "enum": [
+                            "pdf",
+                            "ocr",
+                            "manual",
+                            "unreadable"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "version",
+                        "method"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Role denied."
+          },
+          "404": {
+            "description": "No accessible document version."
+          },
+          "409": {
+            "description": "Source, stored text or version changed."
+          },
+          "419": {
+            "description": "CSRF check failed."
+          },
+          "422": {
+            "description": "Invalid page or missing confirmation."
           }
         }
       }

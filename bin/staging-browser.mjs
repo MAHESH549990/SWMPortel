@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { checkReader } from './reader-fixtures.mjs';
 
 const pages = {
   admin: ['/admin', '/admin/drivers', '/admin/reports', '/admin/audit', '/admin/pickup-tracking',
@@ -111,6 +112,7 @@ export async function checkPortal(origin, accounts, sampleLabels = [], dispatchF
           }
         }
         if (path === '/admin/documents' || path === '/client/documents') {
+          await checkReader(page,role,checkLayout);
           const calendar = page.locator('.expiry-panel');
           await calendar.locator('summary').click();
           await calendar.getByRole('button',{name:/1 due$/}).first().click();

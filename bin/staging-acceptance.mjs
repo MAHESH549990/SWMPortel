@@ -96,6 +96,7 @@ const fixture = role => ({ name: 'Staging ' + role, email: role + '-' + run + '@
 const credentials = ({ email, password }) => ({ email, password });
 const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 const approved = { decision: 'approved' };
+const checkedApproval = { decision: 'approved', datesChecked:true };
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
 const metadata = data => ({ 'content-type': 'image/png', 'x-document-metadata': Buffer.from(JSON.stringify(data)).toString('base64') });
 
@@ -442,7 +443,43 @@ async function journey() {
   const doc = await client('clients/me/statutory-documents', 'POST', png, 201, metadata({
     documentType: 'CTO', documentName: 'Sample certificate', validFrom: today, validUntil: today,
   }));
-  await admin('admin/documents/' + doc.id + '/review', 'PATCH', approved);
+  const documentReview='admin/documents/'+doc.id+'/review';
+  const readingPath='document-files/'+doc.id+'/reading';
+  const textPage=readingPath+'?page=1';
+  const flagged={page:1,baseVersion:0,checked:true,method:'unreadable',text:'Stamp smudged. Check original.'};
+  await admin(documentReview,'PATCH',approved,422);
+  await client(readingPath,'PUT',flagged,403);
+  await supervisor(textPage,'GET',undefined,403);
+  await municipal(textPage,'GET',undefined,403);
+  await admin(readingPath,'PUT',{...flagged,checked:false},422);
+  await admin(readingPath,'PUT',{...flagged,page:2},422);
+  await admin(readingPath,'PUT',{...flagged,owner:clientId},422);
+  assert.equal((await admin(textPage)).version,0);
+  await admin(readingPath,'PUT',flagged,201);
+  await admin(documentReview,'PATCH',checkedApproval,409);
+  await admin(readingPath,'PUT',flagged,409);
+  const transcription={...flagged,baseVersion:1,method:'manual',text:'Sample English & हिन्दी – check 31/01/2026'};
+  await admin(readingPath,'PUT',transcription,201);
+  const copy=await client(textPage);
+  assert.equal(copy.text,transcription.text);
+  assert.equal(copy.version,2);
+  assert.equal(copy.storage_key,undefined);
+  if (unrelated) {
+    await unrelated('document-files/'+doc.id,'GET',undefined,404);
+    await unrelated(textPage,'GET',undefined,404);
+  }
+  const [[textFile]]=await db.execute("SELECT id FROM private_evidence_files WHERE entity_id=? AND entity_type='statutory_text' AND version=2",[doc.id]);
+  await admin('evidence-files/'+textFile.id,'GET',undefined,404);
+  await db.execute('UPDATE private_evidence_files SET byte_size=byte_size+1 WHERE id=?',[textFile.id]);
+  await admin(textPage,'GET',undefined,409);
+  await db.execute('UPDATE private_evidence_files SET byte_size=byte_size-1 WHERE id=?',[textFile.id]);
+  await db.execute('UPDATE client_statutory_documents SET byte_size=byte_size+1 WHERE id=?',[doc.id]);
+  await client('document-files/'+doc.id,'GET',undefined,409);
+  await admin(documentReview,'PATCH',checkedApproval,409);
+  await db.execute('UPDATE client_statutory_documents SET byte_size=byte_size-1 WHERE id=?',[doc.id]);
+  await admin(documentReview,'PATCH',checkedApproval);
+  await admin(readingPath,'PUT',{...transcription,baseVersion:2},409);
+  console.log('Document text, manual hold, date confirmation, scope and private object checks passed');
   assert.deepEqual(await client('document-files/' + doc.id), png);
   const calendar='document-calendar';
   const month=today.slice(0,7);
@@ -461,7 +498,7 @@ async function journey() {
     documentType:'CTO',documentName:'Current certificate',validFrom:today,validUntil:today,renewalApplied:true,
   }));
   assert.equal((await client(calendar)).records[0].id,doc.id);
-  await admin('admin/documents/'+renewal.id+'/review','PATCH',approved);
+  await admin('admin/documents/'+renewal.id+'/review','PATCH',checkedApproval);
   const after=await client(calendar+'?view=renewal');
   assert.equal(after.total,1);
   assert.equal(after.records[0].id,renewal.id);
@@ -613,10 +650,12 @@ async function journey() {
   const otherVerifiedIds=[];
   if (browserChecks) {
     const { checkPortal } = await import('./staging-browser.mjs');
+    const { addReaderFixtures } = await import('./reader-fixtures.mjs');
+    await addReaderFixtures(client,metadata);
     const pendingDoc=await client('clients/me/statutory-documents','POST',png,201,metadata({
       documentType:'Trial permit',documentName:'Undated permit',validFrom:today,validUntil:null,
     }));
-    await admin('admin/documents/'+pendingDoc.id+'/review','PATCH',approved);
+    await admin('admin/documents/'+pendingDoc.id+'/review','PATCH',checkedApproval);
     const uiProof='document-renewals/'+pendingDoc.id;
     await client(uiProof,'POST',png,201,asPng);
     await admin('bags/stock', 'POST', { ...issue,quantity:0,action:'enabled', reference:randomUUID() });
@@ -640,7 +679,7 @@ async function journey() {
   const nextVersion=await client('clients/me/statutory-documents','POST',png,201,metadata({
     documentType:'CTO',documentName:'Replacement certificate',validFrom:today,validUntil:today,
   }));
-  await admin('admin/documents/'+nextVersion.id+'/review','PATCH',approved);
+  await admin('admin/documents/'+nextVersion.id+'/review','PATCH',checkedApproval);
   assert.equal((await checkExpiry()).remindersPaused,false);
   const currentVerified=await client(calendar+'?view=verified');
   assert.equal(currentVerified.total,otherVerifiedIds.length);

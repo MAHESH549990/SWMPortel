@@ -7,8 +7,9 @@ import { executeQuery, pool } from '../db/pool.js';
 import { requireUser } from '../middleware/auth.js';
 import { requireRole } from '../middleware/authorization.js';
 import { requireCsrf } from '../middleware/csrf.js';
+import { checkedFile, unreadablePage } from './document-readings.js';
 import { analyzeStatutoryDocument } from '../services/document-ai.js';
-import { detectPrivateDocument, readPrivateDocument } from '../storage/private-documents.js';
+import { detectPrivateDocument } from '../storage/private-documents.js';
 
 const router = Router();
 router.use(requireUser, requireRole('admin'));
@@ -75,14 +76,15 @@ router.post('/:id/ai-analysis', aiAnalysisLimiter, requireCsrf, async (req, res,
 
   try {
     const [[document]] = await pool.execute(
-      `SELECT id, client_user_id, document_type, valid_from, valid_until, storage_key, mime_type, byte_size, status
+      `SELECT id, client_user_id, document_type, valid_from, valid_until, storage_key, mime_type, byte_size, sha256, status
        FROM client_statutory_documents WHERE id=? LIMIT 1`, [id],
     );
     if (!document) return res.status(404).json({ error: { code: 'DOCUMENT_NOT_FOUND', message: 'Document was not found.' } });
     if (document.status !== 'pending_review') return res.status(409).json({ error: { code: 'DOCUMENT_NOT_PENDING', message: 'Only documents awaiting human review can be analyzed.' } });
     if (Number(document.byte_size) > 10 * 1024 * 1024) return res.status(422).json({ error: { code: 'AI_DOCUMENT_SIZE_INVALID', message: 'The stored document exceeds the analysis limit.' } });
 
-    const buffer = await readPrivateDocument(document.storage_key);
+    const buffer = await checkedFile(document);
+    if (!buffer) return res.status(409).json({ error: { code: 'SOURCE_UNAVAILABLE', message: 'The original file could not be verified. No file was sent for analysis.' } });
     if (!detectPrivateDocument(buffer, document.mime_type)) return res.status(422).json({ error: { code: 'AI_DOCUMENT_TYPE_UNSUPPORTED', message: 'The stored file does not match a supported document type.' } });
     let result;
     try {
@@ -107,16 +109,28 @@ router.post('/:id/ai-analysis', aiAnalysisLimiter, requireCsrf, async (req, res,
 
 router.patch('/:id/review', requireCsrf, async (req, res, next) => {
   const id = Number(req.params.id);
-  const parsed = z.object({ decision: z.enum(['approved', 'changes_requested']), remarks: z.string().trim().max(1000).default('') }).strict().safeParse(req.body);
+  const parsed = z.object({ decision: z.enum(['approved', 'changes_requested']), datesChecked: z.boolean().optional(), remarks: z.string().trim().max(1000).default('') }).strict().safeParse(req.body);
   if (!Number.isSafeInteger(id) || id < 1 || !parsed.success || (parsed.data.decision === 'changes_requested' && !parsed.data.remarks)) return res.status(422).json({ error: { code: 'INVALID_DOCUMENT_REVIEW', message: 'Choose approve or request changes. A change request needs an explanation.' } });
+  if (parsed.data.decision==='approved' && !parsed.data.datesChecked) {
+    return res.status(422).json({error:{code:'CONFIRM_DOCUMENT_DATES',message:'Check the validity dates against the original before approval.'}});
+  }
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    const [[document]] = await connection.execute('SELECT id, client_user_id, document_type, version, status FROM client_statutory_documents WHERE id=? FOR UPDATE', [id]);
+    const [[document]] = await connection.execute('SELECT id, client_user_id, document_type, version, status, storage_key, sha256, byte_size FROM client_statutory_documents WHERE id=? FOR UPDATE', [id]);
     if (!document || document.status !== 'pending_review') { await connection.rollback(); return res.status(404).json({ error: { code: 'DOCUMENT_NOT_PENDING', message: 'This document is not awaiting review.' } }); }
     const decision = parsed.data.decision;
+    if (decision==='approved') {
+      const blockedPage=await unreadablePage(connection,id);
+      if (blockedPage || !await checkedFile(document)) {
+        await connection.rollback();
+        return res.status(409).json({error:{code:'DOCUMENT_NEEDS_REVIEW',message:blockedPage
+          ? 'Check page '+blockedPage+' manually or request a clearer copy.'
+          : 'The source file could not be verified. Check storage before approval.'}});
+      }
+    }
     await connection.execute('UPDATE client_statutory_documents SET status=?, review_remarks=?, reviewer_user_id=?, reviewed_at=UTC_TIMESTAMP() WHERE id=?', [decision, parsed.data.remarks || null, req.user.id, id]);
-    await connection.execute('INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)', [req.user.id, document.client_user_id, `document.statutory_${decision}`, JSON.stringify({ documentId: id, documentType: document.document_type, version: Number(document.version), remarks: parsed.data.remarks || null }), req.requestId]);
+    await connection.execute('INSERT INTO audit_events (actor_user_id, target_user_id, event_type, details, request_id) VALUES (?, ?, ?, ?, ?)', [req.user.id, document.client_user_id, `document.statutory_${decision}`, JSON.stringify({ documentId: id, documentType: document.document_type, version: Number(document.version), datesChecked: decision==='approved', remarks: parsed.data.remarks || null }), req.requestId]);
     await connection.commit();
     res.json({ data: { id, status: decision }, message: decision === 'approved' ? 'Statutory document approved.' : 'Document returned with requested changes.' });
   } catch (error) { await connection.rollback(); next(error); }
