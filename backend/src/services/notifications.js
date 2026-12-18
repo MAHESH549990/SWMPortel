@@ -1,4 +1,5 @@
 import { pool } from '../db/pool.js';
+import { currentBroadcastAddress } from './broadcasts.js';
 import { sendEmail } from '../integrations/email.js';
 
 export async function enqueueEmail(connection, { eventKey, to, subject, text }) {
@@ -39,13 +40,18 @@ export async function drainEmailOutbox({ limit = 20 } = {}) {
         [candidate.id],
       );
       if (!claimed.affectedRows) { await connection.rollback(); continue; }
-    const [[row]] = await connection.execute('SELECT id,event_key,recipient_email,subject,text_body,attempts FROM email_outbox WHERE id=?', [candidate.id]);
+      const [[row]] = await connection.execute('SELECT id,event_key,recipient_email,subject,text_body,attempts FROM email_outbox WHERE id=?', [candidate.id]);
       await connection.commit();
       message = row;
     } catch (error) { await connection.rollback(); throw error; }
     finally { connection.release(); }
 
     try {
+      if (!await currentBroadcastAddress(pool, message)) {
+        await pool.execute("UPDATE email_outbox SET status='failed', locked_at=NULL, last_error='RECIPIENT_CHANGED' WHERE id=? AND status='sending'", [message.id]);
+        failed += 1;
+        continue;
+      }
       await sendEmail({ to: message.recipient_email, subject: message.subject, text: message.text_body, idempotencyKey: message.event_key });
       await pool.execute("UPDATE email_outbox SET status='sent', sent_at=UTC_TIMESTAMP(), locked_at=NULL, last_error=NULL WHERE id=? AND status='sending'", [message.id]);
       sent += 1;

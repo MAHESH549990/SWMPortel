@@ -112,6 +112,12 @@ Routes are same-origin under `/api/v1`. Uploads and downloads can be binary. For
 | POST | `/api/v1/driver/pickups/{pickupId}/photo` | Assigned driver + CSRF | Upload one JPEG, PNG or WebP pickup photo (5 MB max); development-only private local storage with signature validation and SHA-256 |
 | POST | `/api/v1/driver/pickups/{pickupId}/submit` | Assigned driver + CSRF | Submit actual per-source weights and one-time foreground GPS; stale, inaccurate, out-of-geofence and weight-variance cases are marked for exception review |
 | GET | `/api/v1/evidence-files/{id}` | Admin or scoped MRF supervisor | Download authorized private MRF evidence |
+| GET | `/api/v1/admin/broadcast` | Admin | Search active client accounts for a notice |
+| POST | `/api/v1/admin/broadcast/preview` | Admin + CSRF | Check notice eligibility and obtain a five-minute signed preview |
+| POST | `/api/v1/admin/broadcast/send` | Admin + CSRF | Confirm a reviewed notice once and record the portal posts and queued emails |
+| GET | `/api/v1/admin/broadcast/history` | Admin | List confirmed notices and channel counts |
+| GET | `/api/v1/admin/broadcast/history/{id}` | Admin | Check individual posting, read, queue, provider acceptance and failure states |
+| PATCH | `/api/v1/notifications/me/notice-email` | Client + CSRF | Set optional email consent for the signed-in client |
 | GET | `/api/v1/notifications/me` | Signed in | Read the current user’s latest 50 notifications and unread count |
 | PATCH | `/api/v1/notifications/me/{id}/read` | Signed in + CSRF | Mark one owned notification as read |
 | PATCH | `/api/v1/notifications/me/read-all` | Signed in + CSRF | Mark the current user’s unread notifications as read |

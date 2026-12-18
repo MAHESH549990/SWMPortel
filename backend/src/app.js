@@ -10,6 +10,7 @@ import { env } from './config/env.js';
 import { pool } from './db/pool.js';
 import { MySqlSessionStore } from './db/session-store.js';
 import authRoutes from './routes/auth.js';
+import adminBroadcastRoutes from './routes/admin-broadcast.js';
 import adminRoutes from './routes/admin.js';
 import profileRoutes from './routes/profiles.js';
 import wasteDisclosureRoutes from './routes/waste-disclosures.js';
@@ -215,6 +216,7 @@ export function createApp() {
   // The MRF router authorizes both admins and scoped supervisors. Mount
   // it before the admin-only catch-all so its scope checks can run.
   app.use('/api/v1/admin/mrf', adminMrfRoutes);
+  app.use('/api/v1/admin/broadcast', adminBroadcastRoutes);
   app.use('/api/v1/admin', adminRoutes);
   app.use('/api/v1/admin/insights', adminInsightsRoutes);
   app.use('/api/v1/admin/staff-access', adminAccessRoutes);

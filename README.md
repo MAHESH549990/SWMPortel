@@ -83,6 +83,8 @@ The automated suite covers liveness, readiness migration gates, CSRF and role mi
 
 ## Operator documentation
 
+- [Project status by phase and release checklist](docs/operations/remaining-work.md)
+- [Client notices and delivery history](docs/operations/client-notices.md)
 - [Role-based user guide](docs/operations/user-guide.md)
 - [Hosting and service cost planning](docs/operations/cost-planning.md)
 - [Operations runbook](docs/operations/runbook.md)

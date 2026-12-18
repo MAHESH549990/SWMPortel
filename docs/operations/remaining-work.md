@@ -1,6 +1,23 @@
 # SWM Portal handover checklist
 
-Reviewed on 14 December 2026 against the owner's master requirements. The [acceptance report](../project-completion-status.md) records completed checks. The priorities below describe remaining work and the evidence needed to close it.
+Reviewed on 18 December 2026 against the owner's master requirements. The [acceptance report](../project-completion-status.md) records completed checks. The priorities below describe remaining work and the evidence needed to close it.
+
+## How much is left
+
+**The core workflow is ready for a demonstration. Organization handover is still pending.** The original report has nine phases, numbered 0 through 8. They vary in size. Counting every page or passing test as an equal share would overstate progress.
+
+| Report phase | Demonstrated or implemented | What remains |
+| --- | --- | --- |
+| 0–1 · Foundation | Node backend, application shell, signup, approval, login, sessions, migration scripts and readiness | Test the deployed configuration, session behavior and recovery plan on the release candidate |
+| 2 · Onboarding | Company review, stream approval, thresholds and configurable fields | Complete private attachment handling outside Form 5 and check field permissions |
+| 3 · Collection | Measurements, pickup assignment, photos, simulated GPS and pickup codes, bag custody and dispute review | Confirm physical bag and seal rules, real code delivery, signed phone apps and field tests |
+| 4 · Documents | Statutory documents, renewals, private proof, English OCR, calendar, evidence review and notices | Use real layouts, exercise cloud storage after deployment and prove scheduled delivery and retry |
+| 5 · Materials recovery | Receipt, processing, loss, rejection, correction, allocation, dispatch and recycler receipts | Agree transporter, recipient and invoice policy and review a real handover |
+| 6 · Reporting | Admin evidence, reports, audit history and scoped municipal totals | Extend scoped exports and exception reporting and reconcile printed and spreadsheet totals |
+| 7 · Integrations | Service adapters, alerts, browser updates and opt-in document advice | Verify live providers, background processing, permission coverage and approved AI scope |
+| 8 · Handover | Isolated five-role tests, cleanup checks and operating instructions | Rehearse backup restore, confirm release migration and permissions, approve cutover and verify the deployed revision |
+
+The seven checks below overlap the phases. Only the organization can confirm field policy, approve real recipients and sign off on launch. A verified sender, durable private storage and signed phone builds are the biggest external dependencies.
 
 ## Before an organization relies on the service
 
@@ -17,7 +34,7 @@ Reviewed on 14 December 2026 against the owner's master requirements. The [accep
 ## Remaining requirements from the report
 
 - **Documents and renewals.** [Renewal review](renewals.md) covers private applications and optional reminder pauses. [Document review](document-review.md) covers PDF text, English scan recognition and manual confirmation. Confirm the organization's policy and verify real document layouts, storage and performance on the intended devices.
-- **Communications.** Add an administrator recipient preview, selected or all eligible clients, explicit confirmation, private links and per-recipient delivery history. Keep optional channels disabled until approved.
+- **Communications.** [Client notices](client-notices.md) include preview, confirmation, client email preferences, signed-in links and per-recipient history. Verify delivery with an approved staging sender and consenting recipient. Keep optional external channels off until approved.
 - **Reports and compliance.** Extend client and municipal reporting within their assigned scopes. Show missing evidence, unverified vendor records, discrepancies, dispatch references and delivery failures. Check printed PDFs and spreadsheets against the same filtered totals. Validate any EBWGR rules and their sources with the organization before using them for advice.
 - **AI assistance.** Form 4 analysis has a provider adapter and mock tests. Real analysis, approved document handling, quotas and spending limits remain unverified. Keep human review mandatory. Optional assisted audit drafts and proposed custom fields need a preview and explicit confirmation.
 - **Permissions and usability.** Expand the authorization tests across every protected endpoint and private download. Complete permission changes, contact verification coverage, attachment rules for custom fields, browser error states, keyboard and touch interactions, upload progress and unsaved-change protection.

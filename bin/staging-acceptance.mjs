@@ -75,7 +75,7 @@ function session(bearer) {
     const headers = { ...extra };
     if (bearer) headers.authorization = 'Bearer ' + bearer;
     if (cookie) headers.cookie = cookie;
-    if (csrf) headers['x-csrf-token'] = csrf;
+    if (csrf && !('x-csrf-token' in headers)) headers['x-csrf-token'] = csrf;
     if (body && !Buffer.isBuffer(body)) {
       headers['content-type'] = 'application/json';
       body = JSON.stringify(body);
@@ -685,6 +685,71 @@ async function journey() {
   assert.equal(currentVerified.total,otherVerifiedIds.length);
   assert.deepEqual(currentVerified.records.map(r=>r.id),otherVerifiedIds);
   assert.deepEqual(await client(updatedPath+'/file'),png);
+  {
+    // Synthetic notices only. All mail goes through the .invalid interceptor.
+    const broadcast='admin/broadcast';
+    const preferences='notifications/me/notice-email';
+    const draft={audience:'selected',clientIds:[clientId],channel:'both',destination:'primary',
+      subject:'Synthetic collection reminder',body:'Check the next pickup date.',link:'pickups'};
+    for (const actor of [client,device,municipal,supervisor]) await actor(broadcast,'GET',undefined,403);
+    await admin(preferences,'PATCH',{enabled:true},403);
+    await client(preferences,'PATCH',{enabled:true,userId:clientId},422);
+    await admin(broadcast+'/preview','POST',draft,419,{'x-csrf-token':'invalid'});
+    assert.equal((await client('notifications/me')).noticeEmail,false);
+    await admin(broadcast+'/preview','POST',draft,422);
+    await client(preferences,'PATCH',{enabled:true});
+    const search=await admin(broadcast+'?q='+encodeURIComponent(account.email));
+    assert.equal(search.clients.length,1);
+    assert.equal(search.clients[0].primary,contact);
+    assert.equal(search.clients[0].optedIn,true);
+    const allPreview=await admin(broadcast+'/preview','POST',{...draft,audience:'all',clientIds:[],channel:'portal',destination:'account'});
+    assert.equal(allPreview.portalCount,unrelated?2:1);
+    const preview=await admin(broadcast+'/preview','POST',draft);
+    assert.deepEqual([preview.clients,preview.portalCount,preview.emailCount,preview.sample[0].to],[1,1,1,contact]);
+    const viewNotice=async()=> (await client('notifications/me')).notifications.find(row=>row.title===draft.subject);
+    assert.equal(await viewNotice(),undefined);
+    const send=(body,status=201)=>admin(broadcast+'/send','POST',body,status);
+    const confirmed={draft,ticket:preview.ticket,confirm:true};
+    await send({...confirmed,confirm:false},422);
+    await send({...confirmed,draft:{...draft,subject:'Changed after preview'}},409);
+    await client(preferences,'PATCH',{enabled:false});
+    await send(confirmed,409);
+    await client(preferences,'PATCH',{enabled:true});
+    const fresh={...confirmed,ticket:(await admin(broadcast+'/preview','POST',draft)).ticket};
+    const posted=await send(fresh);
+    await send(fresh,409);
+    const item=await viewNotice();
+    assert.equal(item.href,'/client/daily-waste-logs');
+    const readPath='notifications/me/'+item.id+'/read';
+    if (unrelated) {
+      assert.ok(!(await unrelated('notifications/me')).notifications.some(row=>row.title===draft.subject));
+      await unrelated(readPath,'PATCH',{},404);
+    }
+    const history=broadcast+'/history/';
+    assert.equal((await admin(broadcast+'/history')).notices.find(row=>row.id===posted.id)?.subject,draft.subject);
+    await client(history+posted.id,'GET',undefined,403);
+    const getDelivery=async id=>(await admin(history+id)).records[0];
+    const queued=await getDelivery(posted.id);
+    assert.deepEqual([queued.email,queued.portal,queued.address],['queued','posted',contact]);
+    await client(readPath,'PATCH',{});
+    await drainEmailOutbox({limit:50});
+    const accepted=await getDelivery(posted.id);
+    assert.deepEqual([accepted.email,accepted.portal],['accepted','read']);
+    const sent=messages.filter(row=>row.subject===draft.subject);
+    assert.equal(sent.length,1);
+    assert.deepEqual(sent[0].to,[contact]);
+    assert.ok(sent[0].text.includes('http://127.0.0.1/client/daily-waste-logs'));
+    const onlyEmail={...draft,channel:'email',destination:'account',subject:'Synthetic optional email'};
+    const lastPreview=await admin(broadcast+'/preview','POST',onlyEmail);
+    assert.equal(lastPreview.sample[0].to,account.email);
+    const revoked=await send({draft:onlyEmail,ticket:lastPreview.ticket,confirm:true});
+    await client(preferences,'PATCH',{enabled:false});
+    await drainEmailOutbox({limit:50});
+    const failed=await getDelivery(revoked.id);
+    assert.deepEqual([failed.portal,failed.email,failed.failure],[null,'failed','RECIPIENT_CHANGED']);
+    assert.ok(!messages.some(row=>row.subject===onlyEmail.subject));
+    console.log('Notices passed consent, replay, scope, queue, read, delivery and revocation checks');
+  }
   await device('auth/mobile/logout', 'POST', {});
   await liveSample(401);
   await admin('admin/users/' + clientId + '/status', 'PATCH', { status: 'disabled' });

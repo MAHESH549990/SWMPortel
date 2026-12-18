@@ -1825,6 +1825,10 @@
               "unread": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "noticeEmail": {
+                "type": "boolean",
+                "description": "Only returned to clients. Optional email notices default to off."
               }
             }
           }
@@ -10578,6 +10582,130 @@
             }
           }
         }
+      },
+      "NoticeDraft": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "type": "string",
+            "enum": [
+              "selected",
+              "all"
+            ]
+          },
+          "clientIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 500,
+            "uniqueItems": true
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "portal",
+              "email",
+              "both"
+            ]
+          },
+          "destination": {
+            "type": "string",
+            "enum": [
+              "account",
+              "primary"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "link": {
+            "type": "string",
+            "enum": [
+              "dashboard",
+              "documents",
+              "profile",
+              "pickups",
+              "evidence",
+              "disclosures"
+            ]
+          }
+        },
+        "required": [
+          "audience",
+          "clientIds",
+          "channel",
+          "destination",
+          "subject",
+          "body",
+          "link"
+        ],
+        "description": "Supply client IDs for selected audiences and an empty array for all active clients. Portal-only notices use account. Email requires consent and verification."
+      },
+      "NoticeTicket": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expires": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Unix time in milliseconds"
+          },
+          "signature": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        },
+        "required": [
+          "id",
+          "expires",
+          "signature"
+        ]
+      },
+      "NoticeConfirmation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ticket": {
+            "$ref": "#/components/schemas/NoticeTicket"
+          },
+          "confirm": {
+            "const": true
+          },
+          "draft": {
+            "$ref": "#/components/schemas/NoticeDraft"
+          }
+        },
+        "required": [
+          "ticket",
+          "confirm",
+          "draft"
+        ]
+      },
+      "NoticePreference": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
       }
     }
   },
@@ -19648,6 +19776,774 @@
           },
           "422": {
             "description": "Invalid page or missing confirmation."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/broadcast": {
+      "get": {
+        "operationId": "get_api_v1_admin_broadcast",
+        "summary": "Search active client accounts for a notice",
+        "description": "Access: Admin.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "hasMore": {
+                          "type": "boolean"
+                        },
+                        "emailEnabled": {
+                          "type": "boolean"
+                        },
+                        "clients": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "email": {
+                                "type": "string"
+                              },
+                              "verified": {
+                                "type": "boolean"
+                              },
+                              "primary": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "optedIn": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "email",
+                              "verified",
+                              "primary",
+                              "optedIn"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "hasMore",
+                        "emailEnabled",
+                        "clients"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Role denied."
+          },
+          "422": {
+            "description": "Invalid input or no eligible recipients."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/broadcast/preview": {
+      "post": {
+        "operationId": "post_api_v1_admin_broadcast_preview",
+        "summary": "Check notice eligibility and obtain a five-minute signed preview",
+        "description": "Access: Admin + CSRF.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "clients": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "portalCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "emailCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "excluded": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "ticket": {
+                          "$ref": "#/components/schemas/NoticeTicket"
+                        },
+                        "href": {
+                          "type": "string"
+                        },
+                        "sample": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "to"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "clients",
+                        "portalCount",
+                        "emailCount",
+                        "excluded",
+                        "ticket",
+                        "href",
+                        "sample"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Role denied."
+          },
+          "409": {
+            "description": "Preview expired, changed or already confirmed."
+          },
+          "419": {
+            "description": "CSRF check failed."
+          },
+          "422": {
+            "description": "Invalid input or no eligible recipients."
+          },
+          "429": {
+            "description": "Too many requests."
+          },
+          "503": {
+            "description": "Email delivery disabled."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/broadcast/send": {
+      "post": {
+        "operationId": "post_api_v1_admin_broadcast_send",
+        "summary": "Confirm a reviewed notice once and record the portal posts and queued emails",
+        "description": "Access: Admin + CSRF.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeConfirmation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "clients": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "portalCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "emailCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "excluded": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "clients",
+                        "portalCount",
+                        "emailCount",
+                        "excluded",
+                        "id"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Role denied."
+          },
+          "409": {
+            "description": "Preview expired, changed or already confirmed."
+          },
+          "419": {
+            "description": "CSRF check failed."
+          },
+          "422": {
+            "description": "Invalid input or no eligible recipients."
+          },
+          "429": {
+            "description": "Too many requests."
+          },
+          "503": {
+            "description": "Email delivery disabled."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/broadcast/history": {
+      "get": {
+        "operationId": "get_api_v1_admin_broadcast_history",
+        "summary": "List confirmed notices and channel counts",
+        "description": "Access: Admin.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "hasMore": {
+                          "type": "boolean"
+                        },
+                        "notices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "clients": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "portalCount": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "emailCount": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "excluded": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "subject": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "sender": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "channel": {
+                                "type": "string",
+                                "enum": [
+                                  "portal",
+                                  "email",
+                                  "both"
+                                ]
+                              },
+                              "destination": {
+                                "type": "string",
+                                "enum": [
+                                  "account",
+                                  "primary"
+                                ]
+                              },
+                              "scope": {
+                                "type": "string",
+                                "enum": [
+                                  "selected",
+                                  "all"
+                                ]
+                              },
+                              "link": {
+                                "type": "string",
+                                "enum": [
+                                  "dashboard",
+                                  "documents",
+                                  "profile",
+                                  "pickups",
+                                  "evidence",
+                                  "disclosures"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "clients",
+                              "portalCount",
+                              "emailCount",
+                              "excluded",
+                              "id",
+                              "subject",
+                              "sender",
+                              "createdAt",
+                              "channel",
+                              "destination",
+                              "scope",
+                              "link"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "hasMore",
+                        "notices"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Role denied."
+          },
+          "422": {
+            "description": "Invalid input or no eligible recipients."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/broadcast/history/{id}": {
+      "get": {
+        "operationId": "get_api_v1_admin_broadcast_history_id",
+        "summary": "Check individual posting, read, queue, provider acceptance and failure states",
+        "description": "Access: Admin.",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "hasMore": {
+                          "type": "boolean"
+                        },
+                        "subject": {
+                          "type": "string"
+                        },
+                        "records": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "portal": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "readAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "address": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "email": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "attempts": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "acceptedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "failure": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "portal",
+                              "readAt",
+                              "address",
+                              "email",
+                              "attempts",
+                              "acceptedAt",
+                              "failure"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "hasMore",
+                        "records"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Role denied."
+          },
+          "404": {
+            "description": "No records on this page."
+          },
+          "422": {
+            "description": "Invalid input or no eligible recipients."
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/me/notice-email": {
+      "patch": {
+        "operationId": "patch_api_v1_notifications_me_notice-email",
+        "summary": "Set optional email consent for the signed-in client",
+        "description": "Access: Client + CSRF.",
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Obtain from GET /api/v1/auth/csrf or the login response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticePreference"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "noticeEmail": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "noticeEmail"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Role denied."
+          },
+          "419": {
+            "description": "CSRF check failed."
+          },
+          "422": {
+            "description": "Invalid input or no eligible recipients."
+          },
+          "429": {
+            "description": "Too many requests."
           }
         }
       }

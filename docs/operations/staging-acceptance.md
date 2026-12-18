@@ -24,6 +24,8 @@ The first pickup uses two labelled bags totalling 10 kg. The suite checks stock,
 
 Recipient tests cover proof downloads, rejection, expiry, missing approvals, revocation, mismatched recycler identity, duplicate requests and evidence access. The disposable MySQL run also allocates a 7 kg load across two directly attributable clients and a processed lot. The browser run records a 0.5 kg dispatch after an administrator submits, downloads and approves a synthetic file. All files use test contents.
 
+The [client notice](client-notices.md) checks use only synthetic recipients. They cover role and CSRF checks, altered and replayed confirmations, email eligibility, account preferences, a read receipt and withdrawn permission while a message is queued. The local MySQL test also checks two concurrent confirmations of one preview and a disabled mail service. Browser checks cover editing a preview, confirming a portal post, reading delivery history and toggling client email consent.
+
 The main journey uses a single database connection with an outer transaction and per-request savepoints. It rolls back on success or failure and checks for leftover fixture accounts. Auto-increment sequences may advance. Private files go to a temporary directory and email delivery is simulated in memory. No messages are sent. The run does not exercise concurrent database transactions, cloud storage durability, real provider delivery, AI requests or native phone permissions.
 
 Before release, verify real delivery to an approved test mailbox, private object retrieval after a redeploy, a backup restore, and a signed app on both phone platforms. A successful `/ready` is only a schema and connectivity check.

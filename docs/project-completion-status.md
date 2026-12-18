@@ -4,6 +4,12 @@ This document tracks implementation of the owner-supplied master requirements. A
 
 The [remaining work checklist](operations/remaining-work.md) separates code gaps, release checks and recommended additions. A green readiness response does not establish full acceptance.
 
+## Client notices on 2026-12-18
+
+- [Client notices](operations/client-notices.md) cover individual or all active clients, exact-recipient previews, expiring confirmations, approved portal links, optional email consent, delivery history and address checks on retry. Portal delivery remains available with email off. The API contract covers 120 paths and 131 operations.
+- Node 24 passed 99 tests and a Vite build. Disposable MySQL ran 374 HTTP checks with 138 browser viewport checks. Two authenticated confirmations of one notice posted once. The disabled provider test returned 503 and the simulated provider tests covered read status and consent withdrawal. All 45 tables were checked after rollback. The disposable instance was removed.
+- Render health and readiness returned HTTP 200. The GitHub main revision at the time of this check was `99497c2`, with readiness checks through migration 017. The live database metadata check found the two tables from 018 and no `statutory_renewals` table. Review and apply 019 under the release plan before deploying this branch. No production data or deployment was changed.
+
 ## Private document preview on 2026-12-18
 
 - [Document review](operations/document-review.md) now includes page navigation, PDF extraction, English OCR on the user's device, private text revisions and a manual-review hold. Approvals require a human check of the original validity dates. The contract includes 114 paths and 125 operations.

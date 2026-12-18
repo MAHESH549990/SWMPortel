@@ -189,6 +189,18 @@ async function run() {
       return call;
     }
     const first = await login(), second = await login();
+    const sampleNotice={audience:'all',clientIds:[],channel:'email',destination:'account',
+      subject:'Disabled provider',body:'Synthetic test',link:'dashboard'};
+    assert.equal(await first('admin/broadcast/preview','POST',sampleNotice,503),'EMAIL_DISABLED');
+    const draft={...sampleNotice,channel:'portal'};
+    const {ticket}=await first('admin/broadcast/preview','POST',draft);
+    const confirm=api=>api('admin/broadcast/send','POST',{draft,ticket,confirm:true},[201,409]);
+    const notices=await Promise.all([confirm(first),confirm(second)]);
+    assert.equal(notices.filter(value=>value?.portalCount===1).length,1);
+    assert.ok(notices.includes('NOTICE_DUPLICATE'));
+    const [[totals]]=await db.query("SELECT COUNT(*) AS n FROM notifications WHERE event_key LIKE 'broadcast:%'");
+    assert.equal(Number(totals.n),1);
+    console.log('Independent admin submissions of the same notice posted once. Disabled email returned 503');
     const clientEmail='packing@example.invalid', clientPass=secret();
     await db.execute('UPDATE users SET password_hash=? WHERE id=?',[await hashPassword(clientPass),user.insertId]);
     const [profile] = await db.execute("INSERT INTO client_profiles(client_user_id,company_name,onboarding_status) VALUES (?,'Sample','approved')",[user.insertId]);

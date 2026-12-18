@@ -65,6 +65,47 @@ export async function checkPortal(origin, accounts, sampleLabels = [], dispatchF
         await page.waitForLoadState('networkidle');
         await page.locator('h1').first().waitFor();
         assert.equal(new URL(page.url()).pathname, path);
+        if (path==='/admin/compliance') {
+          const notices=page.locator('.client-notices');
+          await notices.locator('summary').first().click();
+          await notices.getByLabel('Client name or email').fill(accounts.client.email);
+          await notices.getByRole('button',{name:'Search',exact:true}).click();
+          await notices.locator('.notice-client-list .notice-check').filter({hasText:accounts.client.email}).getByRole('checkbox').check();
+          const title='Synthetic portal notice';
+          await notices.getByLabel('Subject',{exact:true}).fill(title);
+          await notices.getByRole('textbox',{name:'Message',exact:true}).fill('Review your dashboard.');
+          await notices.getByRole('button',{name:'Preview notice'}).click();
+          const send=notices.getByRole('button',{name:'Send notice'});
+          await send.waitFor();
+          assert.ok(await send.isDisabled());
+          await notices.getByText('View recipients',{exact:true}).click();
+          await notices.getByText('Staging client · Portal only',{exact:true}).waitFor();
+          await checkLayout(page,'admin notice preview');
+          await notices.getByLabel('I confirm the message and recipients.').check();
+          await notices.getByRole('textbox',{name:'Message',exact:true}).fill('Check your dashboard.');
+          assert.equal(await send.count(),0);
+          await notices.getByRole('button',{name:'Preview notice'}).click();
+          await notices.getByLabel('I confirm the message and recipients.').check();
+          await send.click();
+          await notices.getByText('1 posted in the portal',{exact:true}).waitFor();
+          await notices.locator('.notice-history-button').filter({hasText:title}).click();
+          await notices.getByText('Portal · posted',{exact:true}).waitFor();
+          await checkLayout(page,'admin delivery history');
+        }
+        if (path==='/dashboard' && role==='client') {
+          await page.locator('.notification-trigger').click();
+          const opt=page.getByRole('checkbox',{name:/Optional email notices/});
+          for (const enabled of [true,false]) {
+            const saved=page.waitForResponse(response=>response.url().endsWith('/notifications/me/notice-email'));
+            await opt.click();
+            assert.equal((await saved).status(),200);
+            await page.waitForFunction(()=>document.querySelector('.notice-preference input')?.disabled===false);
+            assert.equal(await opt.isChecked(),enabled);
+          }
+          await page.getByText('Synthetic portal notice',{exact:true}).waitFor();
+          await checkLayout(page,'client notice inbox');
+          await page.locator('.notification-trigger').click();
+        }
         if (path === '/admin/pickup-tracking' || role === 'supervisor') {
           await page.locator('.position-map .leaflet-overlay-pane path').first().waitFor();
           await page.getByRole('button', { name: 'Fit pickup area' }).click();
@@ -196,6 +237,9 @@ export async function checkPortal(origin, accounts, sampleLabels = [], dispatchF
     for (const problem of problems) console.error(problem);
     assert.equal(problems.length, 0, 'Browser layout, page or request failure');
     console.log(layouts + ' viewport checks passed');
+  } catch (error) {
+    if (error.name==='TimeoutError') console.error('Synthetic browser step timed out',error.message.split('\n').slice(0,4).join(' ').replace(/\b\S+@example\.invalid/g,'[synthetic]'));
+    throw error;
   } finally {
     await browser.close();
   }

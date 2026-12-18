@@ -1,4 +1,5 @@
 import { PackingFields, SelectBags, BagScanner, BagIssue, ReceiveBags, toGrams } from './BagControls.jsx';
+import AdminBroadcast from './AdminBroadcast.jsx';
 import DocumentCalendar from './DocumentCalendar.jsx';
 import DocumentPreview from './DocumentPreview.jsx';
 import DispatchRegister from './DispatchRegister.jsx';
@@ -213,6 +214,17 @@ function Avatar({ name }) {
 
 function NotificationsCenter() {
   const navigate = useNavigate();
+  const [noticeEmail,setNoticeEmail]=useState();
+  const [savingEmail,setSavingEmail]=useState(false);
+  async function changePreference(enabled) {
+    const previous=noticeEmail;
+    setNoticeEmail(enabled); setSavingEmail(true); setError('');
+    try {
+      const {data}=await apiMutate('/api/v1/notifications/me/notice-email','PATCH',{enabled});
+      setNoticeEmail(data.noticeEmail);
+    } catch (caught) { setNoticeEmail(previous); setError(caught.message); }
+    finally { setSavingEmail(false); }
+  }
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [unread, setUnread] = useState(0);
@@ -220,7 +232,7 @@ function NotificationsCenter() {
   const [error, setError] = useState('');
   async function load() {
     setLoading(true); setError('');
-    try { const result = (await apiGet('/api/v1/notifications/me')).data; setItems(result.notifications || []); setUnread(Number(result.unread || 0)); }
+    try { const result = (await apiGet('/api/v1/notifications/me')).data; setNoticeEmail(result.noticeEmail); setItems(result.notifications || []); setUnread(Number(result.unread || 0)); }
     catch (caught) { setError(caught.message || 'Notifications could not be loaded.'); }
     finally { setLoading(false); }
   }
@@ -238,9 +250,13 @@ function NotificationsCenter() {
     if (href) { setOpen(false); navigate(href); }
   }
   return <div className="notification-center">
-    <button className="notification-trigger" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={open} onClick={() => { const next = !open; setOpen(next); if (next) load(); }}><Icon name="bell" size={16}/>{unread > 0 && <span className="notification-count">{unread > 99 ? '99+' : unread}</span>}</button>
+    <button className="notification-trigger" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={open} onClick={() => { const next = !open; setOpen(next); if (next && !savingEmail) load(); }}><Icon name="bell" size={16}/>{unread > 0 && <span className="notification-count">{unread > 99 ? '99+' : unread}</span>}</button>
     {open && <section className="notification-popover" aria-label="Notifications"><header><div><span className="eyebrow">WORKSPACE UPDATES</span><h2>Notifications</h2></div><button className="text-link" onClick={markAllRead} disabled={!unread}>Mark all read</button></header>
       {error && <p className="notification-error" role="alert">{error}</p>}
+      {typeof noticeEmail==='boolean' && <label className="notice-check notice-preference">
+        <input type="checkbox" checked={noticeEmail} disabled={loading || savingEmail} onChange={e=>changePreference(e.target.checked)}/>
+        <span>Optional email notices{savingEmail && <small role="status">Saving…</small>}<small>Allow admin notices to the verified account or approved primary contact. Pickup codes and security messages stay separate.</small></span>
+      </label>}
       {loading ? <p className="notification-empty">Loading updates…</p> : items.length ? <ul>{items.map((item) => <li key={item.id}><button className={`notification-item ${item.read_at ? '' : 'notification-unread'}`} onClick={() => openItem(item)}><span className={`notification-severity severity-${item.severity || 'info'}`}/><span><b>{item.title}</b><small>{item.message}</small><time>{new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(item.created_at))}</time></span></button></li>)}</ul> : !error && <p className="notification-empty">No notifications yet.</p>}
     </section>}
   </div>;
@@ -754,6 +770,7 @@ function AdminCompliancePage() {
       <span>{delivery.queued} queued · {delivery.sending} sending · {delivery.failed} failed</span>
       {!delivery.enabled && <span>Configure a verified sender and a Resend sending key on the server. Account verification and recovery are unavailable.{delivery.codeRequired && ' Pickup confirmation also requires email.'}</span>}
     </aside>}
+    <AdminBroadcast/>
     <section className="statutory-admin-section"><div className="waste-toolbar"><div><span className="eyebrow">ALERT RULES</span><h2>Configure compliance checks</h2><p>Disabled rules are saved without sending client notifications. Use “all” to include every document type or waste stream.</p></div><span className="status-pill status-active">{rules.filter((rule) => rule.enabled).length} enabled</span></div>
       <form className="insight-filters compliance-rule-form" onSubmit={saveRule}>
         <label className="profile-field"><span>Rule key</span><input required minLength="3" maxLength="64" pattern="[a-z][a-z0-9_-]{2,63}" value={form.ruleKey} onChange={(event) => setForm({ ...form, ruleKey: event.target.value })}/></label>
