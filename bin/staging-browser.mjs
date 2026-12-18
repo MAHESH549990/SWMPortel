@@ -119,7 +119,32 @@ export async function checkPortal(origin, accounts, sampleLabels = [], dispatchF
           await checkLayout(page,role+' selected expiry date');
           await calendar.getByLabel('Show approved records').selectOption('renewal');
           await calendar.getByText('Current certificate',{exact:true}).waitFor();
-          await calendar.getByRole('link',{name:'Download'}).waitFor();
+          const approved=calendar.locator('article').filter({hasText:'Current certificate'});
+          await approved.getByRole('link',{name:'Download',exact:true}).waitFor();
+          await approved.getByRole('button',{name:'View renewal proof'}).click();
+          await approved.getByRole('link',{name:'Proof #2'}).waitFor();
+          await checkLayout(page,role+' renewal history');
+          await calendar.getByLabel('Show approved records').selectOption('undated');
+          const proof=calendar.locator('article').filter({hasText:'Undated permit'});
+          if (role==='admin') {
+            await proof.getByRole('button',{name:'Review renewal proof'}).click();
+            const [download]=await Promise.all([page.waitForEvent('download'),proof.getByRole('link',{name:'Proof #1'}).click()]);
+            assert.equal(await download.failure(),null);
+            await proof.getByLabel('I checked the latest proof').check();
+            await proof.getByLabel('Review decision').selectOption('verified');
+            assert.equal(await proof.getByLabel('Pause new expiry').isChecked(),false);
+            await checkLayout(page,'admin renewal review');
+            await proof.getByLabel('Review decision').selectOption('rejected');
+            await proof.getByLabel('Reason shown').fill('Attach the signed receipt');
+            await proof.getByRole('button',{name:'Save review'}).click();
+            await proof.getByText(/Proof returned · Attach/).waitFor();
+          } else {
+            await proof.getByRole('button',{name:'View renewal proof'}).click();
+            await proof.locator('input[type=file]').setInputFiles({name:'signed.png',mimeType:'image/png',buffer:dispatchFixture.png});
+            await checkLayout(page,'client proof upload');
+            await proof.getByRole('button',{name:'Submit proof'}).click();
+            await proof.getByText('Renewal proof awaiting review').waitFor();
+          }
         }
         if (path.endsWith('/bags')) {
           await page.getByRole('button', {name:'View stamps'}).last().click();

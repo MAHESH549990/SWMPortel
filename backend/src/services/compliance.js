@@ -12,6 +12,8 @@ async function findDocumentAlerts(today, rules) {
        d.id AS sourceId, d.client_user_id AS clientId, u.name AS clientName,
        u.email AS clientEmail, d.document_type AS documentType,
        d.document_name AS documentName, d.valid_until AS validUntil,
+       EXISTS (SELECT 1 FROM statutory_renewals sr WHERE sr.document_id=d.id
+         AND sr.status='verified' AND sr.pause_reminders=1) AS remindersPaused,
        DATEDIFF(d.valid_until, ?) AS daysRemaining
      FROM alert_rules r
      JOIN client_statutory_documents d ON d.status='approved'
@@ -36,6 +38,7 @@ async function findDocumentAlerts(today, rules) {
       title: expiry.daysRemaining < 0 ? 'Statutory document expired' : expiry.daysRemaining === 0 ? 'Statutory document expires today' : 'Statutory document renewal due',
       message: `${row.documentName} (${row.documentType}) ${dueLabel}. Valid until ${dateOnly(row.validUntil)}.`,
       validUntil: dateOnly(row.validUntil), daysRemaining: expiry.daysRemaining,
+      remindersPaused: Boolean(Number(row.remindersPaused)),
       repeatEveryDays: row.repeatEveryDays,
     };
   }).filter(Boolean);
@@ -206,6 +209,8 @@ export async function runComplianceReminders({ actorId = null, requestId, now = 
     await connection.beginTransaction();
     let notificationsCreated = 0;
     for (const finding of findings) {
+      // Verified applications may pause new notices. Keep the actual expiry visible.
+      if (finding.remindersPaused) continue;
       const recipients = finding.recipients || [{ userId: finding.clientId, role: 'client', name: finding.clientName, email: finding.clientEmail }];
       for (const recipient of recipients) {
         const eventKey = finding.recipients

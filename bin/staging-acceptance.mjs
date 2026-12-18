@@ -475,6 +475,55 @@ async function journey() {
   assert.equal(alerts.length,1);
   assert.equal(alerts[0].sourceId,renewal.id);
   assert.equal(alerts[0].daysRemaining,0);
+  assert.equal(alerts[0].remindersPaused,false);
+  const renewalPath='document-renewals/'+renewal.id;
+  const asPng={'content-type':'image/png'};
+  const sendProof=()=>client(renewalPath,'POST',png,201,asPng);
+  const checkExpiry=async()=> (await admin('admin/compliance/findings')).findings.find(f=>f.ruleKey==='staging_expiry');
+  await client('document-renewals/'+doc.id,'POST',png,409,asPng);
+  await client(renewalPath,'POST',png.subarray(0,9),422,asPng);
+  await admin(renewalPath,'POST',png,403,asPng);
+  const initial=await sendProof();
+  const attemptPath=renewalPath+'/'+initial.id;
+  await client(renewalPath,'POST',png,409,asPng);
+  assert.equal((await admin(calendar+'?view=pending')).records[0].renewalId,initial.id);
+  assert.equal((await checkExpiry()).remindersPaused,false);
+  assert.deepEqual(await admin(attemptPath+'/file'),png);
+  await supervisor(attemptPath+'/file','GET',undefined,403);
+  await municipal(attemptPath+'/file','GET',undefined,403);
+  await client('document-renewals/'+doc.id+'/'+initial.id+'/file','GET',undefined,404);
+  if (unrelated) {
+    await unrelated(renewalPath,'POST',png,404,asPng);
+    await unrelated(renewalPath,'GET',undefined,404);
+    await unrelated(attemptPath+'/file','GET',undefined,404);
+  }
+  const verifyApplication={decision:'verified',remarks:'Application copy checked',pauseReminders:true,checkedProof:true};
+  const rejectProof={...verifyApplication,decision:'rejected',remarks:'Provide complete application',pauseReminders:false};
+  await client(attemptPath+'/review','PATCH',verifyApplication,403);
+  await admin(attemptPath+'/review','PATCH',{...rejectProof,pauseReminders:true},422);
+  await admin(attemptPath+'/review','PATCH',{...verifyApplication,checkedProof:false},422);
+  await admin(attemptPath+'/review','PATCH',rejectProof);
+  assert.equal((await checkExpiry()).remindersPaused,false);
+  const revised=await sendProof();
+  assert.equal(revised.attempt,2);
+  await admin(attemptPath+'/review','PATCH',verifyApplication,409);
+  const updatedPath=renewalPath+'/'+revised.id;
+  await db.execute('UPDATE statutory_renewals SET byte_size=byte_size+1 WHERE id=?',[revised.id]);
+  await admin(updatedPath+'/file','GET',undefined,409);
+  await admin(updatedPath+'/review','PATCH',verifyApplication,409);
+  await db.execute('UPDATE statutory_renewals SET byte_size=byte_size-1 WHERE id=?',[revised.id]);
+  assert.deepEqual(await admin(updatedPath+'/file'),png);
+  await admin(updatedPath+'/review','PATCH',verifyApplication);
+  await admin(updatedPath+'/review','PATCH',verifyApplication,409);
+  assert.equal((await admin(calendar+'?view=pending')).total,0);
+  const verifiedProof=(await client(calendar+'?view=verified')).records[0];
+  assert.equal(verifiedProof.due,today);
+  assert.equal(verifiedProof.remindersPaused,true);
+  assert.equal((await admin(calendar)).days[today],1);
+  assert.equal((await checkExpiry()).remindersPaused,true);
+  assert.deepEqual((await client(renewalPath)).map(r=>r.status),['verified','rejected']);
+  assert.deepEqual(await client(attemptPath+'/file'),png);
+  console.log('Private renewal evidence, corrected attempts, review scope, integrity and unchanged expiry passed');
   console.log('Calendar scopes, day boundaries, current approval, due notice and historical evidence passed');
   const form = 'clients/me/documentary-evidence';
   const { id } = await client(form, 'POST', { categoryId, evidenceDate: today, quantityKg: '10', dailyWasteLogId: dailyLogId,
@@ -494,6 +543,9 @@ async function journey() {
   }
   await admin('admin/compliance/run', 'POST', {});
   assert.equal((await admin('admin/compliance/run', 'POST', {})).skipped, true);
+  const [[pausedCount]]=await db.execute('SELECT COUNT(*) AS n FROM notifications WHERE event_key LIKE ?',
+    ['compliance:r'+alerts[0].ruleId+':statutory_document:'+renewal.id+':%']);
+  assert.equal(Number(pausedCount.n),0);
   await client('notifications/me');
   assert.equal((await pendingFindings()).length, 0, 'confirmed pickup must clear the threshold');
   const additionalLogs = [];
@@ -558,8 +610,15 @@ async function journey() {
   await supervisor(correctPath,'PATCH',{decision:'reviewed'},409);
   await supervisor(correctPath,'PATCH',{decision:'reviewed',revision},200);
   console.log('Archive, original and replacement, stale review rejection and corrected pickup checks passed');
+  const otherVerifiedIds=[];
   if (browserChecks) {
     const { checkPortal } = await import('./staging-browser.mjs');
+    const pendingDoc=await client('clients/me/statutory-documents','POST',png,201,metadata({
+      documentType:'Trial permit',documentName:'Undated permit',validFrom:today,validUntil:null,
+    }));
+    await admin('admin/documents/'+pendingDoc.id+'/review','PATCH',approved);
+    const uiProof='document-renewals/'+pendingDoc.id;
+    await client(uiProof,'POST',png,201,asPng);
     await admin('bags/stock', 'POST', { ...issue,quantity:0,action:'enabled', reference:randomUUID() });
     const thirdLog = await client(logPath, 'POST', makeLog([6,4]));
     const bagsToCheck = (await client(register)).bags.filter(b => Number(b.log_id) === thirdLog.id);
@@ -568,11 +627,25 @@ async function journey() {
     }]});
     await admin('admin/pickups/' + third.id + '/assign','PATCH',assign);
     await checkPortal(origin, logins, bagsToCheck.map(b => b.label_code), {facilityId,categoryId,today,png});
+    const history=await admin(uiProof);
+    assert.deepEqual(history.map(r=>r.status),['pending','rejected']);
+    await admin(uiProof+'/'+history[0].id+'/review','PATCH',{...verifyApplication,pauseReminders:false});
+    assert.equal((await client(uiProof))[0].paused,false);
+    otherVerifiedIds.push(pendingDoc.id);
     const [load] = (await admin(vendors + '/' + facilityId)).dispatches;
     assert.equal(load.pcbNumber,'UI-PROOF');
     assert.equal(Number(load.kg),0.5);
     assert.deepEqual(await inspect(admin,load.proofFileId),png);
   }
+  const nextVersion=await client('clients/me/statutory-documents','POST',png,201,metadata({
+    documentType:'CTO',documentName:'Replacement certificate',validFrom:today,validUntil:today,
+  }));
+  await admin('admin/documents/'+nextVersion.id+'/review','PATCH',approved);
+  assert.equal((await checkExpiry()).remindersPaused,false);
+  const currentVerified=await client(calendar+'?view=verified');
+  assert.equal(currentVerified.total,otherVerifiedIds.length);
+  assert.deepEqual(currentVerified.records.map(r=>r.id),otherVerifiedIds);
+  assert.deepEqual(await client(updatedPath+'/file'),png);
   await device('auth/mobile/logout', 'POST', {});
   await liveSample(401);
   await admin('admin/users/' + clientId + '/status', 'PATCH', { status: 'disabled' });

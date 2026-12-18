@@ -78,7 +78,7 @@ try {
     phase = file;
     await db.query(await readFile(file,'utf8'));
   }
-  for (const file of migrations.filter(f => /^01[678]_/.test(f))) {
+  for (const file of migrations.filter(f => /^01[6789]_/.test(f))) {
     phase = 'partial migration replay ' + file;
     await db.query(await readFile('database/migrations/'+file,'utf8'));
   }

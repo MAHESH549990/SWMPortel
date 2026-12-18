@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { apiGet } from './api.js';
+import RenewalProof from './RenewalProof.jsx';
 import './document-calendar.css';
 
 const options = {
   month:'This month', expired:'Overdue', expiring:'Due within 90 days',
-  renewal:'Renewal reported', undated:'No expiry date',
+  renewal:'All renewal applications', pending:'Proof awaiting review', verified:'Verified applications', undated:'No expiry date',
 };
 const format = (date,options) => new Intl.DateTimeFormat('en-IN',{...options,timeZone:'UTC'}).format(new Date(date+'T00:00:00Z'));
 const fullDate = date => format(date,{day:'numeric',month:'short',year:'numeric'});
@@ -18,6 +19,7 @@ function CalendarBody({admin}) {
   const [query,setQuery]=useState({view:'month',page:1});
   const [result,setResult]=useState(null);
   const [error,setError]=useState('');
+  const [notice,setNotice]=useState('');
   useEffect(()=>{
     let ignore=false;
     setError(''); setResult(null);
@@ -40,6 +42,7 @@ function CalendarBody({admin}) {
       </label>
       <button type="button" className="text-button" onClick={()=>setQuery({view:'month',page:1})}>Today</button>
     </div>
+    {notice && <p role="status">{notice} <button type="button" className="text-button" onClick={()=>setNotice('')}>Dismiss</button></p>}
     {error ? <p role="alert">{error} <button type="button" onClick={()=>setQuery({...query})}>Retry</button></p> :
     !result ? <p role="status">Loading expiry dates…</p> :
     <div className="expiry-content" data-month={view==='month'}>
@@ -64,14 +67,21 @@ function CalendarBody({admin}) {
       <div className="expiry-list">
         <strong role="status">{day ? fullDate(day) : view==='month' ? 'Month total' : options[view]} · {total} {total===1?'record':'records'}</strong>
         {day && <button className="text-button" type="button" onClick={()=>choose(month)}>Show full month</button>}
-        {view==='renewal' && <p>The client has reported applying for renewal. This declaration does not extend validity or pause reminders.</p>}
+        {view==='renewal' && <p>A renewal application does not change the expiry date. Only an administrator can pause reminders after checking the proof.</p>}
         {records.map(item=><article key={item.id}>
           <div><b>{item.name}</b><p>{admin && item.clientName+' · '}{item.documentType} · Version {item.version}</p></div>
           <div>
             <span data-overdue={item.remaining!==null && item.remaining<0}>{item.due ? (item.remaining<0?'Expired ':item.remaining===0?'Due today · ':'Due ')+fullDate(item.due) : 'Date not supplied'}</span>
-            {item.renewalApplied && <p>Renewal reported</p>}
+            {item.renewalStatus==='pending' && <p>Renewal proof awaiting review</p>}
+            {item.renewalStatus==='verified' && <p>Application verified · Reminders {item.remindersPaused?'paused':'active'}</p>}
+            {item.renewalStatus==='rejected' && <p>Proof returned · {item.renewalNote}</p>}
+            {!item.renewalId && item.renewalApplied && <p>Renewal reported · Proof missing</p>}
           </div>
           <a href={'/api/v1/document-files/'+item.id} download>Download</a>
+          <RenewalProof item={item} admin={admin} onSaved={message=>{
+            setNotice(message);
+            setQuery({...query,page:records.length===1 && page>1?page-1:page});
+          }}/>
         </article>)}
         {!records.length && <p>No approved records match this view.</p>}
         {(page>1 || page*pageSize<total) && <div className="expiry-controls">

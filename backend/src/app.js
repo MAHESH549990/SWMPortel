@@ -24,6 +24,7 @@ import statutoryDocumentRoutes from './routes/statutory-documents.js';
 import adminDocumentRoutes from './routes/admin-documents.js';
 import documentFileRoutes from './routes/document-files.js';
 import documentCalendarRoutes from './routes/document-calendar.js';
+import renewalRoutes from './routes/renewals.js';
 import adminMrfRoutes from './routes/admin-mrf.js';
 import adminInsightsRoutes from './routes/admin-insights.js';
 import notificationRoutes from './routes/notifications.js';
@@ -159,6 +160,11 @@ export function createApp() {
     } catch (error) {
       return readinessFailure(res, error, '018_dispatch_evidence.sql');
     }
+    try {
+      await pool.query('SELECT id,document_id,attempt,status,pause_reminders,reviewer_id,sha256 FROM statutory_renewals LIMIT 1');
+    } catch (error) {
+      return readinessFailure(res, error, '019_statutory_renewals.sql');
+    }
     res.json({ status: 'ready' });
   });
 
@@ -219,6 +225,7 @@ export function createApp() {
   app.use('/api/v1/admin/documents', adminDocumentRoutes);
   app.use('/api/v1/document-files', documentFileRoutes);
   app.use('/api/v1/document-calendar', documentCalendarRoutes);
+  app.use('/api/v1/document-renewals', renewalRoutes);
   app.use('/api/v1/admin/pickups', adminPickupRoutes);
   app.use('/api/v1/driver/pickups', driverPickupRoutes);
   app.use('/api/v1/location-ingest', driverLocationIngestRoutes);

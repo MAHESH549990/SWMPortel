@@ -4,6 +4,12 @@ This document tracks implementation of the owner-supplied master requirements. A
 
 The [remaining work checklist](operations/remaining-work.md) separates code gaps, release checks and recommended additions. A green readiness response does not establish full acceptance.
 
+## Renewal evidence and inbox testing on 2026-12-18
+
+- Migration 019 adds [private application review](operations/renewals.md). The calendar distinguishes client declarations, pending proof and verified applications. The administrator can opt to pause new notices for the current version. The certificate stays visible with its original expiry.
+- Node 24 passed 93 tests. A disposable MySQL run passed 317 HTTP checks and 114 browser viewport checks, including proof history, administrative review and client resubmission. The suite checked all 45 tables after rollback and removed the instance. The API reference now covers 113 paths and 123 operations.
+- The local [Resend inbox test](operations/runbook.md#test-just-the-resend-account-inbox) requires an exact account and primary contact match for Form 1. Automated delivery tests use a simulated provider. Real mail, an organization-controlled sending domain, deployed private storage and device acceptance remain outstanding.
+
 ## Statutory expiry dates on 2026-12-14
 
 - Form 4 now includes a calendar for the owner and administrators. Newer unapproved uploads do not displace approved dates. A reported application does not change validity. The API contract covers 110 paths and 119 operations.

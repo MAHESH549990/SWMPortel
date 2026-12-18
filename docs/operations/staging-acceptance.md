@@ -1,6 +1,6 @@
 # Rehearse a collection in TiDB staging
 
-Use Node 24 and a separate, disposable TiDB database named `swm_portal_stage_` followed by eight lowercase hexadecimal characters. Apply the schema and migrations through 018, including the standard waste categories. The suite refuses a schema with non-test user addresses. Keep real records, external workers and real recipient lists out of staging.
+Use Node 24 and a separate, disposable TiDB database named `swm_portal_stage_` followed by eight lowercase hexadecimal characters. Apply the schema and migrations through 019, including the standard waste categories. The suite refuses a schema with non-test user addresses. Keep real records, external workers and real recipient lists out of staging.
 
 The database host, port, credentials and verified TLS settings come from the normal server configuration. The command replaces the database name in its own process only. It checks the selected schema before any fixture writes. Never rename a production database to satisfy these checks.
 
@@ -12,11 +12,11 @@ npm run build
 node bin/staging-acceptance.mjs swm_portal_stage_6fb16081 --browser
 ```
 
-For a fresh local MySQL rehearsal, install OpenSSL and MySQL and run `node bin/disposable-mysql.mjs --browser`. The default Windows test executable is MySQL 9.3. Override `MYSQLD_TEST_BIN` with the path to a compatible test binary. This creates a transient loopback server with generated credentials and TLS in a new temporary directory. It replays the entire schema and migrations, reruns 016 through 018 to test recovery, runs the suite, checks rollback across all tables, then races two transactions for one last bag and two authenticated dispatches for one kg. Its shutdown account exists only in the transient instance. The whole directory is removed after shutdown.
+For a fresh local MySQL rehearsal, install OpenSSL and MySQL and run `node bin/disposable-mysql.mjs --browser`. The default Windows test executable is MySQL 9.3. Override `MYSQLD_TEST_BIN` with the path to a compatible test binary. This creates a transient loopback server with generated credentials and TLS in a new temporary directory. It replays the entire schema and migrations, reruns 016 through 019 to test recovery, runs the suite, checks rollback across all tables, then races two transactions for one last bag and two authenticated dispatches for one kg. Its shutdown account exists only in the transient instance. The whole directory is removed after shutdown.
 
 The optional `--browser` flag requires an installed Google Chrome. It opens a disposable headless browser profile, allows requests only to the test server on loopback, and checks login, sign-up and role pages for runtime errors, failed responses and horizontal overflow at 360, 768 and 1366 pixels. Omit the flag for HTTP-only testing.
 
-The test generates five roles, approves a profile and a stream, verifies the primary contact, logs 10 kg, assigns a pickup, simulates driver GPS, uploads a sample photo and tests supervisor review. It tests recipient code delivery failure, expiry, incorrect entry and replay. Processing 5 kg into 4 kg recovered material followed by 3 kg dispatched must leave 6 kg. It checks the municipal summary, reports, statutory documents, evidence, exports, reminder deduplication and account revocation.
+The test generates five roles, approves a profile and a stream, verifies the primary contact, logs 10 kg, assigns a pickup, simulates driver GPS, uploads a sample photo and tests supervisor review. It tests recipient code delivery failure, expiry, incorrect entry and replay. Processing 5 kg into 4 kg recovered material followed by 3 kg dispatched must leave 6 kg. It checks the municipal summary, reports, statutory documents, private renewal proof, returned and verified applications, reminder pauses by version, evidence, exports, reminder deduplication and account revocation.
 
 After the 10 kg workflow, the runner requests a second pickup from 3 kg and 2 kg source records. A 4 kg and 1 kg submission must fail despite its matching total. A correct weight outside the approved area must go to exception review. The browser checks the map for admin and supervisor, filters the history, opens a completed pickup timeline and closes it with Escape. After driver sign-out the previous upload token must fail.
 

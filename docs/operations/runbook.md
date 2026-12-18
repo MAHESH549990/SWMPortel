@@ -6,7 +6,7 @@
 2. Run `npm ci` from the repository root.
 3. Copy `.env.example` to `.env` for a new environment. In an existing environment, merge keys instead of overwriting working credentials. Keep `.env` out of Git and chat.
 4. Use an isolated development database and private test storage. Do not point test forms at the organization's live TiDB database.
-5. For a fresh database, apply the base schema and reviewed SQL migrations `001`–`018` in numeric order. Stop on the first error and inspect table and column state before retrying. The MySQL client may continue after an error and leave a partially migrated schema. For an existing 015 installation, review 016 and 017 and follow the [bag and evidence rollout](bag-custody.md). Then follow [018 and dispatch rollout](dispatch.md).
+5. For a fresh database, apply the base schema and reviewed SQL migrations `001`–`019` in numeric order. Stop on the first error and inspect table and column state before retrying. The MySQL client may continue after an error and leave a partially migrated schema. For an existing 015 installation, review 016 and 017 and follow the [bag and evidence rollout](bag-custody.md). Then follow [018 for dispatch](dispatch.md) and [019 for renewal evidence](renewals.md).
 6. Start the API with `npm run dev`. For Vite hot reload in a second terminal, run `npm run dev:web` and open the local address printed by Vite. For one-origin testing, build with `npm run build` and run `npm start`.
 
 ## Readiness and diagnostics

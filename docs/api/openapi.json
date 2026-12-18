@@ -10390,6 +10390,8 @@
                   "expired",
                   "expiring",
                   "renewal",
+                  "pending",
+                  "verified",
                   "undated"
                 ]
               },
@@ -10466,6 +10468,29 @@
                     },
                     "clientName": {
                       "type": "string"
+                    },
+                    "renewalId": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "renewalStatus": {
+                      "enum": [
+                        "verified",
+                        "pending",
+                        "rejected",
+                        null
+                      ]
+                    },
+                    "renewalNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "remindersPaused": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -10476,7 +10501,11 @@
                     "due",
                     "remaining",
                     "renewalApplied",
-                    "clientName"
+                    "clientName",
+                    "renewalId",
+                    "renewalStatus",
+                    "renewalNote",
+                    "remindersPaused"
                   ]
                 }
               }
@@ -14267,7 +14296,7 @@
       "post": {
         "operationId": "post_api_v1_auth_contact_verification_request",
         "summary": "Request verification of the approved primary pickup contact",
-        "description": "The server selects the current primary contact on the signed-in client's approved Form 1. Links expire after 30 minutes. A new link replaces the prior link for that contact.",
+        "description": "Client with an approved primary contact. Queue a verification link or request a local inbox test if the account and approved address both match the configured test inbox.",
         "tags": [
           "Authentication"
         ],
@@ -14311,6 +14340,9 @@
           },
           "429": {
             "description": "Three requests per 15 minutes allowed."
+          },
+          "502": {
+            "description": "Resend did not confirm the local inbox test."
           },
           "503": {
             "description": "Email delivery is disabled."
@@ -18782,7 +18814,7 @@
       "get": {
         "operationId": "get_approved_document_calendar",
         "summary": "Current approved statutory document expiry calendar",
-        "description": "Administrator or owning client. Returns counts for every due day in the requested month and one page of matching records. Dates use IST. The renewal flag is a client declaration. Unapproved versions do not replace existing certificates.",
+        "description": "Administrator or owning client. Returns IST due dates for the most recent approved version of each document type. Renewal includes reported applications and evidence. Pending and verified filter on the latest proof. Verification does not extend validity.",
         "tags": [
           "Documents"
         ],
@@ -18821,6 +18853,8 @@
                 "expired",
                 "expiring",
                 "renewal",
+                "pending",
+                "verified",
                 "undated"
               ]
             }
@@ -18855,6 +18889,457 @@
           },
           "422": {
             "description": "Invalid calendar filter or day outside the chosen month."
+          }
+        }
+      }
+    },
+    "/api/v1/document-renewals/{documentId}": {
+      "get": {
+        "operationId": "list_renewal_attempts",
+        "summary": "Read a certificate’s renewal attempts",
+        "description": "Owner or administrator. Includes prior decisions, newest first.",
+        "tags": [
+          "Documents"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a certificate’s renewal attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "attempt": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "status": {
+                            "enum": [
+                              "pending",
+                              "verified",
+                              "rejected"
+                            ]
+                          },
+                          "submittedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "reviewedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "remarks": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "paused": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "attempt",
+                          "status",
+                          "submittedAt",
+                          "reviewedAt",
+                          "remarks",
+                          "paused"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Unauthorized role."
+          },
+          "404": {
+            "description": "Document or attempt unavailable."
+          }
+        }
+      },
+      "post": {
+        "operationId": "submit_renewal_proof",
+        "summary": "Submit a private renewal application",
+        "description": "Owning client. Submit a file up to 10 MB for the current approved version. Resubmit only after rejection.",
+        "tags": [
+          "Documents"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Submit a private renewal application",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "attempt": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "attempt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Unauthorized role."
+          },
+          "404": {
+            "description": "Document or attempt unavailable."
+          },
+          "409": {
+            "description": "Stale document, conflicting submission or invalid proof integrity."
+          },
+          "413": {
+            "description": "File exceeds 10 MB."
+          },
+          "419": {
+            "description": "Request token invalid."
+          },
+          "422": {
+            "description": "Invalid evidence or review."
+          }
+        }
+      }
+    },
+    "/api/v1/document-renewals/{documentId}/{attemptId}/file": {
+      "get": {
+        "operationId": "download_renewal_proof",
+        "summary": "Download a private renewal file",
+        "description": "Owner or administrator. Checks file size and SHA-256 before returning an attachment.",
+        "tags": [
+          "Documents"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Download a private renewal file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Unauthorized role."
+          },
+          "404": {
+            "description": "Document or attempt unavailable."
+          },
+          "409": {
+            "description": "Stale document, conflicting submission or invalid proof integrity."
+          }
+        }
+      }
+    },
+    "/api/v1/document-renewals/{documentId}/{attemptId}/review": {
+      "patch": {
+        "operationId": "review_renewal_proof",
+        "summary": "Decide a pending application",
+        "description": "Administrator. Only a verified application may pause future expiry reminders for this version.",
+        "tags": [
+          "Documents"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obtain from GET /api/v1/auth/csrf or login response."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "verified",
+                      "rejected"
+                    ]
+                  },
+                  "remarks": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "checkedProof": {
+                    "const": true
+                  },
+                  "pauseReminders": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "decision",
+                  "remarks",
+                  "checkedProof",
+                  "pauseReminders"
+                ],
+                "additionalProperties": false,
+                "if": {
+                  "properties": {
+                    "decision": {
+                      "const": "rejected"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "pauseReminders": {
+                      "const": false
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decide a pending application",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "decision": {
+                          "enum": [
+                            "verified",
+                            "rejected"
+                          ]
+                        },
+                        "pauseReminders": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "decision",
+                        "pauseReminders"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Unauthorized role."
+          },
+          "404": {
+            "description": "Document or attempt unavailable."
+          },
+          "409": {
+            "description": "Stale document, conflicting submission or invalid proof integrity."
+          },
+          "419": {
+            "description": "Request token invalid."
+          },
+          "422": {
+            "description": "Invalid evidence or review."
           }
         }
       }

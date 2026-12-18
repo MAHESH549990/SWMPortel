@@ -97,6 +97,10 @@ Routes are same-origin under `/api/v1`. Uploads and downloads can be binary. For
 | POST | `/api/v1/clients/me/waste-disclosures` | Active client + CSRF | Submit a Form 2 disclosure or edit request |
 | PUT | `/api/v1/clients/me/waste-disclosures/{id}` | Active client + CSRF | Request a change to a Form 2 disclosure |
 | GET | `/api/v1/document-calendar` | Client or admin | Current approved expiries by month, day and view in IST. Clients can see only their own records. |
+| GET | `/api/v1/document-renewals/{documentId}` | Owning client or admin | Read application history for one approved version |
+| POST | `/api/v1/document-renewals/{documentId}` | Owning client + CSRF | Submit a private PDF or image. An accepted or pending application cannot be replaced. |
+| GET | `/api/v1/document-renewals/{documentId}/{attemptId}/file` | Owning client or admin | Download an integrity-checked proof for this version |
+| PATCH | `/api/v1/document-renewals/{documentId}/{attemptId}/review` | Admin + CSRF | Confirm a check, record remarks and optionally pause reminders for a verified application |
 | GET | `/api/v1/document-files/{id}` | Owning client or admin | Download private evidence after an ownership check |
 | GET | `/api/v1/driver/pickups` | Active driver + web cookie or mobile bearer | Read only pickups assigned to the signed-in driver |
 | POST | `/api/v1/driver/pickups/{pickupId}/tracking/start` | Assigned driver + consent + web CSRF or mobile bearer | Start/resume pickup-scoped location sharing and return its capability once |

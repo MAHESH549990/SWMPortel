@@ -8,7 +8,7 @@ Use Node.js `24.23.0` (pinned in `.nvmrc`) and npm 10 or newer. The project uses
 
 ## Local setup
 
-The [bag register and correction guide](docs/operations/bag-custody.md) covers migrations 016 and 017, QR printing, bag checks and pickup revisions. Migration 018 adds [recipient review and dispatch evidence](docs/operations/dispatch.md). This branch requires all three before release.
+The [bag register and correction guide](docs/operations/bag-custody.md) covers migrations 016 and 017, QR printing, bag checks and pickup revisions. Migration 018 adds [recipient review and dispatch evidence](docs/operations/dispatch.md). Migration 019 adds [private renewal evidence and review](docs/operations/renewals.md). Apply the migrations in sequence before release.
 
 For a full rehearsal, follow the [isolated TiDB acceptance guide](docs/operations/staging-acceptance.md). It includes synthetic five-role tests with automatic rollback and an optional browser check.
 
@@ -20,7 +20,7 @@ For a full rehearsal, follow the [isolated TiDB acceptance guide](docs/operation
    ```
 
 3. Configure the database and a long random `SESSION_SECRET` in `.env`. A new checkout can copy `.env.example`; in an existing checkout, merge the Node settings into the current `.env` instead of overwriting database credentials. `.env` is ignored by Git.
-4. Apply SQL migrations `001` through `018` in numeric order to an isolated development/staging database. Migrations are not run automatically. The current `/ready` check verifies the schema introduced by migrations `011`–`018`. Migration 014 creates consented, pickup-scoped GPS tracking sessions and route points; migration 015 stores opt-in AI analysis attempts separately from human Form 4 decisions. For any organization database, create a restorable backup and verify migrations on staging before scheduling a controlled production change. See the [migration baseline and plan](docs/migration/baseline-and-plan.md). Never apply local-development instructions directly to production.
+4. Apply SQL migrations `001` through `019` in numeric order to an isolated development/staging database. Migrations are not run automatically. The current `/ready` check verifies the schema introduced by migrations `011`–`019`. Migration 014 creates consented, pickup-scoped GPS tracking sessions and route points; migration 015 stores opt-in AI analysis attempts separately from human Form 4 decisions. For any organization database, create a restorable backup and verify migrations on staging before scheduling a controlled production change. See the [migration baseline and plan](docs/migration/baseline-and-plan.md). Never apply local-development instructions directly to production.
 5. Start the API in one terminal:
 
    ```sh

@@ -50,3 +50,25 @@
 .expiry-list a { color: #10533e; text-decoration: underline; text-underline-offset: 3px; }
 .expiry-list [data-overdue=true] { color: #8b3412; font-weight: 650; }
 .expiry-list > .text-button { margin-inline-start: .6rem; }
+.renewal-proof { flex: 1 1 100%; min-width: 0; }
+.renewal-proof > button { padding: .4rem 0; }
+.renewal-proof form, .renewal-attempt {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .65rem;
+  background: #f2f7f4;
+  color: #143b32;
+  border-radius: .5rem;
+  padding: clamp(.65rem,2vw,1rem);
+  margin: .55rem 0;
+}
+.renewal-attempt { gap: .3rem; font-size: .91rem; }
+.renewal-proof label { display: grid; gap: .45rem; min-width: 0; line-height: 1.45; }
+.renewal-proof :is(input[type=file],textarea,select) {
+  max-width: 100%; width: 100%; min-width: 0; box-sizing: border-box; padding: .6rem;
+  border: 1px solid #77988a; background: #fff; color: #15392f; border-radius: .4rem; font-size: 1rem;
+}
+.renewal-proof .renewal-check { display: flex; align-items: flex-start; gap: .65rem; }
+.renewal-proof .renewal-check input[type=checkbox] { flex: 0 0 17px; width: 17px; height: 17px; margin: .2rem 0; }
+.renewal-proof [role=alert] { color: #932e1a; }
+.expiry-panel .renewal-proof button[type=submit] { background: #12543f; color: #fff; min-height: 44px; }
