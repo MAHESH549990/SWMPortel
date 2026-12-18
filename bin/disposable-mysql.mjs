@@ -10,6 +10,20 @@ import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import mysql from 'mysql2/promise';
 import assert from 'node:assert/strict';
+import { readSecret } from './read-secret.mjs';
+
+const demo = process.argv.includes('--demo');
+const demoCheck = process.argv.includes('--demo-check');
+let interactivePassword;
+if (demo) {
+  console.log('Local demo only. Use a temporary password you do not use elsewhere.');
+  interactivePassword = await readSecret('Choose a demo password (12 or more characters): ');
+  if (interactivePassword.length<12 || Buffer.byteLength(interactivePassword)>72) {
+    console.error('Use at least 12 characters and no more than 72 bytes.');
+    process.exit(1);
+  }
+  console.log('Preparing the temporary MySQL database…');
+}
 
 const root = await realpath(tmpdir());
 const dir = await mkdtemp(join(root,'swm-disposable-'));
@@ -27,7 +41,7 @@ const flags = ['--no-defaults','--datadir=' + data,'--mysqlx=OFF'];
 const options = { windowsHide:true, stdio:'ignore', timeout:90000 };
 let instance, db, child, control;
 let phase = 'initialization';
-try {
+async function run() {
   const probe = createServer().listen(0,'127.0.0.1');
   await once(probe,'listening');
   const port = probe.address().port;
@@ -83,6 +97,11 @@ try {
     await db.query(await readFile('database/migrations/'+file,'utf8'));
   }
   console.log('Isolated MySQL schema, ' + migrations.length + ' migrations and additive replays passed');
+  if (demo || demoCheck) {
+    phase = 'local demo';
+    const {runDemo}=await import('./local-demo.mjs');
+    return runDemo({dir,port,name,password,ca,interactivePassword});
+  }
   phase = 'isolated journey';
   child = spawn(process.execPath,['bin/staging-acceptance.mjs',name,...(process.argv.includes('--browser') ? ['--browser'] : [])],
     {windowsHide:true,stdio:'inherit',env:{...process.env,RESEND_TEST_INBOX:'',RESEND_TEST_API_KEY:'',DB_HOST:'127.0.0.1',DB_PORT:String(port),DB_USER:'swm_test',
@@ -221,8 +240,13 @@ try {
     if (app) await new Promise(resolve=>app.close(resolve));
     await pool.end();
   }
+}
+
+try {
+  await run();
 } catch (error) {
-  console.error('Disposable MySQL check failed during',phase,error.code || error.name);
+  if (error.code==='EADDRINUSE' && demo) console.error('Port 8080 is busy. Stop the other SWM server before starting the demo.');
+  else console.error('Disposable MySQL check failed during',phase,error.code || error.name);
   process.exitCode = 1;
 } finally {
   if (child?.exitCode === null && !child.signalCode) child.kill();

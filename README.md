@@ -6,6 +6,17 @@ This repository now runs on Node.js + Express with a React/Vite frontend. The re
 
 Use Node.js `24.23.0` (pinned in `.nvmrc`) and npm 10 or newer. The project uses the same-origin model in production: Express serves the built frontend and `/api/v1` API from one service.
 
+## Run a temporary demo
+
+From the project root, run `npm run demo` after installing dependencies. This builds the frontend and starts a separate, temporary MySQL instance. It uses the MySQL 9.3 server executable in the standard Windows installation directory and OpenSSL on your PATH. For a different installation, set `MYSQLD_TEST_BIN` to the full path of your local `mysqld` executable.
+
+1. Choose a temporary password of at least 12 characters. Use one you do not use elsewhere.
+2. Wait for the sign-in link and open [the demo](http://127.0.0.1:8080/login).
+3. Sign in as `admin@example.invalid`, `client@example.invalid`, `driver@example.invalid`, `supervisor@example.invalid` or `nagar_nigam@example.invalid`. All five demo accounts use your temporary password. Sign out before switching roles.
+4. Press **Enter** in the terminal when finished. Leave the window open until the temporary instance is removed.
+
+Use sample data only. This session runs on your computer with a sample company, approved waste stream and facility. It ignores the project database settings and keeps mail, pickup email codes, external AI and scheduled jobs off. Changes disappear on shutdown. Stop any other local server using port 8080 first.
+
 ## Local setup
 
 The [bag register and correction guide](docs/operations/bag-custody.md) covers migrations 016 and 017, QR printing, bag checks and pickup revisions. Migration 018 adds [recipient review and dispatch evidence](docs/operations/dispatch.md). Migration 019 adds [private renewal evidence and review](docs/operations/renewals.md). Apply the migrations in sequence before release.

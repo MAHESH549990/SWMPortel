@@ -6,6 +6,8 @@ The [remaining work checklist](operations/remaining-work.md) separates code gaps
 
 ## Renewal evidence and inbox testing on 2026-12-18
 
+- The isolated TiDB run passed 285 HTTP checks across five roles. After rollback a separate connection counted 45 tables, eight category seeds and zero other rows. Staging received migration 019. The live database still needs 019 before deploying this branch.
+- The [local demo](../README.md#run-a-temporary-demo) passed all five sign-ins. Running `npm run demo` with the installed Node 22.23.2 returned HTTP 200 for the login page, liveness and readiness. The interactive test closed on Enter. The project release runtime remains Node 24.
 - Migration 019 adds [private application review](operations/renewals.md). The calendar distinguishes client declarations, pending proof and verified applications. The administrator can opt to pause new notices for the current version. The certificate stays visible with its original expiry.
 - Node 24 passed 93 tests. A disposable MySQL run passed 317 HTTP checks and 114 browser viewport checks, including proof history, administrative review and client resubmission. The suite checked all 45 tables after rollback and removed the instance. The API reference now covers 113 paths and 123 operations.
 - The local [Resend inbox test](operations/runbook.md#test-just-the-resend-account-inbox) requires an exact account and primary contact match for Form 1. Automated delivery tests use a simulated provider. Real mail, an organization-controlled sending domain, deployed private storage and device acceptance remain outstanding.

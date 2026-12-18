@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "node --watch backend/src/server.js",
+    "demo": "npm run build && node bin/disposable-mysql.mjs --demo",
     "start": "node backend/src/server.js",
     "test": "node --test",
     "dev:web": "vite --config frontend/vite.config.js",
